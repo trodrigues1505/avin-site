@@ -1,1 +1,37 @@
-
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queimem as Bruxas! — Solo</title>
+<meta name="description" content="Jogo de dedução solo: seja o Padre ou a Bruxa e enfrente o computador.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Crimson+Pro:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="root" class="mode-enhanced">
+  <div id="bg"><i></i><i></i><i></i><i></i><i></i></div><div id="fog"></div><div id="torch"></div><canvas id="fx"></canvas>
+  <main id="screen-menu"></main>
+  <div id="screen-game" hidden>
+    <header id="hud"></header>
+    <section id="stage"><div id="board"><div id="village"></div></div><div id="zoomctl"></div></section>
+    <div id="coach"></div>
+    <footer id="tray"></footer>
+  </div>
+  <aside id="logdrawer" hidden aria-label="Registro da partida"></aside>
+  <div id="overlay"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="js/config.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/game.js"></script>
+<script src="js/intro.js"></script>
+<script src="js/tutorial.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
