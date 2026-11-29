@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+import GameCard from '../../components/GameCard.astro';
+import Icon from '../../components/Icon.astro';
+import SupportBlock from '../../components/SupportBlock.astro';
+import { getGames } from '../../lib/content';
+const games = await getGames();
+---
+<Base title="Jogos" description="Versões digitais de jogos de tabuleiro, aventuras-solo e outros jogos para jogar direto no navegador, no computador ou no celular.">
+  <div class="wrap">
+    <div class="page-head">
+      <h1>Jogos</h1>
+      <p>Versões digitais de jogos de tabuleiro, aventuras-solo e outros jogos, para jogar direto no navegador, no computador ou no celular.</p>
+    </div>
+    <div class="game-grid">
+      {games.map((g) => <GameCard game={g} />)}
+      <div class="game game-soon">
+        <Icon name="map" size={34} />
+        <h3>Mais jogos a caminho</h3>
+        <p>Novos jogos de tabuleiro e aventuras-solo serão adicionados aqui.</p>
+      </div>
+    </div>
+    <div style="margin-top:72px"><SupportBlock compact /></div>
+  </div>
+</Base>

@@ -34,6 +34,7 @@ export const NAV = [
   { label: 'Início', href: '' },
   { label: 'Artigos', href: 'artigos/' },
   { label: 'Ferramentas', href: 'ferramentas/' },
+  { label: 'Jogos', href: 'jogos/' },
   { label: 'Aventuras', href: 'aventuras/' },
   { label: 'Biblioteca', href: 'biblioteca/' },
   { label: 'Sobre', href: 'sobre/' },

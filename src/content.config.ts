@@ -49,6 +49,30 @@ const tools = defineCollection({
   }),
 });
 
+// Jogos digitais (tabuleiro, aventura-solo etc.). Cada jogo é um .json aqui;
+// o jogo em si vive em public/jogos/<folder>/ (aparece em /jogos/<folder>/) ou em um endereço externo.
+const games = defineCollection({
+  loader: glob({ pattern: '**/*.json', base: './src/content/games' }),
+  schema: ({ image }) =>
+    z
+      .object({
+        name: z.string(),
+        description: z.string(),
+        kind: z.string(), // ex.: Dedução, Tabuleiro digital, Aventura-solo
+        players: z.string().default('1 jogador'),
+        duration: z.string().optional(),
+        credit: z.string().optional(), // autoria / homenagem, aparece discreta no card
+        cover: image().optional(),
+        coverAlt: z.string().optional(),
+        icon: z.enum(['dice', 'scroll', 'map', 'book', 'sword']).default('dice'), // usado se não houver capa
+        // Pasta dentro de public/jogos/ ... ou URL externa
+        folder: z.string().optional(),
+        externalUrl: z.string().url().optional(),
+        order: z.number().default(100),
+      })
+      .refine((d) => d.folder || d.externalUrl, { message: 'Informe "folder" (pasta em public/jogos/) ou "externalUrl".' }),
+});
+
 const adventures = defineCollection({
   loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/adventures' }),
   schema: ({ image }) =>
@@ -74,4 +98,4 @@ const library = defineCollection({
   }),
 });
 
-export const collections = { articles, tools, adventures, library };
+export const collections = { articles, tools, games, adventures, library };

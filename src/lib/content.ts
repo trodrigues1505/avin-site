@@ -14,6 +14,11 @@ export async function getTools() {
   return all.sort((a, b) => a.data.order - b.data.order || a.data.name.localeCompare(b.data.name, 'pt-BR'));
 }
 
+export async function getGames() {
+  const all = await getCollection('games');
+  return all.sort((a, b) => a.data.order - b.data.order || a.data.name.localeCompare(b.data.name, 'pt-BR'));
+}
+
 export async function getAdventures() {
   const now = Date.now();
   const all = await getCollection('adventures', ({ data }) => data.date.valueOf() <= now);

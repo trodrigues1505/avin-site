@@ -1,0 +1,25 @@
+---
+import { Image } from 'astro:assets';
+import Icon from './Icon.astro';
+import { url } from '../lib/url';
+const { game } = Astro.props;
+const d = game.data;
+const href = d.folder ? url(`jogos/${d.folder}/`) : d.externalUrl;
+const external = !d.folder;
+const meta = [d.players, d.duration].filter(Boolean);
+---
+<article class="game">
+  <div class="game-art">
+    {d.cover
+      ? <Image src={d.cover} alt={d.coverAlt ?? ''} widths={[360, 540, 720]} sizes="(max-width: 600px) 100vw, 360px" loading="lazy" />
+      : <div class="game-art-fallback"><Icon name={d.icon} size={44} /></div>}
+    <span class="game-kind">{d.kind}</span>
+  </div>
+  <div class="game-body">
+    <h3><a class="game-link" href={href} rel={external ? 'noopener' : undefined}>{d.name}</a></h3>
+    <p class="game-desc">{d.description}</p>
+    <p class="game-meta">{meta.map((m, i) => <><span>{m}</span>{i < meta.length - 1 && <span aria-hidden="true">·</span>}</>)}</p>
+    {d.credit && <p class="game-credit">{d.credit}</p>}
+    <span class="btn primary game-cta" aria-hidden="true">Jogar{external && <Icon name="external" size={16} />}</span>
+  </div>
+</article>

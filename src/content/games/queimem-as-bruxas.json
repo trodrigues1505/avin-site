@@ -1,0 +1,12 @@
+{
+  "name": "Queimem as Bruxas!",
+  "description": "Um vilarejo, uma bruxa e quatro lacaios escondidos. Faça as perguntas certas, descubra quem serve à bruxa e acenda a fogueira, sem queimar inocentes.",
+  "kind": "Dedução",
+  "players": "1 jogador",
+  "duration": "5–10 min",
+  "credit": "Homenagem de fã ao jogo de Tiago Junges (Coisinha Verde).",
+  "cover": "../../assets/jogos/queimem-as-bruxas.jpg",
+  "coverAlt": "Um padre ergue uma tocha diante de uma fogueira no centro de um vilarejo à noite, enquanto uma figura encapuzada o observa entre os aldeões.",
+  "folder": "queimem",
+  "order": 1
+}

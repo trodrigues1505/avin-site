@@ -61,10 +61,10 @@ p { margin: 0 0 var(--s4); }
 .nav { display: flex; align-items: center; gap: var(--s5); }
 .nav a { text-decoration: none; color: var(--ink-soft); font-size: .97rem; padding: var(--s2) 0; border-bottom: 1.5px solid transparent; transition: color .15s, border-color .15s; }
 .nav a:hover, .nav a[aria-current='page'] { color: var(--ink); border-bottom-color: var(--bronze); }
-.nav .btn { padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
+.nav .btn { padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); white-space: nowrap; }
 .menu-toggle { display: none; background: none; border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s2) var(--s3); font: inherit; color: var(--ink); cursor: pointer; }
 
-@media (max-width: 860px) {
+@media (max-width: 1080px) {
   .menu-toggle { display: inline-flex; align-items: center; gap: var(--s2); }
   .nav { display: none; position: absolute; left: 0; right: 0; top: 100%; flex-direction: column; align-items: stretch; gap: 0; background: #fff; border-bottom: 1px solid var(--line); padding: var(--s2) var(--s5) var(--s5); }
   .nav.open { display: flex; }
@@ -120,6 +120,33 @@ a.tag:hover { background: var(--bronze); color: #fff; }
 .tool p { margin: 0; color: var(--ink-soft); font-size: .98rem; flex: 1; }
 .tool .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .badge { font-size: .8rem; padding: 2px var(--s3); border-radius: 999px; border: 1px solid var(--line); color: var(--ink-soft); }
+
+/* Jogos: capa como protagonista; o título é o único link (esticado sobre o card) */
+.game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--s5); align-items: stretch; }
+.game { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-lg); background: #fff; overflow: hidden; transition: border-color .15s, box-shadow .2s; }
+.game:hover { border-color: var(--bronze); box-shadow: 0 8px 28px rgba(38, 38, 38, .08); }
+.game:has(.game-link:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+.game-art { position: relative; aspect-ratio: 4 / 5; background: #1a0f08; overflow: hidden; }
+.game-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 45%; display: block; transition: transform .5s ease; }
+.game:hover .game-art img { transform: scale(1.035); }
+.game-art-fallback { height: 100%; display: grid; place-items: center; background: var(--bronze-tint); color: var(--bronze); }
+.game-kind { position: absolute; left: var(--s4); top: var(--s4); font-size: .8rem; font-weight: 500; padding: 2px var(--s3); border-radius: 999px; background: rgba(20, 12, 8, .72); color: #f3ede4; backdrop-filter: blur(6px); }
+.game-body { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5); flex: 1; }
+.game-body h3 { margin: 0; font-size: 1.45rem; }
+.game-link { color: var(--ink); text-decoration: none; }
+.game-link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.game-link:focus-visible { outline: none; }
+.game:hover .game-link { color: var(--bronze-ink); }
+.game-desc { margin: 0; color: var(--ink-soft); font-size: .98rem; }
+.game-meta { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); font-size: .9rem; color: var(--ink); font-weight: 500; }
+.game-credit { margin: 0; font-size: .85rem; color: var(--ink-soft); }
+.game-cta { margin-top: auto; align-self: flex-start; }
+.game:hover .game-cta { background: #000; }
+.game-soon { align-self: start; aspect-ratio: 4 / 5; align-items: center; justify-content: center; text-align: center; gap: var(--s2); padding: var(--s5); border: 1px dashed #d8d4cb; background: var(--bg-soft); }
+.game-soon:hover { border-color: #d8d4cb; box-shadow: none; }
+.game-soon svg { color: var(--bronze); margin-bottom: var(--s2); }
+.game-soon h3 { margin: 0; font-size: 1.25rem; }
+.game-soon p { margin: 0; color: var(--ink-soft); max-width: 30ch; }
 
 .tool-frame { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--bg-soft); }
 .tool-frame iframe { width: 100%; height: min(78vh, 760px); border: 0; display: block; background: #fff; }

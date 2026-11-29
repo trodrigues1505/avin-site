@@ -14,7 +14,7 @@ var AVIN = {
     original: 'Modo Original: ilustrações da folha Print and Play',
     audio: 'Música: gerada com Suno (plano gratuito, uso não comercial). Efeitos: sintetizados no navegador (Web Audio)'
   },
-  links: { rules: 'https://coisinhaverde.com.br/jogos/portfolio/mini-jogos/#queimem', avin: 'https://trodrigues1505.github.io/avin-site/' },
+  links: { rules: 'https://coisinhaverde.com.br/jogos/portfolio/mini-jogos/#queimem', avin: '../' },
   cover: 'assets/cover.jpg',
   storagePrefix: 'avin.queimem-as-bruxas.',
   saveVersion: 1
