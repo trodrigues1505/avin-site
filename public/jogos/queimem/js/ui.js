@@ -100,7 +100,7 @@ var UI = (function () {
       '<div class="small">' + desc + '</div>' +
       '<label class="chk"><input type="checkbox" data-a="hintsbox"' + (cfg.hints ? ' checked' : '') + '> Mostrar dicas (probabilidade de cada um ' + (P ? 'ser lacaio' : 'ser lacaio, segundo o Padre') + ')</label>' +
       '<div class="menu-btns"><button class="btn big" data-a="start">Começar partida</button>' + (has ? '<button class="btn" data-a="continue">Continuar partida</button>' : '') + '</div>' +
-      '<div class="menu-links"><button class="lnk" data-a="intro">' + I.help + ' Ver introdução</button><button class="lnk" data-a="tutorial">' + I.help + ' Tutorial interativo</button><button class="lnk" data-a="modal" data-v="settings">' + I.gear + ' Configurações</button><button class="lnk" data-a="modal" data-v="help">' + I.help + ' Como jogar</button></div>' +
+      '<div class="menu-links">' + (AVIN.links.avin ? '<a class="lnk" href="' + AVIN.links.avin + '" target="_top" rel="noopener">← Voltar ao AVIN</a>' : '') + '<button class="lnk" data-a="intro">' + I.help + ' Ver introdução</button><button class="lnk" data-a="tutorial">' + I.help + ' Tutorial interativo</button><button class="lnk" data-a="modal" data-v="settings">' + I.gear + ' Configurações</button><button class="lnk" data-a="modal" data-v="help">' + I.help + ' Como jogar</button></div>' +
       '<div class="credit small">' + esc(AVIN.credits.game) + ' · v' + AVIN.version + '</div></div></div>';
   }
   function renderGame() {
