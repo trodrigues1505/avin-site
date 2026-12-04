@@ -55,6 +55,7 @@ Toda mudança de pontos, de regras e de experiência fica no registro da ficha. 
 ## Salvar, importar e imprimir
 
 - **Biblioteca.** O gerador guarda quantas fichas você quiser, com busca por nome, escola e tendência, além de duplicar, exportar e importar.
+- **Iniciados da HQ.** Na Biblioteca, o botão **Iniciados (HQ)** adiciona de uma vez as oito fichas prontas dos personagens da HQ *Maytréia — Loja Aurora*, para você usar como exemplo ou como personagens prontos.
 - **Exportar.** A ficha sai em **JSON** (para guardar ou levar a outro aparelho), em **PDF** ou em **PNG**, no layout A4 de uma página, pronto para imprimir.
 - **Tema claro e escuro**, e desfazer com Ctrl+Z.
 
