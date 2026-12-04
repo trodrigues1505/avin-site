@@ -1,0 +1,23 @@
+---
+import { Image } from 'astro:assets';
+import Icon from './Icon.astro';
+const { a } = Astro.props;
+const year = a.date ? new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(a.date) : '';
+---
+<article class="game adventure" data-system={a.system} data-ts={a.date ? a.date.valueOf() : 0}>
+  <div class="game-art">
+    {a.cover
+      ? <Image src={a.cover} alt={a.coverAlt} widths={[360, 540, 720]} sizes="(max-width: 600px) 100vw, 360px" loading="lazy" />
+      : <div class="game-art-fallback"><Icon name="map" size={44} /></div>}
+    <span class="game-kind">{a.system || 'Aventura'}</span>
+  </div>
+  <div class="game-body">
+    <h3><a class="game-link" href={a.href} rel={a.external ? 'noopener' : undefined} target={a.external ? '_blank' : undefined}>{a.title}</a></h3>
+    <p class="game-desc clamp">{a.description}</p>
+    {year && <p class="game-meta"><span>{year}</span></p>}
+    <div class="adv-actions">
+      <span class="btn primary game-cta" aria-hidden="true">{a.cta}{a.external && <Icon name="external" size={16} />}</span>
+      {a.pdfHref && <a class="btn adv-pdf" href={a.pdfHref} rel={a.pdfExternal ? 'noopener' : undefined} target={a.pdfExternal ? '_blank' : undefined} {...(a.pdfExternal ? {} : { download: true })}><Icon name="download" size={16} /> PDF</a>}
+    </div>
+  </div>
+</article>

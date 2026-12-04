@@ -1,3 +1,4 @@
+[hidden] { display:none !important; }
 :root { --ink:#262626; --soft:#5f5f5f; --line:#e8e8e5; --bg:#fff; --tint:#faf9f6; --bronze:#7a5f3e; --bronze-bg:#f3ede4; --red:#b3261e; --focus:#1f4fd8; }
 * { box-sizing: border-box; }
 body { margin:0; font:16px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif; color:var(--ink); background:var(--bg); }
@@ -85,3 +86,13 @@ details summary { cursor:pointer; color:var(--bronze); }
 }
 .toolbar { gap:4px; }
 .toolbar button { padding:2px 8px; }
+
+dialog { border:1px solid var(--line); border-radius:16px; padding:24px; width:min(640px, calc(100% - 32px)); max-height:90vh; overflow:auto; color:var(--ink); }
+dialog::backdrop { background:rgba(20,12,8,.45); }
+dialog h2 { font:500 1.4rem Georgia,serif; margin:0; }
+.pdf-item { border:1px solid var(--line); border-radius:12px; padding:16px; display:grid; gap:12px; margin:0; min-width:0; }
+.pdf-item legend { padding:0 6px; font-size:.85rem; color:var(--soft); max-width:100%; overflow-wrap:anywhere; }
+.pdf-item .check { display:flex; align-items:center; gap:8px; color:var(--ink); }
+.pdf-item .check input { width:20px; height:20px; min-height:0; }
+.pdf-item.off .p-fields { opacity:.45; pointer-events:none; }
+.notice.err { border-left-color:var(--red); background:#fbeceb; color:var(--red); margin:0; }

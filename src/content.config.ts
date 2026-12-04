@@ -83,19 +83,30 @@ const adventures = defineCollection({
       date: dateField,
       cover: image().optional(),
       coverAlt: z.string().optional(),
+      draft: z.boolean().default(false),
     }),
 });
 
+// Biblioteca: todo PDF/arquivo para baixar. Criado pelo editor (ao classificar o PDF de um artigo ou direto na Biblioteca).
+// "file" = arquivo em public/biblioteca/; "url" = link externo (ex.: Google Drive).
 const library = defineCollection({
   loader: glob({ pattern: '**/*.json', base: './src/content/library' }),
-  schema: z.object({
-    title: z.string(),
-    description: z.string(),
-    kind: z.string(), // PDF, ficha, recurso...
-    // Arquivo dentro de public/biblioteca/
-    file: z.string(),
-    date: z.coerce.date().optional(),
-  }),
+  schema: ({ image }) =>
+    z
+      .object({
+        title: z.string(),
+        description: z.string().default(''),
+        kind: z.string(), // ver KINDS em src/lib/library.ts
+        system: z.string().optional(), // ex.: Maytréia, 3D&T
+        file: z.string().optional(),
+        url: z.string().url().optional(),
+        date: dateField.optional(),
+        article: z.string().optional(), // endereço do artigo de origem
+        cover: image().optional(),
+        coverAlt: z.string().optional(),
+        draft: z.boolean().default(false),
+      })
+      .refine((d) => d.file || d.url, { message: 'Informe "file" (arquivo em public/biblioteca/) ou "url".' }),
 });
 
 export const collections = { articles, tools, games, adventures, library };

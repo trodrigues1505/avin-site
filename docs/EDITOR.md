@@ -22,6 +22,20 @@ Use apenas em aparelhos seus. Se perder o aparelho, revogue o token no GitHub (m
 
 ## Uso
 
+- **PDF no artigo → Biblioteca (automático)**: ao clicar em **Publicar** num artigo, o editor procura PDFs no texto:
+  arquivos enviados pelo botão **PDF**, links `.pdf`, links de arquivo do Google Drive e links externos cujo texto diz “PDF”.
+  Para cada PDF novo, abre uma janela pedindo **título, tipo e sistema**. O PDF vira um item da Biblioteca.
+  Se o tipo for **Aventura**, ele também aparece em **Aventuras** (cartão com capa, sistema e botão Ver aventura / PDF).
+  Tipos: Aventura, Livro, Personagens prontos, Ficha, Suplemento, Mapa ou handout, Outro. O PDF já classificado não é perguntado de novo.
+  Desmarque “Adicionar à Biblioteca” se o link não for um material seu. Rascunhos não perguntam; a pergunta vem ao publicar ou agendar.
+  Item e artigo andam juntos: artigo agendado = item escondido até a hora; rascunho = item escondido.
+- **Botão PDF** (nas barras de formatação): escolhe o arquivo, insere o link de download e envia o PDF para `public/biblioteca/` na publicação (limite 90 MB).
+- **Onde publicar**: em *Nova postagem*, o primeiro campo escolhe o destino. O destino não muda depois do primeiro envio.
+  - **Artigo (blog)**: vai para `src/content/articles/` e aparece em Artigos (categoria, etiquetas, comentários).
+  - **Aventura**: vai para `src/content/adventures/` e aparece no bloco Aventuras. Tem o campo *Sistema* (opcional), rascunho e agendamento, mas não tem categoria nem etiquetas.
+  - **Biblioteca**: envia o arquivo escolhido (PDF, ficha etc.) para `public/biblioteca/` e cria o cartão em `src/content/library/`. Preencha título, resumo, tipo (selo do cartão) e escolha o arquivo. Não tem agendamento. Limite de 90 MB por arquivo. Para trocar o arquivo, edite o item e escolha outro. Excluir o item não apaga o arquivo enviado.
+  - Para linkar o arquivo dentro de um artigo, use o endereço `biblioteca/nome-do-arquivo.pdf` (o nome aparece em *Arquivo atual* depois de salvar).
+
 - **Nova postagem**: preencha título, resumo, categoria e etiquetas, escreva o texto e clique em **Publicar**.
   O endereço (URL) é gerado do título e pode ser editado antes do primeiro envio. Depois fica fixo.
 - **Visual e HTML (como no Blogger)**: o texto de postagens novas tem duas abas.
@@ -60,7 +74,7 @@ documentação do GitHub); publicar qualquer coisa ou reativar em **Actions** re
 
 ## Limites conhecidos
 
-- Edita apenas artigos (`src/content/articles/*.md`). O HTML é guardado dentro do arquivo `.md` do artigo. Aventuras, ferramentas e biblioteca seguem o `COMO_PUBLICAR.md`.
+- Edita artigos, aventuras e itens da biblioteca. Ferramentas e jogos seguem o `COMO_PUBLICAR.md`. O HTML de artigos e aventuras é guardado dentro do arquivo `.md`.
 - Não trata conflito de edição simultânea: se o arquivo mudar no GitHub enquanto você edita, o envio falha e
   você reabre a postagem.
 - O texto não fica salvo em nuvem enquanto você escreve; há um rascunho local automático neste navegador.

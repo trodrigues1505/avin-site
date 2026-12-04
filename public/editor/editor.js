@@ -3,6 +3,17 @@
   const $ = (s, r = document) => r.querySelector(s);
   const LS_CFG = 'avin-editor:cfg', LS_DRAFT = 'avin-editor:rascunho';
   const POSTS_DIR = 'src/content/articles', IMG_DIR = 'src/assets/posts';
+  // Destinos: cada um é uma coleção do site (ver src/content.config.ts).
+  const DIRS = { articles: POSTS_DIR, adventures: 'src/content/adventures', library: 'src/content/library' };
+  const LIB_FILES = 'public/biblioteca';
+  // Mesma lista de src/lib/library.ts
+  const KINDS = ['Aventura', 'Livro', 'Personagens prontos', 'Ficha', 'Suplemento', 'Mapa ou handout', 'Outro'];
+  const DEST_LABEL = { articles: 'artigo', adventures: 'aventura', library: 'biblioteca' };
+  const DEST_HINT = {
+    articles: 'Aparece em Artigos, com categoria, etiquetas e comentários.',
+    adventures: 'Aparece no bloco Aventuras. Não tem categoria nem etiquetas.',
+    library: 'Aparece no bloco Biblioteca como cartão com botão Baixar. Envie o arquivo abaixo.',
+  };
   const IMG_REL = '../../assets/posts/';
 
   // ---------- configuração ----------
@@ -16,7 +27,7 @@
   let cfg = loadCfg();
 
   // ---------- estado ----------
-  const S = { posts: [], cur: null, pending: new Map(), cover: null, busy: false, fmt: 'md', mode: 'vis' };
+  const S = { posts: [], cur: null, pending: new Map(), cover: null, busy: false, fmt: 'md', mode: 'vis', dest: 'articles', pdfs: new Map() };
   let RAW = false; // converte Markdown sem reescrever endereços de imagem
 
   // ---------- utilidades ----------
@@ -97,6 +108,23 @@
     return out.join('\n');
   }
 
+  // Aventuras: só os campos que a coleção conhece (sem autor, categoria nem etiquetas)
+  function buildFMAdv(d, extra) {
+    const out = ['---'];
+    const put = (k, v) => out.push(`${k}: ${typeof v === 'string' || Array.isArray(v) ? JSON.stringify(v) : v}`);
+    put('title', d.title); put('description', d.description);
+    if (d.system) put('system', d.system);
+    out.push('date: ' + (String(d.date).includes('T') ? JSON.stringify(d.date) : d.date));
+    if (d.updated) out.push('updated: ' + d.updated);
+    if (d.cover) { put('cover', d.cover); put('coverAlt', d.coverAlt || ''); }
+    if (d.draft) put('draft', true);
+    if (d.format === 'html') put('format', 'html');
+    const known = ['title', 'description', 'system', 'date', 'updated', 'cover', 'coverAlt', 'draft', 'format'];
+    for (const k of Object.keys(extra || {})) if (!known.includes(k)) put(k, extra[k]);
+    out.push('---');
+    return out.join('\n');
+  }
+
   // ---------- prévia (Markdown simples) ----------
   function imgSrc(u) {
     if (RAW) return u;
@@ -107,7 +135,7 @@
     }
     return /^https?:\/\//.test(u) ? u : '';
   }
-  const safeHref = (u) => (/^(https?:|mailto:|#|\/)/.test(u) ? u : '#');
+  const safeHref = (u) => (/^(https?:|mailto:|#|\/|\.\.\/)/.test(u) ? u : '#');
   function inline(s) {
     s = esc(s);
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, a, u) => `<img src="${esc(imgSrc(u.replace(/&amp;/g, '&')))}" alt="${a}">`);
@@ -180,6 +208,7 @@
   function htmlFromVisual() {
     const b = sanitize($('#visual').innerHTML); stripAttrs(b);
     b.querySelectorAll('img[data-file]').forEach((i) => { i.setAttribute('src', '../../posts-img/' + i.dataset.file); i.removeAttribute('data-file'); i.setAttribute('loading', 'lazy'); });
+    b.querySelectorAll('a[data-file]').forEach((a) => a.removeAttribute('data-file'));
     return structure(b);
   }
   function setMode(m) {
@@ -193,7 +222,13 @@
   }
   function loadHtml(html) { S.mode = 'vis'; $('#visual').innerHTML = toVisual(html); $('#f-html').value = html; applyMode(); }
   function getBody() { return S.fmt === 'html' ? (S.mode === 'vis' ? htmlFromVisual() : normalizeHtml($('#f-html').value)) : $('#f-body').value; }
-  function applyFmt() { $('#body-md').hidden = S.fmt !== 'md'; $('#body-html').hidden = S.fmt !== 'html'; }
+  function applyFmt() { const lib = S.dest === 'library'; $('#body-md').hidden = lib || S.fmt !== 'md'; $('#body-html').hidden = lib || S.fmt !== 'html'; }
+  // Mostra só os campos do destino escolhido
+  function applyDest() {
+    document.querySelectorAll('[data-dest]').forEach((e) => { e.hidden = !e.dataset.dest.split(' ').includes(S.dest); });
+    $('#f-dest').value = S.dest; $('#dest-hint').textContent = DEST_HINT[S.dest];
+    applyFmt(); updateSched();
+  }
   function countWords() {
     const txt = S.fmt === 'html' ? (S.mode === 'vis' ? $('#visual').textContent : $('#f-html').value.replace(/<[^>]+>/g, ' ')) : $('#f-body').value;
     const w = (txt.trim().match(/\S+/g) || []).length; $('#count2').textContent = `${w} palavras · ${Math.max(1, Math.round(w / 200))} min de leitura`;
@@ -206,6 +241,7 @@
       category: $('#f-cat').value.trim(), author: $('#f-author').value.trim() || 'Thiago Rodrigues',
       tags: $('#f-tags').value.split(',').map((t) => t.trim()).filter(Boolean),
       coverAlt: $('#f-coveralt').value.trim(), slug: $('#f-slug').value.trim(),
+      system: $('#f-sys').value.trim(), kind: $('#f-kind').value.trim(),
     };
   }
   function setCover(c) {
@@ -220,19 +256,22 @@
     $('#f-cat').value = d.category || ''; $('#f-author').value = d.author || 'Thiago Rodrigues';
     $('#f-tags').value = Array.isArray(d.tags) ? d.tags.join(', ') : '';
     $('#f-coveralt').value = d.coverAlt || ''; $('#f-slug').value = post.slug || '';
-    $('#f-slug').readOnly = !post.isNew; S.fmt = post.fmt || 'md'; applyFmt();
+    $('#f-sys').value = d.system || ''; { const kv = d.kind || 'Livro'; if (![...$('#f-kind').options].some((o) => o.value === kv)) $('#f-kind').add(new Option(kv, kv)); $('#f-kind').value = kv; } $('#f-libfile').value = '';
+    $('#lib-current').textContent = post.dest === 'library' && d.file ? 'Arquivo atual: ' + d.file + '. Escolha outro acima só se quiser trocá-lo.' : '';
+    S.dest = post.dest || 'articles'; $('#f-dest').disabled = !post.isNew;
+    $('#f-slug').readOnly = !post.isNew; S.fmt = post.fmt || 'md'; applyDest();
     if (S.fmt === 'html') { $('#f-body').value = ''; loadHtml(post.body || ''); } else $('#f-body').value = post.body || '';
     $('#f-slug').dataset.manual = post.isNew ? '' : '1';
     setCover(d.cover ? { path: d.cover } : null);
     $('#btn-delete').hidden = post.isNew; $('#btn-delete').classList.remove('armed'); $('#btn-delete').textContent = 'Excluir';
-    $('#status').textContent = post.isNew ? 'Nova postagem' : 'Editando: ' + post.slug;
+    $('#status').textContent = post.isNew ? 'Nova postagem' : 'Editando (' + DEST_LABEL[S.dest] + '): ' + post.slug;
     $('.split').dataset.tab = 'w';
     $('#tab-w').setAttribute('aria-selected', 'true'); $('#tab-p').setAttribute('aria-selected', 'false');
     updateSched(); renderPreview();
   }
 
   function updateSched() {
-    const d = readForm(); const fut = /^\d{4}-\d{2}-\d{2}$/.test(d.date) && isFuture(fullDate(d));
+    const d = readForm(); const fut = S.dest !== 'library' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && isFuture(fullDate(d));
     $('#btn-publish').textContent = fut ? 'Agendar' : 'Publicar';
     const h = $('#sched-hint'); h.hidden = !fut;
     if (fut) h.textContent = 'Agendada para ' + fmtBR(fullDate(d)) + ' (horário de Brasília). Aparece no site sozinha; o site é atualizado de hora em hora, então pode levar até 1 hora depois do horário.';
@@ -257,33 +296,60 @@
   }
 
   // ---------- lista ----------
+  async function listDir(dest) {
+    let files;
+    // A pasta de um destino só existe depois do primeiro item; sem ela, a lista é vazia.
+    try { files = await gh('contents/' + DIRS[dest] + ref()); } catch (e) { if (e.status === 404 && dest !== 'articles') return []; throw e; }
+    const rx = dest === 'library' ? /\.json$/ : /\.md$/;
+    return Promise.all(files.filter((f) => rx.test(f.name)).map(async (f) => {
+      const text = textFromB64((await gh('contents/' + encodeURI(f.path) + ref())).content);
+      let data = {};
+      if (dest === 'library') { try { data = JSON.parse(text); } catch { data = {}; } } else data = parseFM(text).data;
+      return { dest, slug: f.name.replace(/\.(md|json)$/, ''), path: f.path, data };
+    }));
+  }
   async function loadPosts() {
     $('#post-list').innerHTML = '<p class="muted">Carregando…</p>';
-    const files = await gh('contents/' + POSTS_DIR + ref());
-    S.posts = await Promise.all(files.filter((f) => /\.md$/.test(f.name)).map(async (f) => {
-      const file = await gh('contents/' + encodeURI(f.path) + ref());
-      return { slug: f.name.replace(/\.md$/, ''), path: f.path, data: parseFM(textFromB64(file.content)).data };
-    }));
-    S.posts.sort((a, b) => toDateObj(b.data.date) - toDateObj(a.data.date));
+    const [art, adv, lib] = await Promise.all(['articles', 'adventures', 'library'].map(listDir));
+    S.posts = [...art, ...adv, ...lib];
+    const when = (p) => { const t = toDateObj(p.data.date).getTime(); return isNaN(t) ? 0 : t; };
+    S.posts.sort((x, y) => when(y) - when(x));
     renderList();
-    $('#cats').innerHTML = [...new Set(S.posts.map((p) => p.data.category).filter(Boolean))].map((c) => `<option value="${esc(c)}">`).join('');
+    $('#cats').innerHTML = [...new Set(art.map((p) => p.data.category).filter(Boolean))].map((c) => `<option value="${esc(c)}">`).join('');
+    refreshSystems();
   }
+  const systems = () => [...new Set(S.posts.filter((p) => p.dest !== 'articles').map((p) => String(p.data.system || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  function refreshSystems() { $('#systems').innerHTML = systems().map((x) => `<option value="${esc(x)}">`).join(''); }
+  $('#f-kind').innerHTML = KINDS.map((k) => `<option>${k}</option>`).join('');
   function renderList() {
     const box = $('#post-list');
     if (!S.posts.length) { box.innerHTML = '<p class="muted">Nenhuma postagem ainda. Clique em “Nova postagem”.</p>'; return; }
-    box.innerHTML = S.posts.map((p, i) => `<div class="item"><div><h2>${esc(p.data.title || p.slug)}${p.data.draft ? '<span class="badge">rascunho</span>' : isFuture(p.data.date) ? '<span class="badge">agendada</span>' : ''}</h2><span class="muted small">${esc(isFuture(p.data.date) || String(p.data.date).includes('T') ? fmtBR(p.data.date) : String(p.data.date).slice(0, 10))} · ${esc(p.data.category || '')}</span></div><button type="button" data-i="${i}">Editar</button></div>`).join('');
+    const when = (p) => { const d = p.data.date; if (!d) return ''; return isFuture(d) || String(d).includes('T') ? fmtBR(d) : String(d).slice(0, 10); };
+    box.innerHTML = S.posts.map((p, i) => {
+      const state = p.data.draft ? '<span class="badge">rascunho</span>' : p.dest !== 'library' && isFuture(p.data.date) ? '<span class="badge">agendada</span>' : '';
+      const where = p.dest === 'articles' ? '' : `<span class="badge">${DEST_LABEL[p.dest]}</span>`;
+      const extra = p.dest === 'library' ? p.data.kind : p.dest === 'adventures' ? p.data.system : p.data.category;
+      return `<div class="item"><div><h2>${esc(p.data.title || p.slug)}${where}${state}</h2><span class="muted small">${esc([when(p), extra].filter(Boolean).join(' · '))}</span></div><button type="button" data-i="${i}">Editar</button></div>`;
+    }).join('');
   }
   async function openPost(i) {
     const p = S.posts[i]; toast('Abrindo…', false, 1500);
     const f = await gh('contents/' + encodeURI(p.path) + ref());
-    const { data, body } = parseFM(textFromB64(f.content));
-    S.cur = { isNew: false, path: p.path, sha: f.sha, extra: data };
-    S.pending.clear(); fillForm({ data, body, slug: p.slug, isNew: false, fmt: data.format === 'html' ? 'html' : 'md' }); show('edit');
+    const text = textFromB64(f.content);
+    S.pending.clear(); S.pdfs.clear();
+    if (p.dest === 'library') {
+      let data = {}; try { data = JSON.parse(text); } catch { /* json inválido: abre vazio */ }
+      S.cur = { isNew: false, dest: 'library', path: p.path, sha: f.sha, extra: data };
+      fillForm({ data, body: '', slug: p.slug, isNew: false, fmt: 'md', dest: 'library' }); show('edit'); return;
+    }
+    const { data, body } = parseFM(text);
+    S.cur = { isNew: false, dest: p.dest, path: p.path, sha: f.sha, extra: data };
+    fillForm({ data, body, slug: p.slug, isNew: false, fmt: data.format === 'html' ? 'html' : 'md', dest: p.dest }); show('edit');
   }
   function newPost() {
-    S.cur = { isNew: true, path: null, sha: null, extra: {} }; S.pending.clear();
+    S.cur = { isNew: true, dest: 'articles', path: null, sha: null, extra: {} }; S.pending.clear(); S.pdfs.clear();
     let post = { data: { date: today(), author: 'Thiago Rodrigues' }, body: '', slug: '', isNew: true, fmt: 'html' };
-    try { const d = JSON.parse(localStorage.getItem(LS_DRAFT)); if (d && (d.title || d.body) && confirm('Há um texto não publicado salvo neste navegador. Recuperar?')) post = { data: { title: d.title, description: d.description, date: d.date || today(), category: d.category, author: d.author, tags: d.tags, coverAlt: d.coverAlt }, body: d.body, slug: d.slug, isNew: true, fmt: d.fmt || 'html' }; } catch { /* ignora */ }
+    try { const d = JSON.parse(localStorage.getItem(LS_DRAFT)); if (d && (d.title || d.body) && confirm('Há um texto não publicado salvo neste navegador. Recuperar?')) post = { data: { title: d.title, description: d.description, date: d.date || today(), category: d.category, author: d.author, tags: d.tags, coverAlt: d.coverAlt, system: d.system, kind: d.kind }, body: d.body, slug: d.slug, isNew: true, fmt: d.fmt || 'html', dest: DIRS[d.dest] ? d.dest : 'articles' }; } catch { /* ignora */ }
     fillForm(post); show('edit');
   }
 
@@ -293,43 +359,190 @@
     if (S.busy) return;
     const d = readForm(); const body = getBody();
     if (S.cur.isNew && !$('#f-slug').dataset.manual) d.slug = slugify(d.title);
-    const fut = isFuture(fullDate(d));
-    const err = !d.title ? 'Escreva um título.' : !d.description ? 'Escreva o resumo.' : !d.category ? 'Informe a categoria.' : !/^\d{4}-\d{2}-\d{2}$/.test(d.date) ? 'Informe a data.' : !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.slug) ? 'O endereço deve ter só letras minúsculas, números e hífens.' : S.cover && !d.coverAlt ? 'Descreva a imagem de capa (para acessibilidade).' : '';
+    const lib = S.dest === 'library', libFile = $('#f-libfile').files[0] || null;
+    const fut = !lib && isFuture(fullDate(d));
+    const err = !d.title ? 'Escreva um título.' : !d.description ? 'Escreva o resumo.' : (S.dest === 'articles' && !d.category) ? 'Informe a categoria.' : !/^\d{4}-\d{2}-\d{2}$/.test(d.date) ? 'Informe a data.' : !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.slug) ? 'O endereço deve ter só letras minúsculas, números e hífens.' : (S.dest === 'articles' && S.cover && !d.coverAlt) ? 'Descreva a imagem de capa (para acessibilidade).' : (lib && !d.kind) ? 'Informe o tipo do arquivo (ex.: PDF).' : (lib && !libFile && !(S.cur.extra && S.cur.extra.file)) ? 'Escolha o arquivo para download.' : (lib && libFile && libFile.size > 90 * 1024 * 1024) ? 'O arquivo passa de 90 MB, o limite do GitHub para envio pelo editor.' : '';
     if (err) { toast(esc(err), true); return; }
+    let libPlan = [];
+    if (S.dest === 'articles' && !asDraft) {
+      const found = pdfCandidates(body, S.fmt).filter((p) => !isRegistered(p));
+      if (found.length) { libPlan = await askPdfClass(found, d); if (!libPlan) return; }
+    }
     setBusy(true); toast('Enviando para o GitHub…', false, 0);
     try {
-      const path = S.cur.isNew ? `${POSTS_DIR}/${d.slug}.md` : S.cur.path;
+      const path = S.cur.isNew ? `${DIRS[S.dest]}/${d.slug}.${lib ? 'json' : 'md'}` : S.cur.path;
       if (S.cur.isNew) { try { await gh('contents/' + encodeURI(path) + ref()); throw Object.assign(new Error('Já existe uma postagem com este endereço. Mude o endereço.'), { mine: true }); } catch (e) { if (e.mine) throw e; if (e.status !== 404) throw e; } }
+      if (lib) { await saveLibrary(d, libFile, path); return; }
       // imagens usadas
       const used = new Set(); const rx = /\.\.\/\.\.\/assets\/posts\/([\w.-]+)/g; let m;
       while ((m = rx.exec(body))) used.add(m[1]);
       if (S.fmt === 'html') { const rx2 = /\.\.\/\.\.\/posts-img\/([\w.-]+)/g; let m2; while ((m2 = rx2.exec(body))) { const p2 = S.pending.get(m2[1]); if (p2) { await putFile(`public/posts-img/${m2[1]}`, await b64FromBlob(p2.blob), 'Imagem: ' + d.title); S.pending.delete(m2[1]); } } }
+      for (const name of new Set([...body.matchAll(/biblioteca\/([^\/"')\s?#]+)/g)].map((m) => { try { return decodeURIComponent(m[1]); } catch { return m[1]; } }))) {
+        const f = S.pdfs.get(name); if (!f) continue;
+        toast('Enviando o PDF…', false, 0);
+        await putFile(`${LIB_FILES}/${name}`, await b64FromBlob(f), 'PDF: ' + d.title); S.pdfs.delete(name);
+      }
       let coverPath = S.cover ? S.cover.path : '';
       if (S.cover && S.cover.name) { used.add(S.cover.name); coverPath = IMG_REL + S.cover.name; }
       for (const name of used) { const p = S.pending.get(name); if (!p) continue; await putFile(`${IMG_DIR}/${name}`, await b64FromBlob(p.blob), 'Imagem: ' + d.title); S.pending.delete(name); }
       const fm = Object.assign({}, d, { date: fullDate(d), format: S.fmt, cover: coverPath || '', draft: asDraft, originalUrl: S.cur.extra.originalUrl, updated: S.cur.isNew ? '' : today() });
-      const text = buildFM(fm, S.cur.extra) + '\n\n' + body.replace(/\s+$/, '') + '\n';
+      const text = (S.dest === 'adventures' ? buildFMAdv : buildFM)(fm, S.cur.extra) + '\n\n' + body.replace(/\s+$/, '') + '\n';
       const res = await putFile(path, b64FromText(text), (asDraft ? 'Rascunho: ' : fut ? 'Agendar: ' : S.cur.isNew ? 'Publicar: ' : 'Atualizar: ') + d.title, S.cur.sha);
-      S.cur = { isNew: false, path, sha: res.content.sha, extra: Object.assign({}, S.cur.extra, { originalUrl: S.cur.extra.originalUrl }) };
+      S.cur = { isNew: false, dest: S.dest, path, sha: res.content.sha, extra: Object.assign({}, S.cur.extra, { originalUrl: S.cur.extra.originalUrl }) };
       if (S.cover && S.cover.name) S.cover = { path: coverPath };
       $('#f-slug').readOnly = true; $('#btn-delete').hidden = false; $('#status').textContent = 'Editando: ' + d.slug;
       try { localStorage.removeItem(LS_DRAFT); } catch { /* ignora */ }
+      let libMsg = '';
+      if (S.dest === 'articles') {
+        try { await syncLibrary(d, asDraft); const n = libPlan.length ? await registerLibrary(libPlan, d, coverPath) : 0; if (n) libMsg = ` ${n === 1 ? '1 PDF foi adicionado' : n + ' PDFs foram adicionados'} à Biblioteca.`; }
+        catch (e) { toast(`Artigo salvo, mas a Biblioteca não foi atualizada: ${esc(e.message)} Publique de novo para tentar outra vez.`, true, 0); return; }
+      }
       const actions = `https://github.com/${cfg.owner}/${cfg.repo}/actions`;
-      toast(asDraft ? 'Rascunho salvo no GitHub. Não aparece no site.' : fut ? `Agendada para ${esc(fmtBR(fullDate(d)))}. Aparece no site sozinha, em até 1 hora depois desse horário.` : `Publicado! O site atualiza em 1 a 3 minutos. <a href="${actions}" target="_blank" rel="noopener">Acompanhar</a> · <a href="../artigos/${esc(d.slug)}/" target="_blank" rel="noopener">Ver no site</a>`, false, 14000);
+      toast(asDraft ? 'Rascunho salvo no GitHub. Não aparece no site.' : fut ? `Agendada para ${esc(fmtBR(fullDate(d)))}. Aparece no site sozinha, em até 1 hora depois desse horário.${libMsg}` : `Publicado! O site atualiza em 1 a 3 minutos. <a href="${actions}" target="_blank" rel="noopener">Acompanhar</a> · <a href="../${S.dest === 'adventures' ? 'aventuras' : 'artigos'}/${esc(d.slug)}/" target="_blank" rel="noopener">Ver no site</a>${libMsg}`, false, 14000);
     } catch (e) { toast(esc(e.message), true, 0); } finally { setBusy(false); }
+  }
+  // ---------- PDFs do artigo -> Biblioteca ----------
+  // Reconhece: arquivos da biblioteca do site, links .pdf, links de arquivo do Google Drive e links externos cujo texto diz "PDF".
+  function pdfCandidates(body, fmt) {
+    const links = [];
+    if (fmt === 'html') sanitize(body).querySelectorAll('a[href]').forEach((a) => links.push({ href: a.getAttribute('href').trim(), text: a.textContent.trim() }));
+    else { const rx = /(^|[^!])\[([^\]]*)\]\(([^)\s]+)\)/g; let m; while ((m = rx.exec(body))) links.push({ href: m[3], text: m[2].trim() }); }
+    const out = new Map();
+    for (const l of links) {
+      const lib = l.href.match(/(?:^|\/)biblioteca\/([^\/?#]+)$/); let key, file = '';
+      if (lib) { try { file = decodeURIComponent(lib[1]); } catch { file = lib[1]; } key = 'f:' + file; }
+      else if (/^https?:\/\//i.test(l.href) && (/\.pdf([?#].*)?$/i.test(l.href) || /^https?:\/\/(drive|docs)\.google\.com\/(file\/d\/|uc\?)/i.test(l.href) || /\bpdf\b/i.test(l.text))) key = 'u:' + l.href;
+      else continue;
+      if (!out.has(key)) out.set(key, { file, url: file ? '' : l.href, text: l.text });
+    }
+    return [...out.values()];
+  }
+  const isRegistered = (p) => S.posts.some((x) => x.dest === 'library' && (p.file ? x.data.file === p.file : x.data.url === p.url));
+  function cleanTitle(text, fallback) {
+    const t = String(text || '').replace(/[\u{1F300}-\u{1FAFF}←-⇿☀-➿]/gu, '').replace(/^\s*(?:[Bb]aixar|[Bb]aixe|[Dd]ownload)\s+(?:(?:o|a|os|as)\s+)?/, '').replace(/\s*[\(\[]?\s*pdf\s*[\)\]]?\s*$/i, '').replace(/^[\s:—–-]+|[\s:—–-]+$/g, '');
+    return t.length >= 3 ? t : fallback;
+  }
+  function guessKind(s) { return /aventura/i.test(s) ? 'Aventura' : /personagen/i.test(s) ? 'Personagens prontos' : /ficha/i.test(s) ? 'Ficha' : /livro|manual|edi[cç][aã]o/i.test(s) ? 'Livro' : ''; }
+  const hostOf = (u) => { try { return new URL(u).hostname + ' — ' + decodeURIComponent(new URL(u).pathname).slice(0, 60); } catch { return u; } };
+
+  // Janela que pede o tipo, o sistema e o título de cada PDF novo. Resolve com a lista ou null (cancelado).
+  function askPdfClass(found, d) {
+    return new Promise((resolve) => {
+      const dlg = $('#pdf-dialog'), form = $('#pdf-form'), box = $('#pdf-items'), err = $('#pdf-err');
+      const sys = systems(), plain = (v) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), guessSys = sys.find((x) => d.tags.some((t) => plain(t) === plain(x))) || '';
+      $('#pdf-dlg-intro').textContent = (found.length === 1 ? 'Este artigo tem um PDF. ' : `Este artigo tem ${found.length} PDFs. `) + 'Classifique para ele entrar na Biblioteca. Aventuras também aparecem no bloco Aventuras, separadas por sistema.';
+      box.innerHTML = found.map((p, i) => {
+        const title = cleanTitle(p.text, d.title), kind = guessKind(title + ' ' + d.title);
+        return `<fieldset class="pdf-item" data-i="${i}"><legend>${esc(p.file || hostOf(p.url))}</legend>
+          <label class="check"><input type="checkbox" class="p-inc" checked> Adicionar à Biblioteca</label>
+          <div class="p-fields stack">
+            <label>Título do material<input class="p-title" maxlength="140" value="${esc(title)}"></label>
+            <div class="row2">
+              <label>Tipo<select class="p-kind"><option value="">Escolha o tipo…</option>${KINDS.map((k) => `<option${k === kind ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+              <label>Sistema (opcional)<input class="p-sys" list="systems" value="${esc(guessSys)}" placeholder="Maytréia, 3D&amp;T…"></label>
+            </div>
+            <label>Resumo<textarea class="p-desc" rows="2" maxlength="300">${esc(d.description)}</textarea></label>
+          </div></fieldset>`;
+      }).join('');
+      box.querySelectorAll('.p-inc').forEach((c) => c.addEventListener('change', () => c.closest('.pdf-item').classList.toggle('off', !c.checked)));
+      err.hidden = true;
+      let done = false;
+      const finish = (v) => { if (done) return; done = true; form.onsubmit = null; dlg.oncancel = null; dlg.onclose = null; if (dlg.open) dlg.close(); resolve(v); };
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const out = [];
+        for (const f of box.querySelectorAll('.pdf-item')) {
+          if (!f.querySelector('.p-inc').checked) continue;
+          const r = { p: found[+f.dataset.i], title: f.querySelector('.p-title').value.trim(), kind: f.querySelector('.p-kind').value, system: f.querySelector('.p-sys').value.trim(), description: f.querySelector('.p-desc').value.trim() };
+          if (!r.title || !r.kind) { err.textContent = 'Preencha o título e escolha o tipo de cada PDF (ou desmarque “Adicionar à Biblioteca”).'; err.hidden = false; return; }
+          out.push(r);
+        }
+        finish(out);
+      };
+      $('#pdf-cancel').onclick = () => finish(null);
+      dlg.oncancel = (e) => { e.preventDefault(); finish(null); };
+      dlg.onclose = () => finish(null);
+      dlg.showModal();
+    });
+  }
+  // Cria um item da Biblioteca (.json) para cada PDF classificado
+  async function registerLibrary(plan, d, coverPath) {
+    let n = 0;
+    for (const it of plan) {
+      if (it.p.file && !S.pdfs.has(it.p.file)) { try { await gh('contents/' + encodeURI(`${LIB_FILES}/${it.p.file}`) + ref()); } catch (e) { if (e.status === 404) throw new Error(`O arquivo ${it.p.file} não está em public/biblioteca/. Use o botão PDF para enviá-lo.`); throw e; } }
+      const taken = new Set(S.posts.filter((x) => x.dest === 'library').map((x) => x.slug));
+      const base = slugify(it.title) || 'pdf'; let slug = base, k = 2; while (taken.has(slug)) slug = base + '-' + k++;
+      const data = { title: it.title, description: it.description || d.description, kind: it.kind };
+      if (it.system) data.system = it.system;
+      if (it.p.file) data.file = it.p.file; else data.url = it.p.url;
+      data.date = fullDate(d); data.article = d.slug;
+      if (coverPath) { data.cover = coverPath; data.coverAlt = d.coverAlt || ''; }
+      const path = `${DIRS.library}/${slug}.json`;
+      await putFile(path, b64FromText(JSON.stringify(data, null, 2) + '\n'), 'Biblioteca: ' + it.title);
+      S.posts.push({ dest: 'library', slug, path, data }); n++;
+    }
+    refreshSystems();
+    return n;
+  }
+  // Itens já ligados a este artigo acompanham a data e o rascunho dele (artigo agendado = item escondido até a hora)
+  async function syncLibrary(d, asDraft) {
+    const date = fullDate(d);
+    for (const x of S.posts.filter((p) => p.dest === 'library' && p.data.article === d.slug)) {
+      if (x.data.date === date && !!x.data.draft === asDraft) continue;
+      const f = await gh('contents/' + encodeURI(x.path) + ref());
+      const data = Object.assign({}, JSON.parse(textFromB64(f.content)), { date }); if (asDraft) data.draft = true; else delete data.draft;
+      await putFile(x.path, b64FromText(JSON.stringify(data, null, 2) + '\n'), 'Biblioteca: acompanhar o artigo ' + d.slug, f.sha);
+      x.data = data;
+    }
+  }
+  // Botão PDF: guarda o arquivo para enviar na publicação e insere o link no texto
+  async function attachPdf(file) {
+    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') throw new Error('Escolha um arquivo PDF.');
+    if (file.size > 90 * 1024 * 1024) throw new Error('O PDF passa de 90 MB, o limite do GitHub para envio pelo editor.');
+    const stem = slugify(file.name.replace(/\.pdf$/i, '')) || 'arquivo';
+    let name = stem + '.pdf';
+    try { await gh('contents/' + encodeURI(`${LIB_FILES}/${name}`) + ref()); name = `${stem}-${Math.random().toString(36).slice(2, 6)}.pdf`; } catch (e) { if (e.status !== 404) throw e; }
+    S.pdfs.set(name, file);
+    const text = prompt('Texto do link de download:', 'Baixar o PDF') || 'Baixar o PDF';
+    const href = '../../biblioteca/' + name;
+    if (S.fmt === 'html' && S.mode === 'vis') { restoreSel(); document.execCommand('insertHTML', false, `<a href="${href}" data-file="${name}">${esc(text)}</a>`); }
+    else if (S.fmt === 'html') { const t = $('#f-html'); t.setRangeText(`<a href="${href}">${esc(text)}</a>`, t.selectionStart, t.selectionEnd, 'end'); }
+    else wrap(`[${text}](${href})`, '', '');
+    onInput(); toast('PDF anexado. Ele é enviado quando você publicar.', false, 4000);
+  }
+
+  // Biblioteca: envia o arquivo para public/biblioteca/ e grava o cartão (.json) em src/content/library/
+  async function saveLibrary(d, file, path) {
+    let fname = (S.cur.extra && S.cur.extra.file) || '';
+    if (file) {
+      const dot = file.name.lastIndexOf('.');
+      const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+      fname = (slugify(dot > 0 ? file.name.slice(0, dot) : file.name) || 'arquivo') + (ext ? '.' + ext : '');
+      try { await gh('contents/' + encodeURI(`${LIB_FILES}/${fname}`) + ref()); throw Object.assign(new Error(`Já existe um arquivo chamado ${fname} na biblioteca. Renomeie o arquivo no computador e escolha de novo.`), { mine: true }); } catch (e) { if (e.mine) throw e; if (e.status !== 404) throw e; }
+      toast('Enviando o arquivo…', false, 0);
+      await putFile(`${LIB_FILES}/${fname}`, await b64FromBlob(file), 'Biblioteca (arquivo): ' + d.title);
+    }
+    const json = JSON.stringify(Object.assign({ title: d.title, description: d.description, kind: d.kind }, d.system ? { system: d.system } : {}, { file: fname, date: d.date }), null, 2) + '\n';
+    const res = await putFile(path, b64FromText(json), (S.cur.isNew ? 'Biblioteca: ' : 'Atualizar biblioteca: ') + d.title, S.cur.sha);
+    S.cur = { isNew: false, dest: 'library', path, sha: res.content.sha, extra: { file: fname } };
+    $('#f-slug').readOnly = true; $('#f-dest').disabled = true; $('#btn-delete').hidden = false; $('#f-libfile').value = '';
+    $('#lib-current').textContent = 'Arquivo atual: ' + fname + '. Escolha outro acima só se quiser trocá-lo.';
+    $('#status').textContent = 'Editando (biblioteca): ' + d.slug;
+    try { localStorage.removeItem(LS_DRAFT); } catch { /* ignora */ }
+    toast(`Publicado na biblioteca! O site atualiza em 1 a 3 minutos. <a href="https://github.com/${cfg.owner}/${cfg.repo}/actions" target="_blank" rel="noopener">Acompanhar</a> · <a href="../biblioteca/" target="_blank" rel="noopener">Ver no site</a>`, false, 14000);
   }
   async function del() {
     const b = $('#btn-delete');
     if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Clique de novo para excluir'; setTimeout(() => { b.classList.remove('armed'); b.textContent = 'Excluir'; }, 5000); return; }
     setBusy(true);
-    try { await gh('contents/' + encodeURI(S.cur.path), { method: 'DELETE', body: { message: 'Excluir: ' + $('#f-title').value, sha: S.cur.sha, branch: cfg.branch } }); toast('Postagem excluída. O histórico do GitHub permite restaurar.'); await loadPosts(); show('list'); }
+    try { await gh('contents/' + encodeURI(S.cur.path), { method: 'DELETE', body: { message: 'Excluir: ' + $('#f-title').value, sha: S.cur.sha, branch: cfg.branch } }); toast('Excluída. O histórico do GitHub permite restaurar.' + (S.dest === 'library' ? ' O arquivo continua em public/biblioteca/ (apague-o no GitHub se quiser).' : '')); await loadPosts(); show('list'); }
     catch (e) { toast(esc(e.message), true, 0); } finally { setBusy(false); }
   }
 
   // ---------- toolbar ----------
   function wrap(a, b = a, ph = '') { const t = $('#f-body'); const s = t.selectionStart, e = t.selectionEnd; const sel = t.value.slice(s, e) || ph; t.setRangeText(a + sel + b, s, e, 'end'); t.focus(); onInput(); }
   function linePrefix(p) { const t = $('#f-body'); let s = t.selectionStart; const st = t.value.lastIndexOf('\n', s - 1) + 1; t.setRangeText(p, st, st, 'end'); t.focus(); onInput(); }
-  function onInput() { updateSched(); renderPreview(); try { const d = readForm(); localStorage.setItem(LS_DRAFT, JSON.stringify(Object.assign({}, d, { body: getBody(), fmt: S.fmt }))); } catch { /* ignora */ } }
+  function onInput() { updateSched(); renderPreview(); try { const d = readForm(); localStorage.setItem(LS_DRAFT, JSON.stringify(Object.assign({}, d, { body: getBody(), fmt: S.fmt, dest: S.dest }))); } catch { /* ignora */ } }
 
   // ---------- eventos ----------
   $('#conn-form').addEventListener('submit', async (e) => {
@@ -343,6 +556,7 @@
   $('#btn-conn').addEventListener('click', () => { const g = guessRepo(); $('#c-owner').value = (cfg && cfg.owner) || g.owner; $('#c-repo').value = (cfg && cfg.repo) || g.repo; $('#c-branch').value = (cfg && cfg.branch) || 'main'; $('#btn-logout').hidden = !cfg; show('conn'); });
   $('#btn-logout').addEventListener('click', () => { try { localStorage.removeItem(LS_CFG); } catch { /* ignora */ } cfg = null; toast('Token apagado deste navegador.'); $('#btn-conn').click(); });
   $('#btn-new').addEventListener('click', newPost);
+  $('#f-dest').addEventListener('change', () => { S.dest = $('#f-dest').value; S.cur.dest = S.dest; if (S.dest === 'library' && !$('#f-kind').value) $('#f-kind').value = 'PDF'; applyDest(); onInput(); });
   $('#btn-back').addEventListener('click', () => show('list'));
   $('#post-list').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) openPost(+b.dataset.i).catch((er) => toast(esc(er.message), true, 0)); });
   $('#btn-publish').addEventListener('click', () => save(false));
@@ -350,14 +564,14 @@
   $('#btn-delete').addEventListener('click', del);
   $('#f-title').addEventListener('input', () => { const s = $('#f-slug'); if (!s.dataset.manual && !s.readOnly) s.value = slugify($('#f-title').value); });
   $('#f-slug').addEventListener('input', () => { $('#f-slug').dataset.manual = '1'; });
-  document.querySelectorAll('#f-title,#f-desc,#f-date,#f-time,#f-cat,#f-tags,#f-author,#f-coveralt,#f-body').forEach((el) => el.addEventListener('input', onInput));
+  document.querySelectorAll('#f-title,#f-desc,#f-date,#f-time,#f-cat,#f-tags,#f-author,#f-coveralt,#f-body,#f-sys,#f-kind').forEach((el) => el.addEventListener('input', onInput));
   $('#f-cover').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; try { const { name, url } = await addImage(f); setCover({ name, url, path: IMG_REL + name }); renderPreview(); } catch (er) { toast(esc(er.message), true); } e.target.value = ''; });
   $('#btn-cover-rm').addEventListener('click', () => { setCover(null); renderPreview(); });
   $('#f-img').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; try { const { name } = await addImage(f); const alt = prompt('Descreva a imagem (para leitores de tela):', '') || ''; wrap(`\n\n![${alt}](${IMG_REL}${name})\n\n`, '', ''); } catch (er) { toast(esc(er.message), true); } e.target.value = ''; });
   $('.toolbar').addEventListener('click', (e) => {
     const a = e.target.closest('button')?.dataset.act; if (!a) return;
     ({ h2: () => linePrefix('## '), h3: () => linePrefix('### '), bold: () => wrap('**', '**', 'texto'), italic: () => wrap('*', '*', 'texto'), ul: () => linePrefix('- '), quote: () => linePrefix('> '),
-      link: () => { const u = prompt('Endereço do link (https://…):', 'https://'); if (u) wrap('[', `](${u})`, 'texto do link'); }, img: () => $('#f-img').click() })[a]();
+      link: () => { const u = prompt('Endereço do link (https://…):', 'https://'); if (u) wrap('[', `](${u})`, 'texto do link'); }, img: () => $('#f-img').click(), pdf: () => $('#f-pdf').click() })[a]();
   });
 
   // ----- editor Visual/HTML -----
@@ -384,9 +598,10 @@
       ul: () => x('insertUnorderedList'), ol: () => x('insertOrderedList'), quote: () => x('formatBlock', 'blockquote'), unlink: () => x('unlink'),
       clear: () => { x('removeFormat'); x('formatBlock', 'p'); }, undo: () => x('undo'), redo: () => x('redo'),
       link: () => { const u = prompt('Endereço do link (https://…):', 'https://'); if (u) x('createLink', u); },
-      img: () => { saveSel(); $('#f-vimg').click(); } })[c]();
+      img: () => { saveSel(); $('#f-vimg').click(); }, pdf: () => { saveSel(); $('#f-pdf').click(); } })[c]();
     saveSel(); onInput();
   });
+  $('#f-pdf').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await attachPdf(f); } catch (er) { toast(esc(er.message), true); } });
   $('#f-vimg').addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try {

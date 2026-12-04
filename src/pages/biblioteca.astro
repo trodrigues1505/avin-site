@@ -1,28 +1,95 @@
 ---
 import Base from '../layouts/Base.astro';
 import EmptyState from '../components/EmptyState.astro';
-import Icon from '../components/Icon.astro';
-import { getLibrary } from '../lib/content';
-import { url } from '../lib/url';
-const items = await getLibrary();
+import LibraryBook from '../components/LibraryBook.astro';
+import { getLibraryItems } from '../lib/content';
+import { KINDS } from '../lib/library';
+const items = await getLibraryItems();
+const shelves = KINDS.map((k) => ({ kind: k, items: items.filter((i) => i.kind.key === k.key) })).filter((s) => s.items.length);
+const systems = [...new Set(items.map((i) => i.system).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const years = [...new Set(items.filter((i) => i.date).map((i) => String(new Intl.DateTimeFormat('pt-BR', { year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(i.date))))].sort().reverse();
 ---
-<Base title="Biblioteca" description="PDFs, fichas e recursos de RPG de mesa para baixar.">
+<Base title="Biblioteca" description="Aventuras, livros, personagens prontos, fichas e outros PDFs de RPG de mesa para baixar.">
   <div class="wrap">
     <div class="page-head">
       <h1>Biblioteca</h1>
-      <p>PDFs, fichas e recursos para baixar e usar na mesa.</p>
+      <p>Aventuras, livros, personagens prontos, fichas e outros PDFs para baixar e levar à mesa.</p>
     </div>
     {items.length
-      ? <div class="tool-grid">{items.map((i) => (
-          <article class="tool">
-            <div class="ico"><Icon name="book" size={24} /></div>
-            <h3>{i.data.title}</h3>
-            <p>{i.data.description}</p>
-            <div class="foot">
-              <span class="badge">{i.data.kind}</span>
-              <a class="btn" href={url(`biblioteca/${i.data.file}`)} download><Icon name="download" size={18} /> Baixar</a>
+      ? <div data-library>
+          <div class="filters">
+            <div class="chips" role="group" aria-label="Tipo de material">
+              <button type="button" class="chip" data-kind="" aria-pressed="true">Tudo <span class="n">{items.length}</span></button>
+              {shelves.map((s) => <button type="button" class="chip" data-kind={s.kind.key} aria-pressed="false">{s.kind.plural} <span class="n">{s.items.length}</span></button>)}
             </div>
-          </article>))}</div>
-      : <EmptyState icon="book" title="Biblioteca vazia por enquanto">Quando houver PDFs, fichas e recursos disponíveis, eles ficarão aqui para download.</EmptyState>}
+            <div class="filter-row">
+              <label class="field grow">Buscar<input type="search" id="lib-q" placeholder="Título, sistema ou assunto" autocomplete="off" /></label>
+              {systems.length > 0 && <label class="field">Sistema<select id="lib-system"><option value="">Todos</option>{systems.map((s) => <option value={s}>{s}</option>)}</select></label>}
+              {years.length > 0 && <label class="field">Ano<select id="lib-year"><option value="">Todos</option>{years.map((y) => <option value={y}>{y}</option>)}</select></label>}
+              <label class="field">Ordenar<select id="lib-sort"><option value="new">Mais recentes</option><option value="old">Mais antigos</option><option value="az">A a Z</option></select></label>
+            </div>
+            <div class="filter-meta">
+              <span id="lib-count" role="status" aria-live="polite"></span>
+              <div class="seg" role="group" aria-label="Modo de exibição">
+                <button type="button" data-view="shelf" aria-pressed="true">Estantes</button>
+                <button type="button" data-view="list" aria-pressed="false">Lista</button>
+              </div>
+            </div>
+          </div>
+
+          {shelves.map((s) => (
+            <section class="shelf" data-shelf={s.kind.key} aria-labelledby={`shelf-${s.kind.key}`}>
+              <div class="shelf-head"><h2 id={`shelf-${s.kind.key}`}>{s.kind.plural}</h2><span class="n muted"></span></div>
+              <ul class="books">{s.items.map((i) => <LibraryBook item={i} />)}</ul>
+            </section>
+          ))}
+
+          <div class="empty" id="lib-none" hidden>
+            <h3>Nada encontrado com esses filtros</h3>
+            <p><button type="button" class="btn" id="lib-reset">Limpar filtros</button></p>
+          </div>
+        </div>
+      : <EmptyState icon="book" title="Biblioteca vazia por enquanto">Quando houver PDFs, fichas e livros disponíveis, eles ficarão nas estantes aqui.</EmptyState>}
   </div>
 </Base>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-library]');
+  if (root) {
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const books = [...root.querySelectorAll<HTMLElement>('.book')];
+    const shelves = [...root.querySelectorAll<HTMLElement>('.shelf')];
+    const chips = [...root.querySelectorAll<HTMLButtonElement>('.chip')];
+    const q = $<HTMLInputElement>('#lib-q'), sys = root.querySelector<HTMLSelectElement>('#lib-system'), yr = root.querySelector<HTMLSelectElement>('#lib-year'), sort = $<HTMLSelectElement>('#lib-sort');
+    const st = { kind: '', view: 'shelf' };
+    const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
+
+    function apply() {
+      const text = norm(q.value), sv = sys?.value ?? '', yv = yr?.value ?? '';
+      let shown = 0;
+      for (const s of shelves) {
+        const list = s.querySelector<HTMLElement>('.books')!;
+        const mine = [...s.querySelectorAll<HTMLElement>('.book')];
+        const cmp = sort.value === 'az' ? (a: HTMLElement, b: HTMLElement) => a.dataset.title!.localeCompare(b.dataset.title!, 'pt-BR')
+          : sort.value === 'old' ? (a: HTMLElement, b: HTMLElement) => +a.dataset.ts! - +b.dataset.ts!
+          : (a: HTMLElement, b: HTMLElement) => +b.dataset.ts! - +a.dataset.ts!;
+        mine.sort(cmp).forEach((b) => list.appendChild(b));
+        let n = 0;
+        for (const b of mine) {
+          const ok = (!st.kind || b.dataset.kind === st.kind) && (!sv || b.dataset.system === sv) && (!yv || b.dataset.year === yv) && (!text || norm(b.dataset.q!).includes(text));
+          b.hidden = !ok; if (ok) n++;
+        }
+        s.hidden = n === 0; s.querySelector('.n')!.textContent = String(n); shown += n;
+      }
+      $('#lib-count').textContent = plural(shown, 'item', 'itens');
+      $('#lib-none').hidden = shown !== 0;
+      shelves.forEach((s) => s.querySelector<HTMLElement>('.books')!.classList.toggle('is-list', st.view === 'list'));
+    }
+    chips.forEach((c) => c.addEventListener('click', () => { st.kind = c.dataset.kind!; chips.forEach((x) => x.setAttribute('aria-pressed', String(x === c))); apply(); }));
+    root.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.addEventListener('click', () => { st.view = b.dataset.view!; root.querySelectorAll('[data-view]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); apply(); }));
+    [q, sys, yr, sort].forEach((el) => el?.addEventListener('input', apply));
+    $('#lib-reset').addEventListener('click', () => { q.value = ''; if (sys) sys.value = ''; if (yr) yr.value = ''; st.kind = ''; chips.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.kind === ''))); apply(); });
+    apply();
+  }
+</script>

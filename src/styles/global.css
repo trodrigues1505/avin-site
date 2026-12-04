@@ -199,3 +199,66 @@ a.tag:hover { background: var(--bronze); color: #fff; }
 .comments { margin: var(--s7) 0 var(--s6); padding-top: var(--s5); border-top: 1px solid var(--line); }
 .comments h2 { font-size: 1.5rem; }
 #cusdis_thread { margin-top: var(--s4); min-height: 80px; }
+
+/* Filtros (Aventuras e Biblioteca) */
+.filters { display: grid; gap: var(--s4); margin-bottom: var(--s6); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.chip { font: 500 .92rem var(--sans); display: inline-flex; align-items: center; gap: var(--s2); min-height: 40px; padding: var(--s2) var(--s4); border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.chip:hover { border-color: var(--bronze); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip .n { font-size: .8rem; opacity: .7; font-variant-numeric: tabular-nums; }
+.filter-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: end; }
+.field { display: grid; gap: var(--s1); font-size: .85rem; color: var(--ink-soft); }
+.field.grow { flex: 1 1 220px; }
+.field input, .field select { font: inherit; font-size: .97rem; color: var(--ink); min-height: 44px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.filter-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); color: var(--ink-soft); font-size: .92rem; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { font: 500 .9rem var(--sans); min-height: 40px; padding: 0 var(--s4); border: 0; background: #fff; color: var(--ink); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--bronze-tint); color: var(--bronze-ink); font-weight: 600; }
+.book[hidden], .shelf[hidden], .adventure[hidden], .empty[hidden] { display: none !important; }
+
+/* Aventuras: cartão no padrão dos jogos */
+.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.adv-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.adv-actions .game-cta { margin-top: 0; }
+.adv-pdf { position: relative; z-index: 2; }
+
+/* Biblioteca: estantes */
+.shelf { margin-bottom: var(--s7); }
+.shelf-head { display: flex; align-items: baseline; gap: var(--s3); margin-bottom: var(--s5); }
+.shelf-head h2 { margin: 0; font-size: 1.5rem; }
+.books { --gap: 28px; list-style: none; margin: 0; padding: 0 calc(var(--gap) / 2); display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: var(--s6) var(--gap); }
+.book { --kc: #3b3b3b; display: flex; flex-direction: column; gap: var(--s3); }
+.book[data-kind="aventura"] { --kc: #4a3322; }
+.book[data-kind="livro"] { --kc: #24323f; }
+.book[data-kind="personagens"] { --kc: #2f4a3a; }
+.book[data-kind="ficha"] { --kc: #5a3a46; }
+.book[data-kind="suplemento"] { --kc: #4d4630; }
+.book[data-kind="mapa"] { --kc: #2d4a52; }
+.book-stage { position: relative; padding-bottom: 10px; }
+.book-stage::after { content: ''; position: absolute; left: calc(var(--gap) / -2); right: calc(var(--gap) / -2); bottom: 0; height: 10px; border-radius: 2px; background: linear-gradient(#e9e0cf, #d9cdb5); box-shadow: 0 8px 12px -8px rgba(38, 38, 38, .3); }
+.book-cover { position: relative; z-index: 1; display: block; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 3px 8px 8px 3px; background: var(--kc); box-shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 12px 18px -12px rgba(0, 0, 0, .55); transition: transform .2s ease; }
+.book-cover::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 9px; z-index: 2; background: linear-gradient(90deg, rgba(0, 0, 0, .3), rgba(255, 255, 255, .14) 60%, rgba(0, 0, 0, .04)); }
+.book:hover .book-cover { transform: translateY(-6px); }
+.book-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-gen { height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 22px 14px 14px 24px; color: #f3ede4; background: linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(0, 0, 0, .12)); }
+.cover-gen-kind { font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
+.cover-gen-title { font-family: var(--serif); font-size: 1.2rem; line-height: 1.15; text-wrap: balance; }
+.cover-gen-sys { font-size: .78rem; opacity: .8; min-height: 1em; }
+.book-info h3 { margin: 0 0 var(--s1); font-size: 1.05rem; line-height: 1.25; }
+.book-info h3 a { color: var(--ink); text-decoration: none; }
+.book-info h3 a:hover { color: var(--bronze-ink); text-decoration: underline; }
+.book-meta { margin: 0 0 var(--s3); display: flex; flex-wrap: wrap; gap: 0 var(--s3); font-size: .85rem; color: var(--ink-soft); }
+.book-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.btn.sm { min-height: 36px; padding: var(--s1) var(--s3); font-size: .88rem; }
+.books.is-list { display: flex; flex-direction: column; gap: 0; padding: 0; }
+.books.is-list .book { flex-direction: row; align-items: center; gap: var(--s5); padding: var(--s4) 0; border-bottom: 1px solid var(--line); }
+.books.is-list .book-stage { width: 64px; flex: none; padding-bottom: 0; }
+.books.is-list .book-stage::after { display: none; }
+.books.is-list .book:hover .book-cover { transform: none; }
+.books.is-list .cover-gen { padding: 8px 4px 8px 12px; }
+.books.is-list .cover-gen-title, .books.is-list .cover-gen-sys, .books.is-list .cover-gen-kind { display: none; }
+.books.is-list .book-info { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s5); }
+.books.is-list .book-meta { margin: 0; }
+@media (max-width: 520px) { .books { --gap: 18px; grid-template-columns: repeat(2, 1fr); } .books.is-list .book-info { flex-direction: column; align-items: flex-start; } }

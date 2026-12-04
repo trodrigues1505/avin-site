@@ -1,0 +1,37 @@
+---
+import { Image } from 'astro:assets';
+import Icon from './Icon.astro';
+const { item } = Astro.props;
+const year = item.date ? String(new Intl.DateTimeFormat('pt-BR', { year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(item.date)) : '';
+const when = item.date ? new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(item.date) : '';
+const search = `${item.title} ${item.system} ${item.description} ${item.kind.label}`.toLowerCase();
+const open = item.articleHref || item.fileHref;
+const openExternal = !item.articleHref && item.external;
+---
+<li class="book" data-kind={item.kind.key} data-system={item.system} data-year={year} data-ts={item.date ? item.date.valueOf() : 0} data-title={item.title.toLowerCase()} data-q={search}>
+  <div class="book-stage">
+    <a class="book-cover" href={open} aria-label={`${item.title}: ${item.articleHref ? 'ver o artigo' : 'baixar'}`} rel={openExternal ? 'noopener' : undefined} target={openExternal ? '_blank' : undefined}>
+      {item.cover
+        ? <Image src={item.cover} alt="" widths={[200, 340, 480]} sizes="170px" loading="lazy" />
+        : <div class="cover-gen">
+            <span class="cover-gen-kind">{item.kind.label}</span>
+            <span class="cover-gen-title">{item.title}</span>
+            <span class="cover-gen-sys">{item.system}</span>
+          </div>}
+    </a>
+  </div>
+  <div class="book-info">
+    <h3><a href={open} rel={openExternal ? 'noopener' : undefined} target={openExternal ? '_blank' : undefined}>{item.title}</a></h3>
+    <p class="book-meta">
+      <span>{item.kind.label}</span>
+      {item.system && <span>{item.system}</span>}
+      {when && <span>{when}</span>}
+    </p>
+    <div class="book-actions">
+      <a class="btn sm primary" href={item.fileHref} rel={item.external ? 'noopener' : undefined} target={item.external ? '_blank' : undefined} {...(item.external ? {} : { download: true })}>
+        <Icon name={item.external ? 'external' : 'download'} size={16} /> Baixar
+      </a>
+      {item.articleHref && <a class="btn sm" href={item.articleHref}>Ver artigo</a>}
+    </div>
+  </div>
+</li>

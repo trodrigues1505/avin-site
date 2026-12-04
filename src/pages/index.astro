@@ -6,12 +6,12 @@ import ArticleRow from '../components/ArticleRow.astro';
 import ToolCard from '../components/ToolCard.astro';
 import SupportBlock from '../components/SupportBlock.astro';
 import EmptyState from '../components/EmptyState.astro';
-import { getArticles, getTools, getAdventures } from '../lib/content';
+import { getArticles, getTools, getAdventureCards } from '../lib/content';
 import { url } from '../lib/url';
 
 const articles = (await getArticles()).slice(0, 3);
 const tools = (await getTools()).filter((t) => t.data.featured).slice(0, 3);
-const adventures = (await getAdventures()).slice(0, 3);
+const adventures = (await getAdventureCards()).slice(0, 3);
 ---
 <Base>
   <section class="cover wrap">
@@ -52,7 +52,7 @@ const adventures = (await getAdventures()).slice(0, 3);
     <div class="wrap">
       <div class="sec-head"><h2>Aventuras e materiais</h2><a href={url('aventuras/')}>Ver aventuras</a></div>
       {adventures.length
-        ? <ul class="post-list">{adventures.map((a) => <li class="post-row"><div style="grid-column:1/-1"><h3><a href={url(`aventuras/${a.id}/`)}>{a.data.title}</a></h3><p class="muted">{a.data.description}</p></div></li>)}</ul>
+        ? <ul class="post-list">{adventures.map((a) => <li class="post-row"><div style="grid-column:1/-1"><div class="meta">{a.system && <span>{a.system}</span>}</div><h3><a href={a.href}>{a.title}</a></h3><p class="muted">{a.description}</p></div></li>)}</ul>
         : <EmptyState icon="map" title="Aventuras em preparo">Aventuras completas, personagens prontos e cenários serão publicados nesta área.</EmptyState>}
     </div>
   </section>

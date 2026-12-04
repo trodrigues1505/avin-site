@@ -69,8 +69,11 @@ O app aparece sozinho na página Ferramentas e na home (se `featured`). Remova o
 ## 6. Aventuras e biblioteca
 
 - Aventura: um `.md` em `src/content/adventures/` com `title`, `description`, `date` (e opcionalmente `system`).
-- Biblioteca: coloque o PDF em `public/biblioteca/` e crie um `.json` em `src/content/library/`:
-  `{ "title": "...", "description": "...", "kind": "PDF", "file": "arquivo.pdf" }`.
+- Biblioteca (normalmente criada pelo editor ao publicar um artigo com PDF). À mão: um `.json` em `src/content/library/`:
+  `{ "title": "...", "description": "...", "kind": "Aventura", "system": "Maytréia", "file": "arquivo.pdf", "date": "2026-11-29" }`
+  com o PDF em `public/biblioteca/`. Para link externo (Google Drive), use `"url": "https://..."` no lugar de `file`.
+  `kind` é um destes: Aventura, Livro, Personagens prontos, Ficha, Suplemento, Mapa ou handout, Outro.
+  Itens com `kind: "Aventura"` aparecem também na página Aventuras, com filtro por `system`.
 
 ## 7. Publicar
 
