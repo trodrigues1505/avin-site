@@ -13,7 +13,7 @@ const tools = await getTools();
       <p>Aplicativos de RPG que funcionam direto no navegador, no computador ou no celular.</p>
     </div>
     {tools.length
-      ? <div class="tool-grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
+      ? <div class="game-grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
       : <EmptyState icon="dice" title="Nenhuma ferramenta ainda">Os aplicativos serão listados aqui.</EmptyState>}
     <div style="margin-top:72px"><SupportBlock compact /></div>
   </div>

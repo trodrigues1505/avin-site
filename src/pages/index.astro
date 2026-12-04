@@ -43,7 +43,7 @@ const adventures = (await getAdventureCards()).slice(0, 3);
     <div class="wrap">
       <div class="sec-head"><h2>Ferramentas em destaque</h2><a href={url('ferramentas/')}>Todas as ferramentas</a></div>
       {tools.length
-        ? <div class="tool-grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
+        ? <div class="game-grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
         : <EmptyState icon="dice" title="Ferramentas a caminho">Os aplicativos de RPG do projeto serão listados aqui.</EmptyState>}
     </div>
   </section>

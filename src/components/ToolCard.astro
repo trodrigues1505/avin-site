@@ -1,15 +1,25 @@
 ---
+import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
 import { url } from '../lib/url';
 const { tool } = Astro.props;
 const d = tool.data;
+const href = url(`ferramentas/${tool.id}/`);
+// Mesmo card de Jogos e Aventuras. Selo: "Demonstração", o sistema (ex.: Maytréia) ou a categoria.
+const kind = d.demo ? 'Demonstração' : (d.system || d.category);
+const meta = [d.system ? d.category : ''].filter(Boolean);
 ---
-<article class="tool">
-  <div class="ico"><Icon name={d.icon} size={24} /></div>
-  <h3><a href={url(`ferramentas/${tool.id}/`)}>{d.name}</a></h3>
-  <p>{d.description}</p>
-  <div class="foot">
-    <span class="badge">{d.demo ? 'Demonstração' : d.category}</span>
-    <a class="btn" href={url(`ferramentas/${tool.id}/`)}>Abrir</a>
+<article class="game tool-card">
+  <div class="game-art">
+    {d.cover
+      ? <Image src={d.cover} alt={d.coverAlt ?? ''} widths={[360, 540, 720]} sizes="(max-width: 600px) 100vw, 360px" loading="lazy" />
+      : <div class="game-art-fallback"><Icon name={d.icon} size={44} /></div>}
+    <span class="game-kind">{kind}</span>
+  </div>
+  <div class="game-body">
+    <h3><a class="game-link" href={href}>{d.name}</a></h3>
+    <p class="game-desc">{d.description}</p>
+    {meta.length > 0 && <p class="game-meta">{meta.map((m, i) => <><span>{m}</span>{i < meta.length - 1 && <span aria-hidden="true">·</span>}</>)}</p>}
+    <span class="btn primary game-cta" aria-hidden="true">Abrir</span>
   </div>
 </article>

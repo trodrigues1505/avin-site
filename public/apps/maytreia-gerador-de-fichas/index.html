@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maytréia · Gerador de Fichas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&display=swap">
+<style>
+/* Design plan: dark-first, ink-on-surface UI; only chroma = point layers (criação gold, bônus cyan, experiência violet) + state colors. */
+:root{
+  --bg:#0d0d10;--s1:#15151a;--s2:#1c1c23;--s3:#25252e;--bd:rgba(255,255,255,.08);--bd2:rgba(255,255,255,.14);
+  --tx:#f3f0ea;--tx2:#b0aca3;--mu:#76736c;--ink:#f3f0ea;--on-ink:#121214;
+  --c:#e8b04b;--b:#3cc8e8;--x:#a78bfa;--ok:#4ade80;--wa:#fb923c;--er:#f87171;
+  --sh:0 1px 0 rgba(255,255,255,.04) inset,0 8px 24px -12px rgba(0,0,0,.6);
+  --r1:8px;--r2:12px;--r3:16px;--r4:20px;color-scheme:dark;
+}
+:root[data-theme=light]{
+  --bg:#f5f2eb;--s1:#ffffff;--s2:#faf7f0;--s3:#efebe2;--bd:rgba(30,26,20,.09);--bd2:rgba(30,26,20,.18);
+  --tx:#1d1a14;--tx2:#5a554b;--mu:#8a8478;--ink:#1d1a14;--on-ink:#faf7f0;
+  --c:#b87a0c;--b:#0b86a3;--x:#6a54d6;--ok:#15803d;--wa:#c2570c;--er:#c62828;
+  --sh:0 1px 2px rgba(30,26,20,.06),0 10px 28px -14px rgba(30,26,20,.18);color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:132px}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--tx);outline-offset:2px;border-radius:6px}
+.ic{flex:none;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+/* ---------- buttons / inputs ---------- */
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--bd2);background:var(--s2);font-weight:500;font-size:13px;transition:background .15s,transform .15s,border-color .15s;white-space:nowrap}
+.btn:hover{background:var(--s3)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn.pri{background:var(--ink);color:var(--on-ink);border-color:transparent}
+.btn.pri:hover{opacity:.9;background:var(--ink)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--tx2)}
+.btn.ghost:hover{background:var(--s2);color:var(--tx)}
+.btn.dan{color:var(--er);background:transparent;border-color:transparent}
+.btn.dan:hover{background:color-mix(in srgb,var(--er) 14%,transparent)}
+.btn.sm{height:30px;padding:0 10px;font-size:12px;border-radius:8px}
+.btn.ico{width:36px;padding:0;justify-content:center}
+.btn.sm.ico{width:30px}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fld>span,.lbl{font-size:12px;font-weight:500;color:var(--tx2);letter-spacing:.01em}
+.inp,.sel,.txa{width:100%;height:40px;padding:0 12px;background:var(--s2);border:1px solid var(--bd);border-radius:10px;transition:border-color .15s,background .15s}
+.txa{height:auto;min-height:96px;padding:10px 12px;resize:vertical;line-height:1.5}
+.inp::placeholder,.txa::placeholder{color:var(--mu)}
+.inp:hover,.sel:hover,.txa:hover{border-color:var(--bd2)}
+.inp:focus,.sel:focus,.txa:focus{outline:none;border-color:var(--tx);background:var(--s1)}
+.sel{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+.inp.sm,.sel.sm{height:32px;font-size:13px;border-radius:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:99px;background:var(--s2);border:1px solid var(--bd);font-size:12px;font-weight:500;color:var(--tx2);white-space:nowrap}
+.chip.c{color:var(--c);border-color:color-mix(in srgb,var(--c) 35%,transparent);background:color-mix(in srgb,var(--c) 10%,transparent)}
+.chip.b{color:var(--b);border-color:color-mix(in srgb,var(--b) 35%,transparent);background:color-mix(in srgb,var(--b) 10%,transparent)}
+.chip.x{color:var(--x);border-color:color-mix(in srgb,var(--x) 35%,transparent);background:color-mix(in srgb,var(--x) 10%,transparent)}
+.chip.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.chip.wa{color:var(--wa);border-color:color-mix(in srgb,var(--wa) 35%,transparent);background:color-mix(in srgb,var(--wa) 10%,transparent)}
+.chip.er{color:var(--er);border-color:color-mix(in srgb,var(--er) 35%,transparent);background:color-mix(in srgb,var(--er) 10%,transparent)}
+.muted{color:var(--mu)}.t2{color:var(--tx2)}
+.row{display:flex;align-items:center;gap:8px}
+.sp{flex:1}
+.hide{display:none!important}
+/* ---------- shell ---------- */
+.top{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--bd)}
+.top-in{max-width:1380px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.14em;font-size:13px;text-transform:uppercase}
+.brand svg{color:var(--c)}
+.brand small{font-weight:500;letter-spacing:.02em;text-transform:none;color:var(--mu);font-size:12px}
+.who{display:flex;align-items:center;gap:10px;min-width:0;padding:4px 12px 4px 4px;border-radius:12px;border:1px solid transparent;background:transparent;text-align:left}
+.who:hover{background:var(--s2);border-color:var(--bd)}
+.who b{display:block;font-weight:600;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who i{display:block;font-style:normal;font-size:12px;color:var(--mu);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{width:34px;height:40px;border-radius:8px;overflow:hidden;background:var(--s3);position:relative;flex:none;display:grid;place-items:center;color:var(--mu)}
+.bar2{max-width:1380px;margin:0 auto;padding:0 24px 10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.seg{display:inline-flex;padding:3px;background:var(--s2);border:1px solid var(--bd);border-radius:12px;gap:2px}
+.seg button{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border:0;background:transparent;border-radius:9px;font-weight:500;font-size:13px;color:var(--tx2);transition:background .15s,color .15s}
+.seg button:hover{color:var(--tx)}
+.seg button[aria-pressed=true]{background:var(--s1);color:var(--tx);box-shadow:var(--sh)}
+.seg button[aria-pressed=true].c{box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent),var(--sh)}
+.seg button[aria-pressed=true].b{box-shadow:0 0 0 1px color-mix(in srgb,var(--b) 55%,transparent),var(--sh)}
+.seg button[aria-pressed=true].x{box-shadow:0 0 0 1px color-mix(in srgb,var(--x) 55%,transparent),var(--sh)}
+.brushinfo{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0}
+.wrap{max-width:1380px;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:24px;align-items:start}
+.main{display:flex;flex-direction:column;gap:24px;min-width:0}
+.rail{position:sticky;top:128px;max-height:calc(100vh - 148px);overflow:auto;display:flex;flex-direction:column;gap:16px;padding-right:2px}
+.rail::-webkit-scrollbar{width:6px}.rail::-webkit-scrollbar-thumb{background:var(--s3);border-radius:9px}
+/* ---------- cards / sections ---------- */
+.sec{display:flex;flex-direction:column;gap:14px}
+.sec-h{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.sec-h h2{margin:0;font-size:18px;font-weight:650;letter-spacing:-.01em}
+.sec-h p{margin:0;font-size:13px;color:var(--mu)}
+.card{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r3);padding:20px;box-shadow:var(--sh)}
+.card h3{margin:0 0 12px;font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--tx2);display:flex;align-items:center;gap:8px}
+.card h3 .sp{flex:1}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hint{font-size:12px;color:var(--mu);margin:10px 0 0}
+/* ---------- identity ---------- */
+.ident{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px}
+.ff{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;align-content:start}
+.ff .s2{grid-column:span 2}.ff .s3{grid-column:span 3}.ff .s4{grid-column:span 4}.ff .s6{grid-column:span 6}
+.portrait{display:flex;flex-direction:column;gap:10px}
+.frame{position:relative;width:100%;aspect-ratio:6/7;border-radius:14px;overflow:hidden;background:var(--s2);border:1px dashed var(--bd2);touch-action:none;user-select:none}
+.frame.has{border-style:solid;cursor:grab}.frame.has:active{cursor:grabbing}
+.frame img{position:absolute;max-width:none;pointer-events:none;-webkit-user-drag:none}
+.frame.drag{border-color:var(--tx);background:var(--s3)}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center;color:var(--tx2);font-size:12px}
+.empty b{color:var(--tx);font-weight:600;font-size:13px}
+.zoomrow{display:flex;align-items:center;gap:8px;color:var(--mu)}
+.zoomrow input{flex:1;accent-color:var(--tx)}
+.ptools{display:flex;gap:6px;flex-wrap:wrap}
+/* ---------- origin tiles ---------- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;gap:6px;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--s2);transition:border-color .15s,background .15s,transform .15s}
+.tile:hover{border-color:var(--bd2);background:var(--s3)}
+.tile[aria-pressed=true]{border-color:var(--tx);background:var(--s1);box-shadow:0 0 0 1px var(--tx) inset}
+.tile b{font-weight:600}
+.tile span{font-size:12px;color:var(--mu)}
+.tile .tags{display:flex;gap:6px;flex-wrap:wrap}
+.dom{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--s2);border:1px solid var(--bd);display:grid;gap:10px}
+.dom p{margin:0;color:var(--tx2);font-size:13px}
+.dom p b{color:var(--tx)}
+/* ---------- stats ---------- */
+.stats{display:flex;flex-direction:column}
+.stat{display:flex;align-items:center;gap:10px;min-height:38px;padding:3px 0;border-radius:8px}
+.stat+.stat{border-top:1px solid color-mix(in srgb,var(--bd) 60%,transparent)}
+.stat .nm{flex:1;min-width:0;font-weight:500;line-height:1.25}
+.stat .nm small{display:block;font-weight:400;font-size:11px;color:var(--mu);line-height:1.3}
+.dots{display:flex;gap:4px;align-items:center;padding:6px 4px;border-radius:8px;cursor:pointer;outline-offset:0}
+.dots:hover{background:var(--s2)}
+.d{width:15px;height:15px;position:relative;display:grid;place-items:center;transition:transform .15s}
+.dots:hover .d{transform:scale(1.04)}
+.d i{display:block;width:13px;height:13px;box-sizing:border-box;border:1.5px solid var(--bd2);border-radius:50%;transition:background .15s,border-color .15s}
+.d.c i{background:var(--c);border-color:var(--c)}
+.d.g i{background:var(--c);border-color:var(--c);box-shadow:0 0 0 2.5px var(--s1) inset}
+.d.b i{background:var(--b);border-color:var(--b);border-radius:2px;transform:rotate(45deg) scale(.82)}
+.d.x i{background:var(--x);border-color:var(--x);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);transform:scale(1.04)}
+.d.x i{border:0}
+.d.over i{border-color:var(--er)!important;background:var(--er)!important}
+.val{width:22px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.val.z{color:var(--mu);font-weight:400}
+.nxt{font-size:11px;color:var(--mu);min-width:44px;text-align:right;white-space:nowrap}
+.nxt.x{color:var(--x)}.nxt.b{color:var(--b)}.nxt.c{color:var(--c)}
+.st-add{margin-top:8px}
+.trow{display:flex;gap:6px;align-items:center;padding:4px 0 8px}
+.trow .inp{flex:1}
+.pill-g{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mu);text-transform:uppercase;margin:12px 0 2px}
+.pill-g:first-of-type{margin-top:0}
+.tiles2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.big{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:14px;background:var(--s2);border:1px solid var(--bd)}
+.big .k{font-size:12px;font-weight:500;color:var(--tx2)}
+.big .n{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.big .n small{font-size:13px;font-weight:500;color:var(--mu)}
+.step{display:inline-flex;align-items:center;gap:2px;background:var(--s1);border:1px solid var(--bd);border-radius:10px;padding:2px}
+.step button{width:28px;height:28px;border:0;background:transparent;border-radius:8px;display:grid;place-items:center;color:var(--tx2)}
+.step button:hover{background:var(--s3);color:var(--tx)}
+.step button[disabled]{opacity:.35;pointer-events:none}
+.step span{min-width:26px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+/* ---------- V/D ---------- */
+.vdrow{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;background:var(--s2);border:1px solid var(--bd)}
+.vdrow+.vdrow{margin-top:8px}
+.vdrow .b1{flex:1;min-width:0}
+.vdrow b{font-weight:600}
+.vdrow .inp{margin-top:6px}
+.vcost{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:8px;font-weight:700;font-size:13px;background:var(--s3)}
+.vcost.v{color:var(--ok)}.vcost.d{color:var(--er)}
+.meter{height:6px;border-radius:9px;background:var(--s3);overflow:hidden;position:relative}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;transition:width .25s}
+.empt{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 12px;text-align:center;color:var(--mu);border:1px dashed var(--bd2);border-radius:12px;font-size:13px}
+.empt svg{opacity:.7}
+/* ---------- audit ---------- */
+.aud-h{display:flex;align-items:center;gap:12px}
+.ring{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.ring.er{background:color-mix(in srgb,var(--er) 16%,transparent);color:var(--er)}
+.ring.wa{background:color-mix(in srgb,var(--wa) 16%,transparent);color:var(--wa)}
+.aud-h b{display:block;font-size:15px;font-weight:650}
+.mt{display:grid;gap:4px;margin-top:12px}
+.mt .l{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.mt .l span:first-child{flex:1;color:var(--tx2)}
+.mt .l b{font-variant-numeric:tabular-nums;font-weight:600}
+.mt+.mt{margin-top:10px}
+.fi{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:9px 10px;border-radius:10px;border:0;background:transparent;font-size:13px;color:var(--tx2);line-height:1.4}
+.fi:hover{background:var(--s2);color:var(--tx)}
+.fi.er svg{color:var(--er)}.fi.wa svg{color:var(--wa)}.fi.ok svg{color:var(--ok)}.fi.info svg{color:var(--mu)}
+.fi svg{margin-top:2px}
+.leg{display:grid;gap:8px;font-size:12.5px;color:var(--tx2)}
+.leg div{display:flex;align-items:center;gap:10px}
+.rail .card{padding:16px}
+.flash{animation:fl 1.2s ease}
+@keyframes fl{0%,40%{box-shadow:0 0 0 2px var(--tx)}100%{box-shadow:var(--sh)}}
+/* ---------- overlays ---------- */
+.ov{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);display:flex;animation:fi .18s ease}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+.dr{width:min(420px,100%);height:100%;background:var(--s1);border-right:1px solid var(--bd2);display:flex;flex-direction:column;animation:sl .22s ease}
+@keyframes sl{from{transform:translateX(-24px);opacity:.4}to{transform:none;opacity:1}}
+.dr-h{padding:18px 20px 12px;display:flex;flex-direction:column;gap:12px}
+.dr-h h2{margin:0;font-size:18px}
+.dr-b{flex:1;overflow:auto;padding:4px 14px 16px;display:flex;flex-direction:column;gap:8px}
+.dr-f{padding:12px 16px;border-top:1px solid var(--bd);font-size:12px;color:var(--mu);display:flex;gap:8px;align-items:center}
+.cc{display:flex;gap:12px;align-items:center;padding:10px;border-radius:14px;border:1px solid var(--bd);background:var(--s2);transition:border-color .15s}
+.cc:hover{border-color:var(--bd2)}
+.cc.cur{border-color:var(--tx)}
+.cc .mini{width:46px;height:54px}
+.cc .tx{flex:1;min-width:0;cursor:pointer}
+.cc .tx b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cc .tx i{display:block;font-style:normal;font-size:12px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cc .acts{display:flex;flex-direction:column;gap:2px}
+.mod{margin:auto;width:min(880px,calc(100% - 24px));max-height:calc(100vh - 32px);background:var(--s1);border:1px solid var(--bd2);border-radius:var(--r4);display:flex;flex-direction:column;box-shadow:0 30px 80px -20px rgba(0,0,0,.7);animation:pop .2s ease;overflow:hidden}
+@keyframes pop{from{transform:translateY(10px) scale(.985);opacity:0}to{transform:none;opacity:1}}
+.mod-h{padding:20px 24px 12px;display:flex;flex-direction:column;gap:14px}
+.mod-h .row h2{margin:0;font-size:18px}
+.mod-b{overflow:auto;padding:4px 24px 20px;display:grid;gap:10px}
+.mod-f{padding:14px 24px;border-top:1px solid var(--bd);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.fb{height:28px;padding:0 11px;border-radius:99px;border:1px solid var(--bd);background:transparent;font-size:12px;font-weight:500;color:var(--tx2)}
+.fb:hover{background:var(--s2)}
+.fb[aria-pressed=true]{background:var(--ink);color:var(--on-ink);border-color:transparent}
+.opt{display:flex;gap:14px;align-items:flex-start;padding:14px;border-radius:14px;border:1px solid var(--bd);background:var(--s2)}
+.opt .b1{flex:1;min-width:0}
+.opt b{font-weight:600}
+.opt p{margin:4px 0 0;font-size:12.5px;color:var(--tx2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.opt p.full{-webkit-line-clamp:unset;display:block}
+.opt .more{background:none;border:0;padding:0;margin-top:4px;font-size:12px;color:var(--mu);text-decoration:underline}
+.opt .ad{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);padding:8px 10px;border-bottom:1px solid var(--bd)}
+.tbl td{padding:10px;border-bottom:1px solid var(--bd);vertical-align:top;color:var(--tx2)}
+.tbl td:first-child{color:var(--tx);font-weight:500}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:120;display:flex;gap:10px;align-items:center;padding:11px 16px;border-radius:12px;background:var(--ink);color:var(--on-ink);font-weight:500;font-size:13px;box-shadow:0 12px 40px -8px rgba(0,0,0,.6);animation:tin .2s ease;max-width:calc(100% - 32px)}
+@keyframes tin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.fab{display:none}
+.hist textarea{min-height:120px}
+.dice{display:inline-flex;animation:roll .5s ease}
+@keyframes roll{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+.dz{border:1px dashed var(--bd2);border-radius:14px;padding:14px;text-align:center;font-size:12.5px;color:var(--mu);transition:border-color .15s,background .15s}
+.dz.drag{border-color:var(--tx);background:var(--s2);color:var(--tx)}
+/* ---------- responsive ---------- */
+@media (max-width:1100px){
+  .wrap{grid-template-columns:minmax(0,1fr);padding:16px}
+  .rail{position:fixed;z-index:70;left:0;right:0;bottom:0;top:auto;max-height:78vh;background:var(--bg);border-top:1px solid var(--bd2);border-radius:20px 20px 0 0;padding:16px;transform:translateY(105%);transition:transform .25s ease;box-shadow:0 -20px 60px rgba(0,0,0,.5)}
+  .rail.open{transform:none}
+  .fab{display:inline-flex}
+  .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .hide-sm{display:none}
+  .top-in,.bar2{padding-left:14px;padding-right:14px}
+  .brand small,.who i{display:none}
+  .ident{grid-template-columns:1fr}
+  .portrait{max-width:260px}
+  .g2,.g3,.g4{grid-template-columns:1fr}
+  .ff{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ff .s2,.ff .s3,.ff .s4,.ff .s6{grid-column:span 2}
+  .card{padding:16px}
+  .btn .lb{display:none}.btn:not(.pri){padding:0 10px}
+  .seg button{padding:0 10px}
+  .opt{flex-direction:column}.opt .ad{flex-direction:row;align-items:center;width:100%}
+}
+/* ---------- paper (ficha impressa) ---------- */
+.paperwrap{margin:auto;width:min(980px,calc(100% - 24px));max-height:calc(100vh - 24px);background:var(--s1);border:1px solid var(--bd2);border-radius:var(--r4);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px -20px rgba(0,0,0,.7)}
+.paperview{overflow:auto;padding:20px;background:var(--s2);display:flex;justify-content:center}
+.paperbox{transform-origin:top left}
+.paper{--pc:#b9770e;--pb:#0a7e99;--px:#6a54d6;width:794px;min-height:1123px;background:#fbf8f2;color:#2b231d;padding:26px 36px 20px;font:400 11px/1.35 Inter,system-ui,sans-serif;position:relative;display:flex;flex-direction:column;gap:10px}
+.paper *{box-sizing:border-box}
+.paper::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;background:#2b231d}
+.paper h1{margin:14px 0 0;font:700 32px/1 Georgia,'Times New Roman',serif;letter-spacing:.38em;color:#2b231d}
+.paper .sub{font-size:10px;font-weight:600;letter-spacing:.32em;color:#a8793a;margin-top:2px}
+.paper .rule{height:1px;background:#a8793a}
+.pp-top{display:grid;grid-template-columns:1fr 188px;gap:18px}
+.pp-fields{display:grid;grid-template-columns:repeat(6,1fr);gap:8px 14px;align-content:start}
+.pp-f{border-bottom:1px solid #b99a6a;padding-bottom:2px;min-height:30px}
+.pp-f small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.08em;color:#6b5a48;text-transform:uppercase}
+.pp-f b{font-weight:600;font-size:12px}
+.pp-por{width:188px;height:219px;border:1px solid #2b231d;padding:2px;position:relative;background:#fff}
+.pp-por .in{position:absolute;inset:2px;overflow:hidden;background:#e7ded0}
+.pp-por .in img{position:absolute;max-width:none}
+.pp-por em{position:absolute;left:2px;right:2px;bottom:2px;background:#2b231d;color:#f0d9a8;font:700 8.5px/1 Inter;letter-spacing:.08em;padding:6px 8px;font-style:normal}
+.pp-h{background:#2b231d;color:#f0d9a8;font-weight:700;font-size:11px;letter-spacing:.07em;text-transform:uppercase;padding:6px 12px;border-radius:4px}
+.pp-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.pp-col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pp-r{display:flex;align-items:center;gap:6px;padding:1.5px 4px;min-height:17px}
+.pp-r span.n{flex:1;min-width:0;font-size:10.5px}
+.pp-r span.n i{font-style:normal;color:#8a7458;font-size:9px}
+.pp-d{display:flex;gap:3px}
+.pp-d u{width:10px;height:10px;border:1px solid #a8793a;border-radius:50%;display:block;text-decoration:none;box-sizing:border-box}
+.pp-d u.c,.pp-d u.g{background:var(--pc);border-color:var(--pc)}
+.pp-d u.g{box-shadow:0 0 0 2px #fbf8f2 inset}
+.pp-d u.b{background:var(--pb);border-color:var(--pb);border-radius:1px;transform:rotate(45deg) scale(.82)}
+.pp-d u.x{background:var(--px);border:0;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.pp-bx{display:flex;align-items:center;gap:6px;font-weight:700;font-size:10.5px}
+.pp-box{min-width:30px;height:24px;border:1px solid #a8793a;border-radius:5px;display:inline-grid;place-items:center;font-weight:600;background:#fff;padding:0 4px}
+.pp-strip{display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid #d5c4a6;padding:6px 0 10px}
+.pp-list{display:flex;flex-direction:column;gap:3px;font-size:10.5px;padding:4px 6px;min-height:80px}
+.pp-list div{border-bottom:1px solid #d5c4a6;padding:2px 0;display:flex;gap:6px}
+.pp-list div b{margin-left:auto;font-weight:700}
+.pp-foot{margin-top:auto;border-top:1px solid #a8793a;padding-top:6px;display:flex;justify-content:space-between;font-size:9px;font-weight:700;letter-spacing:.08em;color:#6b5a48;text-transform:uppercase}
+.pp-leg{display:flex;gap:12px;align-items:center;font-size:9px;font-weight:600;color:#6b5a48}
+.pp-leg .pp-d{display:inline-flex}
+.ghostexp{position:fixed;left:-12000px;top:0}
+</style>
+<style>
+/* ---- refinamento: minimalista ---- */
+:root{--bd:rgba(255,255,255,.055);--bd2:rgba(255,255,255,.11);--s1:#141418;--s2:#1a1a20;--s3:#23232b;--sh:none}
+:root[data-theme=light]{--bd:rgba(30,26,20,.07);--s1:#fff;--s2:#f7f4ed;--s3:#ece8de;--sh:none}
+html{scroll-padding-top:120px}
+.top{border-bottom:0;background:color-mix(in srgb,var(--bg) 92%,transparent)}
+.top-in{max-width:1240px;padding:14px 24px 6px}
+.bar2{max-width:1240px;padding:0 24px;gap:16px;flex-wrap:nowrap;border-bottom:1px solid var(--bd);margin:0 auto;padding-bottom:0}
+.brand{font-size:12px;letter-spacing:.2em}.brand small{display:none}
+.tabs{display:flex;gap:2px;flex:1;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{position:relative;background:none;border:0;height:42px;padding:0 14px;color:var(--mu);font-weight:500;font-size:14px;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s}
+.tabs button:hover{color:var(--tx)}
+.tabs button[aria-selected=true]{color:var(--tx);border-bottom-color:var(--tx)}
+.tabs i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:7px;vertical-align:middle}
+.seg{background:transparent;border:0;padding:0;gap:4px;margin:5px 0}
+.seg button{height:30px;border-radius:99px;border:1px solid var(--bd);font-size:12.5px;padding:0 12px}
+.seg button[aria-pressed=true]{background:var(--s2);box-shadow:none;border-color:var(--bd2)}
+.seg button[aria-pressed=true].c{border-color:var(--c)}.seg button[aria-pressed=true].b{border-color:var(--b)}.seg button[aria-pressed=true].x{border-color:var(--x)}
+.brushline{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:-8px;min-height:24px}
+.wrap{max-width:1240px;gap:48px;padding-top:32px}
+.main{gap:48px}
+.sec{gap:20px}
+.sec-h h2{font-size:24px;font-weight:600;letter-spacing:-.02em}
+.sec-h p{font-size:14px;margin-top:4px;max-width:60ch}
+.card{border:0;box-shadow:none;border-radius:20px;padding:28px;background:var(--s1)}
+.card h3{text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;color:var(--tx);margin-bottom:16px}
+.g2,.g3{gap:20px}
+.stat+.stat{border-top:0}
+.stat{min-height:42px}
+.stat .nm small{color:var(--mu);font-size:11.5px}
+.d i{border-width:1.25px;border-color:var(--bd2)}
+.dots:hover{background:transparent}
+.tile,.big,.vdrow,.opt,.dom{border:0;background:var(--s2)}
+.tile{border-radius:14px;padding:14px 16px}
+.tile:hover{background:var(--s3)}
+.tile[aria-pressed=true]{background:var(--s1);box-shadow:0 0 0 1.5px var(--tx) inset}
+.tile .chip{background:transparent;border-color:transparent;padding:0;height:auto}
+.chip{background:transparent}
+.frame{border-radius:16px;border-color:var(--bd2)}
+.inp,.sel,.txa{background:var(--s2);border-color:transparent}
+.inp:hover,.sel:hover,.txa:hover{border-color:var(--bd2)}
+.btn{border-color:var(--bd);background:transparent}
+.btn:hover{background:var(--s2)}
+.btn.pri{background:var(--ink);border-color:transparent}
+.rail{top:112px;max-height:calc(100vh - 128px);gap:20px}
+.rail .card{padding:22px;background:var(--s1)}
+.fi{padding:8px 4px;border-radius:8px}
+.dr,.mod,.paperwrap{border:0}
+.cc{border:0;background:var(--s2)}.cc.cur{box-shadow:0 0 0 1.5px var(--tx) inset}
+@media (max-width:1100px){.rail{border-radius:20px 20px 0 0}}
+@media (max-width:760px){.top-in,.bar2{padding-left:14px;padding-right:14px}.bar2{flex-wrap:wrap}.card{padding:20px}.seg{order:-1;width:100%;overflow-x:auto}}
+.stat .nm small{display:none}
+.card{padding:24px}
+.wrap{grid-template-columns:minmax(0,1fr) 320px;gap:40px}
+.g3{gap:16px}
+.rail .card{padding:20px}
+.top-in,.bar2,.wrap{max-width:1380px}
+.wrap{grid-template-columns:minmax(0,1fr) 300px}
+.stat .nm{font-size:13.5px}
+</style>
+<style>
+/* ===== edição de homenagem: papel marfim, serifa, ouro envelhecido ===== */
+:root{--serif:'Cormorant Garamond',Georgia,'Times New Roman',serif;--rule:rgba(255,255,255,.14);--gold:#d6a85b}
+:root[data-theme=light]{--bg:#fbf8f2;--s1:#fbf8f2;--s2:#f4eee1;--s3:#eadfca;--bd:rgba(43,35,29,.09);--bd2:rgba(43,35,29,.22);--tx:#2b231d;--tx2:#5e5143;--mu:#857560;--ink:#2b231d;--on-ink:#fbf8f2;--c:#b9770e;--b:#0a7e99;--x:#6a54d6;--ok:#3f7d4e;--wa:#b8630f;--er:#b3261e;--rule:#d9c9aa;--gold:#a8793a;--sh:none}
+html{scroll-padding-top:110px}
+body{background:var(--bg)}
+.top{background:var(--bg);backdrop-filter:none;border-bottom:1px solid var(--rule)}
+.top::before{content:"";display:block;height:6px;background:var(--ink)}
+.top-in{max-width:1180px;padding:12px 24px 4px}
+.brand{font:700 21px var(--serif);letter-spacing:.4em;text-transform:uppercase}
+.brand svg{display:none}
+.who{border:0;padding:0 10px;height:32px;font-size:12.5px;gap:8px;border-radius:2px;color:var(--tx2);font-weight:500}
+.who:hover{background:var(--s2);color:var(--tx)}
+.who span{display:inline}
+.btn{border-radius:2px;height:34px;font-size:12.5px;letter-spacing:.02em;border-color:var(--bd2);background:transparent}
+.btn:hover{background:var(--s2)}
+.btn.pri{background:var(--ink);color:var(--on-ink);border-color:transparent}
+.btn.pri:hover{background:var(--ink);opacity:.88}
+.btn.ghost{border-color:transparent}
+.btn.sm{height:28px;border-radius:2px}
+.vbtn{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid var(--bd2);border-radius:2px;background:transparent;font-size:12.5px;font-weight:500}
+.vbtn:hover{background:var(--s2)}
+.vbtn i{width:8px;height:8px;border-radius:50%}
+.bar2{max-width:1180px;padding:0 24px;border-bottom:0;gap:20px}
+.tabs button{height:40px;padding:0 16px 0 0;margin-right:12px;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;font-weight:600}
+.tabs button[aria-selected=true]{color:var(--tx);border-bottom-color:var(--gold)}
+.tabs i{width:5px;height:5px;margin-left:6px;vertical-align:2px}
+.seg{margin:0;gap:2px}
+.seg button{height:34px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;padding:0 10px;font-size:12.5px}
+.seg button[aria-pressed=true]{background:transparent;color:var(--tx);font-weight:600}
+.seg button[aria-pressed=true].c{border-bottom-color:var(--c)}.seg button[aria-pressed=true].b{border-bottom-color:var(--b)}.seg button[aria-pressed=true].x{border-bottom-color:var(--x)}
+/* cabeçalho do personagem */
+.chead{max-width:1180px;margin:0 auto;padding:44px 24px 16px}
+.chead-in{display:grid;grid-template-columns:minmax(0,1fr) 172px;gap:48px;align-items:start}
+.kicker{font-size:10.5px;font-weight:600;letter-spacing:.34em;text-transform:uppercase;color:var(--gold)}
+.nameinp{width:100%;border:0;border-bottom:1px solid var(--rule);background:transparent;font:600 clamp(36px,5.2vw,58px)/1.1 var(--serif);color:var(--tx);padding:6px 0 10px;outline:none;letter-spacing:.01em;margin-top:4px;border-radius:0}
+.nameinp:focus{border-bottom-color:var(--gold)}
+.nameinp::placeholder{color:var(--mu);opacity:.55}
+.cfields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px 32px;margin-top:26px}
+.cfields .s1{grid-column:span 1}.cfields .s2{grid-column:span 2}.cfields .s3{grid-column:span 3}
+.fld>span,.lbl{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;font-weight:600;color:var(--mu)}
+.cpor .frame{border-radius:0;border:1px solid var(--ink);box-shadow:0 0 0 4px var(--bg),0 0 0 5px var(--ink);background:var(--s2);margin:5px}
+.cpor .frame:not(.has){border-style:solid;border-color:var(--bd2);box-shadow:none}
+.cpor .empty{font-size:11.5px;color:var(--mu)}
+.cpor .zoomrow{margin-top:14px}
+.pctl{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+.lnk{background:none;border:0;padding:0;font-size:12px;color:var(--tx2);text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:4px}
+.lnk:hover{color:var(--tx);text-decoration-color:var(--gold)}
+/* corpo */
+.wrap{display:block;max-width:1180px;padding:20px 24px 96px}
+.main{gap:64px}
+.brushline{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:baseline;font-size:12.5px;color:var(--tx2);margin:0 0 -40px;min-height:22px}
+.pool b{font-weight:600;color:var(--c)}.pool.ok b{color:var(--ok)}.pool.er b{color:var(--er)}
+.sec{gap:26px;border-top:1px solid var(--rule);padding-top:30px}
+.sec-h h2{font:600 32px/1.05 var(--serif);letter-spacing:.01em}
+.sec-h h2::after{content:"";display:inline-block;width:7px;height:7px;background:var(--gold);transform:rotate(45deg);margin-left:16px;vertical-align:middle}
+.sec-h p{font-size:13.5px;color:var(--tx2);margin-top:6px;max-width:68ch}
+.card{background:transparent;padding:0;border-radius:0;box-shadow:none;border:0}
+.card h3{font:600 15px var(--serif);letter-spacing:.14em;text-transform:uppercase;color:var(--tx);border-bottom:1px solid var(--rule);padding-bottom:8px;margin:0 0 6px}
+.g2{gap:56px}.g3{gap:48px}
+.stat{min-height:40px;border-bottom:1px dotted var(--rule)}
+.stat+.stat{border-top:0}
+.stat .nm{font-size:13.5px}
+.d i{border-color:color-mix(in srgb,var(--gold) 75%,transparent)}
+.d.c i,.d.g i{border-color:var(--c)}.d.b i{border-color:var(--b)}.d.x i{border-color:var(--x)}
+.val{font:600 20px var(--serif);width:24px}
+.val.z{color:var(--mu);font-weight:500}
+.nxt{font-size:11px}
+.chip{background:transparent!important;border:0!important;padding:0;height:auto;font-size:12px}
+.card h3 .chip{font:500 12px Inter;letter-spacing:0;text-transform:none}
+.tile{background:transparent;border:1px solid var(--bd2);border-radius:2px;padding:14px 16px}
+.tile:hover{background:var(--s2)}
+.tile[aria-pressed=true]{border-color:var(--gold);background:var(--s2);box-shadow:inset 3px 0 0 var(--gold)}
+.tile b{font:600 18px var(--serif)}
+.dom{background:transparent;border:0;border-left:2px solid var(--gold);border-radius:0;padding:2px 0 2px 16px}
+.tiles2{display:flex;gap:56px;flex-wrap:wrap;margin-bottom:6px}
+.big{background:transparent;border:0;border-radius:0;padding:0;min-width:110px}
+.big .k{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;font-weight:600;color:var(--mu)}
+.big .n{font:600 44px/1 var(--serif)}
+.big .n small{font:500 13px Inter}
+.meter{height:2px;background:var(--rule);border-radius:0}
+.vdrow,.opt,.cc{background:transparent;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:12px 0}
+.vdrow+.vdrow{margin-top:0}
+.cc.cur{box-shadow:none;background:var(--s2);padding-left:8px}
+.vcost{border-radius:2px;background:transparent;border:1px solid var(--bd2)}
+.empt{border:1px dashed var(--rule);border-radius:2px}
+.inp,.sel,.txa{background:transparent;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding-left:2px}
+.inp,.sel{height:34px}
+.inp.sm,.sel.sm{height:30px;border-radius:0}
+.txa{border:1px solid var(--rule);padding:10px;min-height:120px}
+.inp:hover,.sel:hover,.txa:hover{border-color:var(--bd2)}
+.inp:focus,.sel:focus,.txa:focus{border-color:var(--gold);background:transparent}
+.sel{background-position:right 4px center}
+.step{background:transparent;border-color:var(--rule);border-radius:2px}
+.step button{border-radius:2px}
+.frame{border-radius:0}
+.tbl th{letter-spacing:.12em}
+.fb{border-radius:2px}.fb[aria-pressed=true]{background:var(--ink)}
+.ov{background:rgba(43,35,29,.45)}
+.mod,.dr,.paperwrap{background:var(--bg);border:0;border-radius:2px}
+.mod-h .row h2,.dr-h h2{font:600 26px var(--serif)}
+.opt p{color:var(--tx2)}
+.dz{border-radius:2px}
+.toast{border-radius:2px}
+.hist .txa{min-height:140px}
+/* painel de validação recolhível */
+.fab{display:none!important}
+.rail{position:fixed;z-index:70;top:0;right:0;bottom:0;left:auto;width:min(400px,100%);max-height:none;background:var(--bg);border-left:1px solid var(--rule);border-top:0;border-radius:0;padding:28px 24px;transform:translateX(104%);transition:transform .25s ease;box-shadow:-24px 0 50px rgba(43,35,29,.14);overflow:auto;gap:28px;display:flex;flex-direction:column}
+.rail.open{transform:none}
+.vh{font:600 26px/1.15 var(--serif);margin:4px 0 0}
+.vt{font:600 13px var(--serif);letter-spacing:.16em;text-transform:uppercase;border-bottom:1px solid var(--rule);padding-bottom:6px;margin:0 0 8px;display:flex;gap:8px;align-items:baseline}
+.vt small{font:500 12px Inter;color:var(--mu);letter-spacing:0}
+.vrow{display:flex;gap:8px;align-items:baseline;font-size:13px;padding:3px 0}
+.vrow i{flex:1;border-bottom:1px dotted var(--rule);transform:translateY(-3px)}
+.vrow b{font-variant-numeric:tabular-nums;font-weight:600}.vrow small{font-weight:400;color:var(--mu)}
+.vrow.over b,.vrow.over span{color:var(--er)}.vrow.full b{color:var(--ok)}
+.fi{padding:7px 0;border-radius:0;border-bottom:1px solid var(--bd)}
+.fi:hover{background:transparent;color:var(--tx)}
+@media (max-width:1100px){.rail{top:0;left:auto;right:0;bottom:0;max-height:none;width:min(400px,100%);border-radius:0;padding:28px 24px;transform:translateX(104%)}.rail.open{transform:none}.g3{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}}
+@media (max-width:760px){
+ .top-in,.bar2,.chead,.wrap{padding-left:16px;padding-right:16px}
+ .brand{font-size:17px;letter-spacing:.3em}
+ .bar2{flex-wrap:wrap;gap:0}.tabs{flex:1 1 100%}.seg{width:100%;overflow-x:auto;border-top:1px solid var(--bd)}
+ .chead{padding-top:28px}.chead-in{grid-template-columns:1fr;gap:24px}.cpor{max-width:150px;order:-1}
+ .cfields{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}.cfields .s1,.cfields .s2,.cfields .s3{grid-column:span 2}
+ .cfields .s2:nth-of-type(2),.cfields .s2:nth-of-type(3){grid-column:span 1}
+ .g2,.g3{grid-template-columns:1fr;gap:36px}.sec-h h2{font-size:27px}.tiles2{gap:32px}
+ .vbtn span,.btn .lb{display:none}.main{gap:48px}
+}
+@media (max-width:760px){.top-in{flex-wrap:wrap;gap:6px 8px}.who span{display:none}.vbtn{white-space:nowrap;font-size:12px}#topActs{flex:1 1 100%;justify-content:space-between;flex-wrap:nowrap;gap:2px}#topActs .btn.ico,#topActs .btn:not(.pri){padding:0 8px}.vbtn{padding:0 8px}.top-in .sp{display:none}.who{margin-left:auto}}
+/* registro */
+.lglist{display:flex;flex-direction:column;max-width:860px}
+.lg{display:grid;grid-template-columns:96px 1fr;gap:16px;padding:9px 0 9px 12px;border-bottom:1px solid var(--rule);font-size:13.5px;border-left:2px solid transparent}
+.lg time{color:var(--mu);font-variant-numeric:tabular-nums;font-size:12.5px}
+.lg.kv{border-left-color:var(--er)}.lg.ke{border-left-color:var(--gold)}
+@media (max-width:760px){.lg{grid-template-columns:1fr;gap:2px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 21 9 12 22 3 9z"/><path d="M3 9h18M12 2 8 9l4 13 4-13z"/></svg>Maytréia <small>Gerador de fichas</small></div>
+    <button class="who" id="btnLib" data-act="lib" aria-label="Abrir biblioteca"></button>
+    <div class="sp"></div>
+    <div id="topActs" class="row"></div>
+  </div>
+  <div class="bar2" id="bar2"></div>
+</header>
+<section class="chead" id="sec-id" aria-label="Cabeçalho do personagem"></section>
+<div class="wrap">
+  <main class="main" id="main"></main>
+  <aside class="rail" id="rail" aria-label="Auditoria"></aside>
+</div>
+<div id="ovRoot"></div>
+<div id="toastRoot"></div>
+<input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileJson" accept=".json,application/json" multiple hidden>
+<div id="ghost" class="ghostexp" aria-hidden="true"></div>
+
+<script id="vddata" type="application/json">[{"n": "Rastro psíquico", "t": "D", "v": 2, "s": "Espirituais", "c": false, "x": "O personagem deixa um rastro psíquico cada vez que usa um shiddi que pode ser seguido até sua fonte. Este rastro é visível para quem tenha o poder para tal por cerca de 1 hora. No final deste tempo o rastro desaparece completamente. Nenhum shiddi pode esconder completamente o rastro, mas pode dar um agravante de 2 pontos na margem de dificuldade e deve ser usado sempre que o personagem usar seu shiddi por algum Iniciado que esteja no local, não importando o nível do mesmo em shiddis ou planos."}, {"n": "Afinidade menor", "t": "D", "v": 2, "s": "Espirituais", "c": false, "x": "A afinidade com a Egrégora por parte do personagem é menor. Isto pode ter muitos motivos. Todo teste que envolva a característica afinidade deve ter um agravante de 2 pontos."}, {"n": "Plano não domado", "t": "D", "v": 3, "s": "Espirituais", "c": false, "x": "O personagem tem sérios problemas ao lidar com um dos planos conhecidos pelos Iniciados. Todas as ações que envolvam o referido plano recebem um agravante de 2 pontos. O jogador pode comprar esta desvantagem mais de uma vez, para planos diferentes. Esta desvantagem não pode ser relacionada ao Intuitivo."}, {"n": "Kharma extra", "t": "D", "v": 0, "s": "Espirituais", "c": false, "x": "O personagem começa com 3 pontos extras de kharma transitório, para cada ponto desta desvantagem, no momento de sua criação."}, {"n": "Kharma pesado", "t": "D", "v": 3, "s": "Espirituais", "c": false, "x": "O personagem começa com um ponto em kharma maduro na criação do personagem. Essa é uma desvantagem perigosa, que deve ser bem analisada antes da escolha."}, {"n": "Azar", "t": "D", "v": 3, "s": "Espirituais", "c": false, "x": "O personagem é o que mundanamente pode se chamar de “azarado”. O Mestre pode escolher uma falha comum por sessão de jogo e torná-la uma falha crítica, com todos os efeitos concernentes. O Mestre deve aproveitar este momento e tentar alinhar o “azar” com algum kharma ou dharma do personagem, se possível."}, {"n": "Marca", "t": "D", "v": 1, "s": "Espirituais", "c": false, "x": "Cada vez que o personagem usa os seus shiddis. Ele deixa uma “marca”. Pode ser qualquer coisa: tudo o que ele faz deixa uma determinada cor, provoca um ruído, faz um desenho específico, etc... quem for atento o bastante e já conhecer a marca do Iniciado, vai ler e reconhecê-la. Será algo como “fulano esteve aqui”. Apesar da marca somente aparecer durante o tempo de duração do shiddi, outros shiddis que mexam com o tempo e o plano em que o shiddi foi invocado podem detecta-lo."}, {"n": "Sorte", "t": "V", "v": 2, "s": "Espirituais", "c": false, "x": "O jogador tem direito a tentar novamente em caso de erro. Isto é permitido até 3 vezes por sessão mas não inclui falha crítica. O resultado da nova tentativa é o que passa a valer, a não ser que seja uma falha crítica e não se pode tentar duas vezes na mesma jogada."}, {"n": "Sorte absurda", "t": "V", "v": 3, "s": "Espirituais", "c": false, "x": "O personagem pode simplesmente ignorar uma falha crítica por sessão considerando-a uma falha simples ou ignorar uma falha e declarar como um sucesso simples. Apenas uma das duas situações podem ser consideradas por sessão, escolhida uma anula-se a outra. Esta sorte não inclui os efeitos da vantagem anterior."}, {"n": "Shiddi descontrolado", "t": "D", "v": 1, "s": "Espirituais", "c": false, "x": "Um dos seus shiddis, por qualquer motivo, sai do controle de vez em quando. O Mestre deve escolher uma falha comum qualquer ligada a este shiddi e provocar um efeito inesperado. Ele pode sair mais forte do que deveria, furar a Maya e acertar algo na realidade, não se desligar por um tempo, etc... geralmente o efeito é apenas estranho, mas ele pode provocar situações difíceis. A falha ocorre sempre em um determinado shiddi escolhido pelo jogador, mas o personagem deve ter o shiddi desde o início (portanto, nada de escolher o shiddi “polaridade” e só comprá-lo depois, o personagem deve tê-lo desde a sua criação). O descontrole ocorre em qualquer plano em que ele for acionado."}, {"n": "Descontrole total", "t": "D", "v": 3, "s": "Espirituais", "c": false, "x": "O mesmo da desvantagem acima só que com todos os shiddis."}, {"n": "Recuperação fantástica", "t": "V", "v": 3, "s": "Espirituais", "c": false, "x": "Quando o personagem atinge um ponto crítico que pode levá-lo a morte... ele reage! Para efeito de jogo, cada vez que o personagem atinge constituição (física ou psíquica, compra-se separadamente para cada uma) 3 ou menos, o jogador tem direito a um teste de vontade com margem em determinação + tenacidade (sem os redutores que a condição exige). Cada sucesso garante uma ação sem penalidade (neste caso, falar é considerada uma ação). Depois disso, o personagem assume a constituição com a qual ficou no final de todas as ações. Ou seja, é bom o jogador e o Mestre ficarem atentos, pois o mau uso desta vantagem pode trazer até mesmo a morte para o personagem."}, {"n": "Camuflagem psíquica", "t": "V", "v": 1, "s": "Espirituais", "c": false, "x": "Qualquer um que tentar seguir o rastro psíquico do uso dos shiddis do personagem sofre um agravante de 2 pontos na margem de dificuldade. Isto pode ser aumentado com o uso de shiddis."}, {"n": "Egrégora consciente", "t": "V", "v": 2, "s": "Espirituais", "c": false, "x": "A Egrégora do grupo a qual o personagem pertence ou a da Obra (evolução) costuma ter um contato mais “direto” com ele. Isto significa que ela assume uma forma antropomórfica e tenta dar indicações do melhor caminho a ser percorrido pelo personagem para que o objetivo da referida Egrégora possa ser alcançado. A imagem assumida pode ser qualquer uma: um santo, uma energia, um animal, um ser mitológico, um homem comum, uma forma geométrica, etc... esta imagem deve estar relacionada com alguma crença do personagem e pode mudar de acordo com as mudanças sofridas pelo mesmo. O Mestre deve ficar atento ao fato de que a Egrégora não surgirá sempre que o personagem desejar: ela é uma conselheira e não uma serviçal. Na verdade, ela escolherá a maioria das vezes em que for aparecer. A mesma também só vive em função de seu objetivo, portanto todas as respostas e conselhos que ela der será para resolver o motivo de sua existência, que é o seu nome. Portanto, a resposta poderá levar o personagem a situações embaraçosas ou perigosas, mas que sempre envolverão o crescimento e/ou o dharma do personagem. Ninguém que não tenha esta vantagem ou não que use os shiddis concernentes a isso, consegue vê-la. O personagem conversar com a Egrégora em voz alta e em público pode parecer estranho."}, {"n": "Mentor espiritual", "t": "V", "v": 0, "s": "Espirituais", "c": false, "x": "Um ser de outro plano ajuda e aconselha o personagem. Assim como na vantagem acima, ele não é um serviçal do personagem e tem seus próprios motivos. Porém, ele sempre dará a resposta correta apesar de raramente esta resposta ser clara. Estes seres têm uma queda para falar por parábolas ou enigmas. Alguns deles podem perfeitamente esperar uma retribuição pelas informações concedidas. As motivações do ser que se propôs a esse papel podem ser discutidas entre Mestre e jogador. O grau de influência e poder do ser indicará o seu valor (um elemental do plano etérico pode valer apenas um ponto, enquanto que um Deva do plano mental pode valer 3)."}, {"n": "Inimigo espiritual", "t": "D", "v": 0, "s": "Espirituais", "c": false, "x": "Algum ser de outro plano não gosta de seu personagem, podendo fazer de tudo para infernizá-lo. O motivo pode ser qualquer um, mas ele simplesmente não deixa o personagem em paz por muito tempo. Ele agirá uma vez por sessão de jogo, mas costuma agir nos momentos cruciais. Gastando um ponto nesta desvantagem, o inimigo será capaz de pequenos efeitos como fazer barulho na hora errada, mover pequenos objetos (arrastando), provocar calafrios em quem estiver perto do personagem, etc... ele pode agir por uma rodada. Gastando 2 pontos o inimigo poderá aparecer para outros rapidamente, mover pequenos objetos (arremessando-os ou arrastando-os), esbarrar no personagem, etc... ele pode agir por 3 rodadas. Gastando 3 pontos, ele poderá “incorporar” em seres fracos espiritualmente, mover grandes objetos ou fazer movimentos complexos (como dirigir um automóvel), mudar o humor de alguém perto, etc... ele pode agir e permanecer por toda uma seqüência. O personagem pode gritar com ele que este poderá sumir (quanto maior o gasto em pontos, mais difícil é); este ato poderá parecer estranho a alguém que estiver a sua volta. O personagem poderá caçá-lo pelos planos, mas dificilmente encontrará a entidade se esta não desejar. Além disso, no seu elemento ele será muito mais perigoso..."}, {"n": "Simpatia sobrenatural", "t": "V", "v": 1, "s": "Espirituais", "c": false, "x": "O personagem exala uma aura de simpatia que tornam suas interações sociais muito mais fáceis. As ações que envolvam interações sociais do personagem sofrem um atenuante de 1 ponto."}, {"n": "Futuro desesperador", "t": "D", "v": 3, "s": "Espirituais", "c": false, "x": "Algo está para acontecer no futuro do personagem. Algo muito ruim. Pode estar ligado à algum kharma de vidas passadas, mas parece inevitável. O Mestre pode soltar a imaginação e deixar que o personagem saiba – de alguma forma – o que o aguarda. Isso o atormentará de tempos em tempos. Mesmo que venha se livrar do terror que o espera, o personagem pagará um sério preço por esta vitória duvidosa e ela não virá de forma nada, nada fácil... O Mestre deve criar algo que perturbe o personagem, de forma que isto o incomode constantemente. Esta desvantagem não deve ser usada para se ganhar os pontos e simplesmente ser deixada para um ponto futuro que pode nunca acontecer. Esta é uma desvantagem e este futuro desesperador tem que incomodar ao personagem de alguma forma no presente."}, {"n": "Maldição de Cassandra", "t": "D", "v": 2, "s": "Espirituais", "c": false, "x": "O personagem solta uma verdade de algo que ocorre ou ocorrerá nos momentos mais impróprios. Isto ocorre sem controle do personagem e o que ele fala é invariavelmente certo, mesmo que incompleto ou indefinido. Certos “podres” de outros poderão ser revelados (sem poder provar, o que é realmente um problema) e eventos futuros desagradáveis mostrados. Doutrinados certamente não se sentirão bem na companhia do personagem e Iniciados não gostarão de sua presença. Com isso, não darão ouvidos a coisas que poderiam ajudá-los ou até salvá-los, mesmo que fosse desagradável ouvir. Outro detalhe chato é que em certas situações o melhor é manter a boca fechada para evitar sérios problemas. Caso o jogador queira tentar segurar a língua do personagem, fará um teste de presença com margem igual a determinação + tenacidade e um agravante de 3 pontos. O número de sucessos além do primeiro indicam quantas rodadas ele consegue manter a boca fechada e sair rapidamente. Não se pode gastar um ponto de shakti para garantir um sucesso neste tipo de teste."}, {"n": "Enforcado", "t": "D", "v": 3, "s": "Sociais", "c": false, "x": "Conforme explicado antes, no momento da criação do personagem, este é considerado como sendo da classe média. Vantagens e desvantagens como esta foram criadas para modificar a situação se assim for do interesse do jogador. Caso adquira esta desvantagem, o personagem terá uma renda mensal extremamente baixa e incerta. Ele viverá à beira da miséria e não tem onde cair morto. Está sempre dando “calote” em ônibus, sempre com as contas no atraso, vive ameaçado de despejo e seu futuro depende da boa vontade divina."}, {"n": "Remediado", "t": "D", "v": 2, "s": "Sociais", "c": false, "x": "O personagem, no fundo, não tem onde cair morto também. Porém, já não se encontra à beira da miséria. De vez em quando é obrigado a dar um “calote” também mas só em alguns finais de mês, suas contas vivem no atraso mas costuma pagá-las até o fim, a casa onde mora é muito pobre e volta-e-meia atrasa o aluguel, sua aposentadoria promete ser muito difícil."}, {"n": "Classe média baixa", "t": "D", "v": 1, "s": "Sociais", "c": false, "x": "Vida simples, mas um pouquinho mais tranqüila. Garante “o da passagem”, faz poucas contas para pagá-las corretamente e raramente atrasa o aluguel, provavelmente vai ter que trabalhar para juntar com o da aposentadoria no futuro."}, {"n": "Classe média alta", "t": "V", "v": 1, "s": "Sociais", "c": false, "x": "Vida de certo luxo. Costuma andar de táxi ou ter um carro de boa marca, o banco cuida de suas contas para o personagem, se já não tem uma casa própria (mesmo simples) está terminando de pagar uma ou de fazer a poupança para comprar, aposentadoria razoavelmente tranqüila."}, {"n": "Rico", "t": "V", "v": 2, "s": "Sociais", "c": false, "x": "Vida luxuosa. Tem mais de um carro na garagem, suas despesas são maiores do que as de famílias inteiras e ele nem nota, casa de verão, pode ser diretor ou acionista de uma firma de previdência."}, {"n": "Milionário", "t": "V", "v": 3, "s": "Sociais", "c": false, "x": "Vida super-luxuosa. Tem uma frota de carros, paga outros para se preocuparem com suas despesas, não sabe quantos quartos tem na mansão principal e pode ser diretor ou acionista de um grupo que tem – entre outras empresas – algumas firmas de previdência."}, {"n": "Contato no submundo", "t": "V", "v": 2, "s": "Sociais", "c": false, "x": "Alguém que conhece o submundo da cidade dá dicas e avisa do que está acontecendo ao personagem. Isto não é de graça. Pode ser a custa de dinheiro, favores ou outra coisa qualquer. Preste atenção, pois chantagem pode atrair kharma, entre outras coisas. Esta vantagem inclui policiais, vagabundos, traficantes, x-9, repórteres policiais e outros elementos que podem ter contato com o submundo. Pode ser comprado mais de uma vez."}, {"n": "Contato na política", "t": "V", "v": 2, "s": "Sociais", "c": false, "x": "Alguém que conhece os bastidores da política informa do que acontece ou está para acontecer ao personagem. Assim como na vantagem anterior, isso não sai de graça. Inclui políticos, correligionários, repórteres políticos, etc..."}, {"n": "Contato na alta sociedade", "t": "V", "v": 2, "s": "Sociais", "c": false, "x": "Aqui a informação vem da alta sociedade. Também não é de graça, é lógico. Inclui colunistas sociais, senhoras da high society, empresários, etc..."}, {"n": "Dívida", "t": "D", "v": 0, "s": "Sociais", "c": false, "x": "O personagem está em dívida com alguém. Este alguém pode ter salvo sua vida, estar chantageando ou qualquer outro motivo. O importante é que o personagem está em um débito difícil de pagar. Quanto maior o valor da desvantagem maior o débito ou maior é o número de pessoas com quem se tem a dívida. Obviamente, o credor se assegurou da possibilidade do personagem sofrer uma “crise de moral” e tentar eliminar o cobrador ao invés da dívida. Esta desvantagem não envolve Iniciados ou seres mágicos."}, {"n": "Protegido", "t": "D", "v": 0, "s": "Sociais", "c": false, "x": "Um ou mais Doutrinados estão sob a guarda do personagem e podem a qualquer momento ser(em) usado(s) contra ele. Pode ser um filho, uma namorada, um marido, irmã, a família ou um grupo de crianças do orfanato. O valor da desvantagem indica a quantidade ou grau de dependência do(s) Doutrinado(s)."}, {"n": "Débito", "t": "V", "v": 0, "s": "Sociais", "c": false, "x": "Alguém deve um favor grande ao personagem. Este favor pode estar sendo cobrado através de chantagem ou quem lhe deve tem plena consciência disto. O valor desta vantagem indica a quantidade ou grau de comprometimento. Esta vantagem não inclui Iniciados ou seres mágicos. O jogador deve entender que, apesar de ser difícil, esta dívida um dia será paga. O personagem deve ficar atento, pois dependendo do que for a dívida, o devedor pode pensar que seria mais fácil se livrar dele"}, {"n": "VIP", "t": "V", "v": 3, "s": "Sociais", "c": false, "x": "Por algum motivo em especial, o personagem é muito bem visto e recebido em uma determinada roda social. Isto lhe dá vantagens muito interessantes como cobertura quando necessário, apoio político e financeiro, apoio a causas, etc... o jogador não pode abusar desta vantagem, pois a imagem do personagem ficará rapidamente desgastada se ele viver pedindo para que suas encrencas sejam sanadas. Porém, pequenos favores lhe serão resolvidos com a maior presteza. A roda social citada acima pode ser de qualquer tipo: damas da alta sociedade, algum sindicato, um clube, uma roda de malandros de uma parte da cidade, os bordéis do bairro e por aí vai."}, {"n": "Persona non grata", "t": "D", "v": 2, "s": "Sociais", "c": false, "x": "O oposto da vantagem anterior. Algum grupo definitivamente não vê o personagem com bons olhos. Eles podem desde ostracizá-lo até partir para a agressão física, dependendo do grupo em questão (ou você acha que a associação dos lutadores de jiu-jitsu, vai apenas escrever uma “carta de protesto” contra o personagem em um jornal?)."}, {"n": "Fama", "t": "V", "v": 0, "s": "Sociais", "c": false, "x": "O personagem adquiriu uma certa fama. Isto é bom e ruim. O lado bom é que ele poderá adquirir com certa facilidade ajuda e apoio. O lado ruim será a dificuldade de ser discreto e a capacidade de provocar reações extremadas. Sem contar que os 300 estarão de olho nele o tempo todo; sabe como é, a influência do personagem entre os Doutrinados é grande... Se a vantagem for de 1 ponto o personagem adquiriu fama com um grupo em específico (torcedores de um time de futebol, cultuadores de uma religião, apreciadores de um tipo de música, etc...). Se for de 2 pontos, a fama é de nível nacional (convocado para a seleção, líder religioso, músico consagrado, etc...). Se for de 3 pontos, a fama é de nível internacional (craque da seleção, líder religioso mundial, ganhador de grammy, etc...)."}, {"n": "Timidez", "t": "D", "v": 1, "s": "Sociais", "c": false, "x": "O personagem tem horror a falar em público ou de expor suas idéias e opiniões. Perguntar as horas na rua para um estranho já é um pequeno transtorno. Todas as ações que coloquem o personagem como centro das atenções recebem um agravante de 2 pontos."}, {"n": "Alvo", "t": "D", "v": 2, "s": "Sociais", "c": false, "x": "Alguém que não pertence a sociedade iniciática (pelo menos não diretamente) espreita o personagem. Pode ser uma organização governamental, um cientista, um grupo de fanáticos religioso, um pesquisador do ocultismo que está perto de descobrir sobre a Realidade, um detetive particular ou qualquer Doutrinado ou grupo de Doutrinados que simplesmente desconfia de algo sobre o personagem e resolveu dedicar uma atenção especial a ele. Isto, obviamente, o obriga a ser bastante discreto em todas as suas ações. O motivo fica a cargo do Mestre ou dele com o jogador; o importante é que esta desvantagem começará como um pequeno incômodo, ou mesmo de uma maneira que o personagem não perceba, até que um dia ele cometa um deslize e a bola-de-neve se inicie... O jogador tem ainda a opção de usar uma variável desta desvantagem que lhe dariam 3 pontos: neste caso, o personagem não sabe que é observado."}, {"n": "Juntas flexíveis", "t": "V", "v": 1, "s": "Físicas", "c": false, "x": "O personagem adquiriu uma maneabilidade das juntas acima do normal. Qualquer teste que envolva esta capacidade (passar em lugares apertados, se soltar quando estiver amarrado, etc...) recebe um atenuante de 1 ponto."}, {"n": "Cego", "t": "D", "v": 3, "s": "Físicas", "c": false, "x": "O personagem não vê. Todas as ações que envolvam a necessidade de enxergar recebem um agravante de 3 pontos ou não pode ser feita, a critério do Mestre. Esta desvantagem afeta apenas os planos físico e etérico."}, {"n": "Ambidestro", "t": "V", "v": 1, "s": "Físicas", "c": false, "x": "O personagem usa ambas as mãos normalmente. As penalidades que se sofreria com o uso da mão “ruim” são ignoradas."}, {"n": "Fôlego amplo", "t": "V", "v": 2, "s": "Físicas", "c": false, "x": "O personagem tem mais fôlego que o normal. Em ações que exigem o teste de fôlego, ele sempre tem um atenuante de 1 ponto."}, {"n": "Couro duro", "t": "V", "v": 1, "s": "Físicas", "c": false, "x": "O personagem tem uma maior resistência a pancadas. Todos os testes para absorver golpes que provoquem danos concussivos tem um atenuante de 1 ponto."}, {"n": "Resistência a doenças", "t": "V", "v": 2, "s": "Físicas", "c": false, "x": "O personagem tem uma maior resistência aos mais diversos tipos de doenças. Seus testes de resistência que envolvam doenças – criadas artificialmente ou não – recebem um atenuante de 2 pontos. Doenças de planos que não o físico não estão incluídas nesta vantagem."}, {"n": "Imunidade a venenos", "t": "V", "v": 3, "s": "Físicas", "c": false, "x": "O personagem resiste muito mais facilmente aos efeitos de venenos. Todos os testes que envolvam venenos sofrem um atenuante de 2 pontos. O personagem é imune a venenos de cobras do mundo físico. Venenos de outros planos não estão incluídos nesta vantagem."}, {"n": "Fragilidade física", "t": "D", "v": 2, "s": "Físicas", "c": false, "x": "O personagem é frágil fisicamente e isso significa que suas penalidades não começam a partir do momento em que tiver constituição física 4, mas sim quando atingir o nível 5 que terá a agravante de 1 ponto. A partir daí, o personagem sofrerá um ponto extra de penalidade por nível perdido, menos quando estiver com 1 nível de constituição física, que terá a penalidade normal de 4 pontos."}, {"n": "Alergia", "t": "D", "v": 0, "s": "Físicas", "c": false, "x": "O personagem tem uma alergia. Esta alergia pode ser de qualquer coisa e afetá-lo de diversas formas, porém será extremamente embaraçoso e até perigoso. Quando afetado por sua alergia o personagem sofrerá um agravante de 2 ou 3 pontos em qualquer teste – no caso da desvantagem ser de um ou dois pontos – ou ficará impossibilitado de agir, no caso de ter custado 3 pontos. O jogador deverá representar essa alergia durante o mínimo de uma sequência (vai depender da quantidade do produto e do tempo de contato). O valor desta desvantagem também pode estar vinculado a facilidade de encontrar o motivo da alergia e a forma de se afetar. Ter alergia a poeira custa 3 pontos e alergia a picada de inseto 1. Se o álcool só afeta quando ingerido vale 1 ponto, se também afeta ao ser esfregado na pele vale 2 e se o simples cheiro o afeta vale 3 pontos. O Mestre e o jogador devem chegar a um consenso."}, {"n": "Visão aguçada", "t": "V", "v": 2, "s": "Físicas", "c": false, "x": "O personagem tem uma visão mais acurada. Na prática do jogo, todos os testes que envolvam fundamentalmente a visão recebem um atenuante de 1 ponto. Esta vantagem somente funciona nos planos físico e etérico."}, {"n": "Audição aguçada", "t": "V", "v": 1, "s": "Físicas", "c": false, "x": "O personagem tem a capacidade de ouvir melhor que a média. Isto se apresenta como um atenuante de 1 ponto nos testes que envolvam fundamentalmente a audição. Esta vantagem funciona apenas nos planos físico e etérico."}, {"n": "Surdo", "t": "D", "v": 2, "s": "Físicas", "c": false, "x": "O personagem não ouve. Todos os testes que envolvam o uso de audição sofrem um agravante de 3 pontos ou nem precisaram ser feitos, por ser impossível ao personagem entender o que ocorre (isto dependerá do que o Mestre decidir, de acordo com a situação). Esta desvantagem atinge apenas os planos físico e etérico."}, {"n": "Mira certeira", "t": "V", "v": 3, "s": "Físicas", "c": false, "x": "O personagem desenvolveu uma capacidade toda especial em que ele se especializou no arremesso ou tiro de algo. Basta que o personagem passe uma rodada mirando que ganha não apenas um, mas todos os 3 pontos de atenuante máximos permitidos no teste. Isto funciona apenas com um tiro, portanto, o personagem deve gastar uma rodada mirando para cada tiro em que desejar essa vantagem."}, {"n": "Inepto", "t": "D", "v": 1, "s": "Físicas", "c": false, "x": "O personagem é um desastrado. Todas os seus testes de perícia sofrem um agravante de 1 ponto. O Mestre deve também exigir testes – mesmo que sem agravantes – onde normalmente não exigiria."}, {"n": "Medo", "t": "D", "v": 2, "s": "Psíquicas", "c": false, "x": "O personagem carrega o medo por algo. Este medo dificulta as ações e pensamentos do personagem. O Mestre deve ter especial atenção para com o alvo do medo do personagem. Este não pode ser raro demais (ter medo de onças na cidade grande não é de grande valia, de felinos sim). Quando colocado de frente para o motivo de seu medo, o personagem recebe um agravante de 2 pontos em todos os seus testes. O medo pode ter as mais diversas fontes: algum animal específico, armas, seres sobrenaturais, altura, lugares fechados, multidões e assim por diante. O personagem só voltará a ter controle de suas ações quando afastado do motivo de seu medo. Se a ação se prolongar por mais de 6 rodadas, o personagem começa a sofrer as conseqüências da desvantagem abaixo. Tentativas de encorajá-lo com o uso de shiddis sofrem um agravante de 2 pontos."}, {"n": "Pânico", "t": "D", "v": 3, "s": "Psíquicas", "c": false, "x": "O personagem perde completamente o seu lado racional diante de seu objeto de medo. Além do agravante de 2 pontos em todos os seus testes, ele é obrigado a fazer – a cada rodada – um teste de presença com margem em determinação + tenacidade. Uma falha indica que o personagem fará absolutamente qualquer coisa para escapar do motivo de seu medo. Uma falha critica indica que o personagem perdeu todo o controle emocional e apenas caiu ao chão, chorando e implorando para que o tirem dali, totalmente indefeso. Ele só recuperará o controle após sair da presença de seu objeto de pânico. Mais de 6 rodadas exposto e o personagem pode desmaiar ou entrar em estado catatônico. Tentativas de encorajar o personagem com o uso de shiddis têm um agravante de 3 pontos."}, {"n": "Memória fotográfica", "t": "V", "v": 1, "s": "Psíquicas", "c": false, "x": "O personagem tem uma enorme capacidade de gravar rostos, nomes, números, situações, enfim, qualquer coisa que desejar. Basta o jogador anunciar ao Mestre que está “memorizando” algo e será desnecessário qualquer teste no futuro para se lembrar, com detalhes, daquilo. Depois de alguns meses, se o assunto não for recorrente ou muito relevante, o personagem pode ir perdendo a lembrança (mais por falta de interesse do que por incompetência)."}, {"n": "Leitura dinâmica", "t": "V", "v": 1, "s": "Psíquicas", "c": false, "x": "O personagem lê a uma velocidade absurda, sem perder o sentido do que foi lido. Considere que ele lê a uma velocidade 5 vezes maior do que um bom leitor. Isso é de grande utilidade nos estudos mundanos e para desenvolver os shiddis. Além das pesquisas serem mais rápidas. Considere sempre o tempo como menor do que os outros Iniciados precisariam."}, {"n": "Bravo", "t": "V", "v": 3, "s": "Psíquicas", "c": false, "x": "O personagem tem grande coragem. Qualquer teste de resistência para evitar sustos ou medos (inclusive provocados por shiddis) sofre um atenuante de 2 pontos. Caso o jogador tenha comprado a desvantagem “Medo” ou “Pânico”, elas funcionam normalmente."}, {"n": "Dupla personalidade", "t": "D", "v": 2, "s": "Psíquicas", "c": false, "x": "O personagem tem duas personalidades distintas e elas se detestam mutuamente. A cura (que seria muito difícil) geralmente provoca o surgimento de uma terceira personalidade. O Mestre deve exigir que estas se alternem, mas não apenas no momento em que o jogador desejar. Esta é uma desvantagem complicada. Dificilmente um Tutor deixaria de perceber e, com isso, evitaria convidar o personagem para a Iniciação. O jogador deve ter uma explicação muito boa para este tipo de defeito, pois ele seria uma falha grave na triagem de uma Escola e geraria muitos problemas. Na verdade, a maioria das Escolas Iniciáticas veriam mais um ser precisando de ajuda do que alguém que seria iniciado. Uma explicação razoavelmente plausível seria o surgimento desta desvantagem após a Iniciação. É necessário lembrar que as personalidades terão vida própria e simplesmente detestarão o fato da outra atrapalhar a sua vida “ordenada”. Algumas poderão ter até construído famílias diferentes!!!"}, {"n": "Múltipla personalidade", "t": "D", "v": 3, "s": "Psíquicas", "c": false, "x": "Aqui temos uma verdadeira comunidade na cabeça do personagem. Alguns se odiarão, se amarão, ignorarão ou respeitarão mutuamente. Aquele que gostar de um poderá odiar o outro. São realmente pessoas diferentes. Mais uma vez é um defeito que exigirá muita interpretação e uma explicação muito boa para sua existência. Além disso, o Mestre é que geralmente indicará qual o personalidade que surge em determinado momento, apesar de poder aceitar a ajuda do jogador neste caso. Esta desvantagem, assim como a anterior, poderá trazer profunda desonra ao Tutor responsável por este erro e atrairá ou a desconfiança ou a pena (que é outra forma de desonra na Sociedade Iniciática) para o personagem."}, {"n": "Raiva", "t": "D", "v": 2, "s": "Psíquicas", "c": false, "x": "Algo ou alguma situação provoca verdadeira revolta no personagem. Toda vez que for colocado diante da situação o personagem fará um teste de presença com margem em raciocínio + empatia para se controlar. Uma falha e ele não fará mais nada além de ir de encontro ao objeto de sua raiva. Tentará resolver as coisas no grito e deverá ser seguro pelos amigos. Uma falha crítica e ele já partirá para a agressão. Tentativas de acalmá-lo com uso de shiddis sofrem um agravante de 2 pontos."}, {"n": "Fúria", "t": "D", "v": 3, "s": "Psíquicas", "c": false, "x": "O personagem perde completamente o controle diante do motivo de sua ira. Ele nem precisa de teste para tentar evitar a situação no grito, mas o teste de presença com margem em raciocínio + empatia serve para indicar que ele não passará deste limite, desde que não seja provocado ou atacado. Uma falha e ele já parte para a agressão física. Uma falha crítica e ele simplesmente tenta arrebentar com tudo no local, inclusive seus amigos. Tentativas de acalmá-lo com o uso de shiddis têm um agravante de 3 pontos."}, {"n": "Fragilidade psíquica", "t": "D", "v": 2, "s": "Psíquicas", "c": false, "x": "O mesmo que ocorre com a desvantagem fragilidade física, só que ela afeta a constituição psíquica. O personagem sofreria então um agravante de 1 ponto a partir do momento em que estivesse com 5 pontos em constituição psíquica. Daí por diante, um ponto extra de agravante até atingir 4 pontos."}, {"n": "Vício", "t": "D", "v": 3, "s": "Psíquicas", "c": false, "x": "O personagem tem um vício que destrói aos poucos sua vida. Pode ser álcool, drogas, sexo, necessidade de juntar dinheiro ou poder, etc... de qualquer forma esta perigosa desvantagem irá levar o personagem aos poucos a destruição se nada for feito. A luta deste poderá ser uma das coisas mais emocionantes da Saga, mas será difícil, dolorosa e provocará perdas grandiosas, afetando inclusive aos outros da Egrégora. O personagem começará o jogo com o vício ainda em estado latente, mas este irá aos poucos tomando conta de sua vida. No início, o Mestre irá exigir um teste por dia (presença com margem em determinação + tenacidade) para que o personagem não caia no seu vício. Com o tempo porém, os testes serão mais constantes e mais difíceis. Chegará um ponto em que o jogador fará teste em qualquer momento que se sentir sobre pressão (mesmo que essa “pressão” só exista em sua cabeça) e com um grau de dificuldade enorme. Só quando ocorrer uma perda muito grande por culpa desta fraqueza o personagem pode assumir o vício e começar sua luta pela cura. Esta será dolorosa e o Mestre deve ser duro com o personagem, não facilitando as coisas. Uma vitória e a conseqüente volta por cima seria um dos momentos mais emocionantes e ricos da Saga. Mesmo depois de vencido o vício, o Mestre deve fazer um teste de vez em quando, nunca se sabe quando ele poderá voltar..."}, {"n": "Amnésia", "t": "D", "v": 3, "s": "Psíquicas", "c": false, "x": "O personagem tem amnésia de uma parte importante de sua vida recente. Pode ser um efeito colateral inesperado (e indesejado) da Iniciação ou algum kharma sendo pago. Esta desvantagem deve ser bem conversada com o Mestre. Talvez alguns pontos de vantagens e desvantagens podem ser dados ao Mestre para comprá-los sem que o jogador saiba quais são. Alguns pontos de talentos também. Cedo ou tarde o personagem recuperará tudo, mas isso será a custa de muito suor e algumas encrencas."}, {"n": "Inimigo", "t": "D", "v": 0, "s": "Sociedade dos Iniciados", "c": false, "x": "O personagem fez um inimigo feroz, que deseja destruí-lo a qualquer custo. Este inimigo não pode ser destruído com facilidade (se assim o for). E ele sempre poderá voltar milagrosamente após sua suposta morte... Inimigos de 1 ponto tem o mesmo nível de poder do personagem, de 2 pontos está um pouco acima e de 3 pontos está muito acima. Este nível não precisa ser apenas em shiddis, pode envolver poder político, econômico ou social que também são ótimas armas para se atormentar alguém."}, {"n": "Rival", "t": "D", "v": 2, "s": "Sociedade dos Iniciados", "c": false, "x": "Um rival não deseja destruir o personagem, mas apenas humilhá-lo. Mostrar que é melhor que o personagem e deixar ele para trás em todos os campos ou algum campo específico é o objetivo dele. Um rival costuma ter o mesmo nível de poder do personagem. Esta desvantagem pode ser realmente prejudicial, pois nunca se sabe até onde alguém pode ir para prejudicar um rival."}, {"n": "Relações perigosas", "t": "D", "v": 2, "s": "Sociedade dos Iniciados", "c": false, "x": "O personagem tem algum conhecido de outra facção ou “cinzento” e mantém relações sociais com ele. Se isso for descoberto por outro Iniciado ele poderá se ver em apuros. O outro personagem volta-e-meia tentará recrutá-lo e o personagem do jogador pode tentar fazer o mesmo. Cedo ou tarde os dois terão que definir sua posição. Mas lembre-se: o personagem mais convincente poderá vencer esse duelo de idéias... mesmo que não seja o do jogador."}, {"n": "Amor impossível", "t": "D", "v": 3, "s": "Sociedade dos Iniciados", "c": false, "x": "É como a desvantagem acima, só que os dois estão apaixonados. Isto deve ser interpretado rigorosamente pelo jogador, que deve compreender que o sentimento não é brincadeira. Apesar do sentimento de ambos ser verdadeiro, não se pode impedir que cedo ou tarde eles entrem em conflito. Seria trágico, mas ou um dos dois trairia seu grupo ou ambos se feririam profundamente. O Mestre deve considerar, como da desvantagem acima, que se o personagem for muito convincente, o outro pode mudar de lado. O Mestre deve ser muito rigoroso neste aspecto, mas justo. Como o amor aqui interpretado é verdadeiro e não doentio, ninguém pensará na possibilidade de se usar um shiddi para convencer o outro... assim espera-se."}, {"n": "Renome", "t": "V", "v": 2, "s": "Sociedade dos Iniciados", "c": false, "x": "O personagem adquiriu um grande respeito dos membros de sua Escola. Ele fez algum grande ato que vale muito para os membros desta apesar de novo (talvez a admiração venha até exatamente por isto). Isto lhe traz reconhecimento dos Iniciados mais antigos e garante um apoio mais fácil. O Mestre deve saber que o que pode ser de grande valia para uma Escola Iniciática não o é necessariamente para outra."}, {"n": "Protetor misterioso", "t": "V", "v": 2, "s": "Sociedade dos Iniciados", "c": false, "x": "O personagem tem alguém que o ajuda discretamente e que ele não sabe quem é. Este misterioso ajudante, o avisa de perigos e tramas que ocorrem nas Escolas e na Guerra Oculta. O motivo de suas ações também é de desconhecimento do personagem. O Mestre deveria criar o misterioso ajudante e seria interessante se nem o jogador soubesse quem ele é e suas motivações. Mas uma coisa é certa: um dia o personagem descobrirá."}, {"n": "Passado negro", "t": "D", "v": 0, "s": "Sociedade dos Iniciados", "c": false, "x": "O personagem fez algo em seu passado que pode torná-lo ostracizado entre os Iniciados. Apesar de ser um segredo muito bem guardado, a qualquer momento ele pode vir à tona. Isto não o perturbará sempre, contudo de vez em quando algo poderá remexer nesse problema. E quando isso acontece, toda a vida do personagem vira de cabeça para baixo! Se a desvantagem custar um ponto, o explicado acima é o suficiente, se custar 2 pontos o personagem adquire um ponto de kharma transitório ao comprar esta desvantagem e uma desvantagem de 3 pontos significa que o personagem começa com um ponto de kharma maduro já computado."}, {"n": "Devedor", "t": "V", "v": 0, "s": "Sociedade dos Iniciados", "c": false, "x": "Alguém da sociedade dos Iniciados lhe deve um favor. A quantidade de pontos gastos nesta vantagem dirá o quanto esse alguém deve, se tem mais de um devedor e se será mais simples ou muito complicado terminar o débito. Cedo ou tarde ele acabará, por isso quanto mais o personagem guardar esse trunfo para os momentos mais necessários melhor será para ele."}, {"n": "Credor", "t": "D", "v": 0, "s": "Sociedade dos Iniciados", "c": false, "x": "Aqui temos o oposto. O personagem deve um ou mais favores para alguém. Da mesma maneira o personagem poderá terminar isso um dia, contudo não será fácil. O número de pontos indicará o grau de débito ou a quantidade de credores."}, {"n": "Tutor infame", "t": "D", "v": 1, "s": "Sociedade dos Iniciados", "c": false, "x": "O tutor do personagem fez algo que realmente não o tornou muito querido entre os Iniciados. Alguns Iniciados acabam descontando ou achando que o erro cometido por seu tutor pode ser repetido pelo personagem, achando que “filho de peixe, peixinho é”. Apesar de alguns Iniciados mais novos acharem isso besteira, a interação do personagem com os Iniciados mais velhos pode ser prejudicada."}, {"n": "Tutor renomado", "t": "V", "v": 1, "s": "Sociedade dos Iniciados", "c": false, "x": "O tutor do personagem fez algo realmente meritório que acabou por torná-lo reconhecido pelas Escolas. Isso facilitou muito a vida do personagem, principalmente com os Iniciados mais velhos. Os mais novos não costumam se preocupar muito com esse detalhe."}, {"n": "Obrigatoriedade", "t": "D", "v": 0, "s": "Sociedade dos Iniciados", "c": false, "x": "O personagem não consegue acionar seus shiddis sem um “subterfúgio”. Este pode ser qualquer coisa, mas seria interessante vincular à Escola que o personagem pertencer e às suas crenças pessoais. Um Alquímico pode ter de usar símbolos secretos enquanto um Tecnólogo usaria um artefato altamente tecnológico (mesmo que pareça vir de um filme de ficção científica); um Liturgo recitaria fórmulas devidamente estudadas e um Poliético invocações. O valor desta desvantagem está diretamente vinculada a raridade ou dificuldade de se lidar com sua obrigatoriedade. Usar cartas de tarô pode custar apenas um ponto, mas usar um determinado tarô que foi cedido pelo Tutor no dia da Iniciação custa 3. Se o jogador usar uma obrigatoriedade que não possa perder, como uma tatuagem ou o dizer nome de seu “anjo da guarda”, a desvantagem custará 2 pontos mas o personagem perderá sempre uma rodada para se concentrar nela. Qualquer shiddi que for usado sem a obrigatoriedade tem um agravante de 3 pontos."}, {"n": "Tutor rancoroso", "t": "D", "v": 0, "s": "Sociedade dos Iniciados", "c": false, "x": "O Tutor do personagem acha que definitivamente ele foi um erro. Por qualquer motivo que seja, ele desaprova completamente sua existência como Iniciado. Ele pode achar que o personagem não tem força de vontade o suficiente, ou desconfia de sua lealdade – não importa – ele não gosta dele. E ficará sempre a espreita, a procura de uma maneira de provar que o personagem deve ser expulso e mergulhado de volta na Maya, como um corrompido. O valor da desvantagem está diretamente associado ao grau de influência do ex-Tutor ou ao tempo e esforço que ele se dedica a provar que o personagem é uma “fraude”."}, {"n": "Registros", "t": "V", "v": 0, "s": "Sociedade dos Iniciados", "c": false, "x": "O personagem tem registros de alguma maneira. Pode ser uma moderna biblioteca em CD-Rom, um monte de pergaminhos históricos e raros, as anotações pessoais de seu falecido Tutor, um meio especial de entrar em contato com os Arquivos Acásicos, ser o bibliotecário de sua Loja ou qualquer outra fonte especial de informação. Estes registros podem ser históricos, processos iniciáticos, leis dos Iniciados, uso registrados de shiddis ou todos esses e mais. Quanto maior a quantidade de pontos, maior a amplitude dos assuntos abordados. O Mestre deve exigir que o personagem defina qual(ais) o(s) assunto(s) em que seus registros se especializaram. Estes registros, além de serem excelente fonte de referência para alguns momentos cruciais, podem oferecer o seu valor em pontos de atenuante em jogadas que envolvam a procura ou pesquisa dos assuntos a que eles estejam ligados. Se os registros forem usados para estudar sobre algo que o personagem pretende evoluir, o personagem descontará o seu valor em pontos dos pontos de experiência necessários para evoluí-los."}, {"n": "Problemas ritualísticos", "t": "D", "v": 2, "s": "Espirituais", "c": true, "x": "A afinidade com a Egrégora por parte do grupo é menor. Isto pode ter muitos motivos. Durante um ritual praticado pelo grupo, todos os testes devem ter um agravante de 2 pontos. Se existirem PC’s ajudando no ritual (ou o grupo estiver ajudando o ritual de outros) o agravante decorrente desta desvantagem só deve ser aplicado em membros do grupo."}, {"n": "Elo psíquico", "t": "D", "v": 3, "s": "Espirituais", "c": true, "x": "Os membros do grupo tem um elo psíquico que os une. Isto significa que quando um deles atinge um nível muito baixo de constituição física ou psíquica, todos os membros do grupo devem fazer um teste de Vontade, com margem em Afinidade & Empatia. Aqueles que falharem passarão a perder metade dos pontos na constituição equivalente ao do membro ferido, conforme este for perdendo. Isto quer dizer que, para cada vez que o personagem que engatilhou o elo perder 2 pontos, os que falharam no teste perderão um. Isto não acontece quando 2 ou mais estão lutando juntos, não se sabe o motivo. Caso o personagem mergulhe no Sono da Alma, os que falharam mergulharão juntos em seu delírio. No caso do personagem morrer, cada um mergulhará em seu Sono da Alma particular."}, {"n": "Percepção partilhada", "t": "V", "v": 3, "s": "Espirituais", "c": true, "x": "Esta vantagem é como o Elo Psíquico, mas apresenta vantagens ao invés de atrapalhar a vida do grupo. Todos “sentem” – após serem bem sucedidos no teste de Vontade, com margem em Afinidade & Empatia – quando um membro do grupo corre grande perigo. Uma vez por jogo, 2 ou mais membros do grupo podem “saber” o que o outro percebeu e agir de maneira perfeitamente sincronizada. Em termos de jogo, o Mestre pode permitir que os jogadores troquem idéias sobre o que pretendem fazer, mas uma vez que o personagem tenha se utilizado deste expediente, ele só poderá faze-lo na próxima seção. Os personagens não podem usar o shiddi um do outro ou impedir o acúmulo de kharma ou mesmo lhe mostrar o seu dharma, mas no caso de alguém mergulhar no Sono da Alma, os teste envolvidos terão um atenuante de 2 pontos."}, {"n": "Egrégora grupal consciente", "t": "V", "v": 2, "s": "Espirituais", "c": true, "x": "O mesmo que a vantagem individual “Egrégora consciente”. A diferença é que ela aparece para mais de um personagem do grupo. Apesar de ser a mesma Egrégora para todos, a forma que ela assume e a maneira de interagir pode variar de personagem para personagem. Talvez ela seja influenciada pelo dharma ou kharma diferenciado de cada um, talvez ela perceba que cada personagem terá um papel diferente na consecução de seus objetivos."}, {"n": "Kharma coletivo", "t": "D", "v": 0, "s": "Espirituais", "c": true, "x": "Alguns personagens participaram de ações no seu passado em que foram geradas kharma. É isso mesmo, o kharma pode pertencer a mais de uma pessoa!!! Portanto, os personagens que tiverem essa desvantagem ganham 3 pontos de kharma transitório para cada ponto de desvantagem comprada."}, {"n": "Inimigo extra-planar", "t": "D", "v": 0, "s": "Espirituais", "c": true, "x": "Como a desvantagem individual “Inimigo espiritual”, apenas atinge a mais de um do grupo."}, {"n": "Conselheiro espiritual", "t": "V", "v": 0, "s": "Espirituais", "c": true, "x": "O mesmo que a vantagem individual “Mentor espiritual”."}, {"n": "Aliado do submundo", "t": "V", "v": 2, "s": "Sociais", "c": true, "x": "O mesmo que a vantagem individual “Contato no submundo”."}, {"n": "Aliado na política", "t": "V", "v": 2, "s": "Sociais", "c": true, "x": "O mesmo que a vantagem individual “Contato na política”."}, {"n": "Aliado na alta sociedade", "t": "V", "v": 2, "s": "Sociais", "c": true, "x": "O mesmo que a vantagem individual “Contato na alta sociedade”."}, {"n": "Dívida coletiva", "t": "D", "v": 0, "s": "Sociais", "c": true, "x": "Os personagens estão em dívida com alguém ou com outro grupo. Todas as características da desvantagem individual “débito” são consideradas aqui."}, {"n": "Acobertado", "t": "D", "v": 0, "s": "Sociais", "c": true, "x": "O mesmo que a desvantagem individual “Protegido”. Todas as características daquela desvantagem devem ser observadas."}, {"n": "Débito coletivo", "t": "V", "v": 0, "s": "Sociais", "c": true, "x": "Alguém deve um favor grande aos personagens. Deve-se seguir o mesmo padrão da vantagem individual “débito”."}, {"n": "Bem conceituado", "t": "V", "v": 3, "s": "Sociais", "c": true, "x": "O mesmo que a vantagem individual “VIP”, com as mesmas características."}, {"n": "Mal-afamado", "t": "D", "v": 2, "s": "Sociais", "c": true, "x": "O mesmo que a desvantagem individual “Persona non grata”, com as mesmas caracterísitcas."}, {"n": "Grupo famoso", "t": "V", "v": 0, "s": "Sociais", "c": true, "x": "O mesmo que a vantagem individual “fama”, com as mesmas características."}, {"n": "Alvo coletivo", "t": "D", "v": 2, "s": "Sociais", "c": true, "x": "O mesmo que a desvantagem individual “alvo”, com as mesmas características."}, {"n": "Gêmeos psíquicos", "t": "V", "v": 3, "s": "Psíquicas", "c": true, "x": "Dois ou mais personagens têm uma afinidade psíquica que os tornam ligados. Um pode sentir com razoável precisão onde o outro se encontra e entender o que o outro pretende fazer (o que significa que os jogadores dos personagens em questão podem perfeitamente conversar sobre o que pretendem em uma ação). Se um personagem desejar aprender uma trilha de shiddis do outro, pagará um ponto a menos de experiência a cada compra. Mas esta vantagem tem seus problemas: se um personagem estiver em grande perigo, o outro sentirá uma angustia que o atormentará enquanto não souber que seu gêmeo psíquico está bem."}, {"n": "Dor partilhada", "t": "D", "v": 3, "s": "Psíquicas", "c": true, "x": "Os personagens compartilham uma afinidade que os colocam a par das dores uns dos outros. Esta nociva desvantagem significa que cada vez que um companheiro de Egrégora sofrer mais de 2 pontos de dano de uma vez – físico ou psíquico – esta dor será partilhada pelo personagem. Ele não sofrerá nenhuma penalidade nem perderá pontos de constituição de nenhuma espécie, mas ficará uma rodada sem poder agir, devido a dor repentina. O jogador não precisa estar vendo o companheiro sendo ferido, mas saberá quem é que sofre."}, {"n": "Inimigo generalizado", "t": "D", "v": 0, "s": "Sociedade dos Iniciados", "c": true, "x": "O mesmo que a desvantagem individual “inimigo”, com as mesmas características. Devemos chamar a atenção para o fato de que o nível de poder do Inimigo deve ser comparável ao do grupo e não do indivíduo."}, {"n": "Rivalidade", "t": "D", "v": 2, "s": "Sociedade dos Iniciados", "c": true, "x": "O mesmo que a desvantagem individual “rival”, com as mesmas características. Apenas neste caso uma pessoa dificilmente teria rivalidade com um grupo inteiro, sendo mais provável uma rivalidade com outro grupo."}, {"n": "Contatos de alto risco", "t": "D", "v": 2, "s": "Sociedade dos Iniciados", "c": true, "x": "O mesmo que a desvantagem individual “relações perigosas”, com as mesmas características."}, {"n": "Reconhecimento", "t": "V", "v": 2, "s": "Sociedade dos Iniciados", "c": true, "x": "O mesmo que a vantagem individual “renome’, com as mesmas características. Atente para o fato de que os personagens atenderão as expectativas de uma determinada Escola Iniciática, o que não significa que atingirão em outra."}, {"n": "Ajudante secreto", "t": "V", "v": 2, "s": "Sociedade dos Iniciados", "c": true, "x": "O mesmo que a vantagem individual “protetor misterioso”, com as mesmas características."}, {"n": "Esqueleto no armário", "t": "D", "v": 0, "s": "Sociedade dos Iniciados", "c": true, "x": "O mesmo que a desvantagem individual “passado negro”, com todas as características."}, {"n": "Ás na manga", "t": "V", "v": 0, "s": "Sociedade dos Iniciados", "c": true, "x": "O mesmo que a vantagem individual “devedor”, com as mesmas características. No caso, seria mas provável que um grupo devesse a outro do que um Iniciado apenas dever ao grupo todo."}, {"n": "Dependência", "t": "D", "v": 0, "s": "Sociedade dos Iniciados", "c": true, "x": "O mesmo que a desvantagem individual “credor”, com as mesmas características."}, {"n": "Fonte de informação", "t": "V", "v": 0, "s": "Sociedade dos Iniciados", "c": true, "x": "O mesmo que a vantagem individual “registros”, com as mesmas características."}]</script>
+<script>
+"use strict";
+/* ================= utilidades ================= */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const IC={
+plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+trash:'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+save:'<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+lib:'<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
+shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+shieldx:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m14.5 9.5-5 5"/><path d="m9.5 9.5 5 5"/>',
+warn:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+xc:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+ok:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+printer:'<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+image:'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+copy:'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+dice:'<rect width="12" height="12" x="2" y="10" rx="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/>',
+user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+userp:'<path d="M2 21a8 8 0 0 1 10.434-7.62"/><circle cx="10" cy="8" r="5"/><path d="M19 16v6"/><path d="M22 19h-6"/>',
+search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+undo:'<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
+sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-2.93 1.41-1.41m11.32-11.32 1.41-1.41M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41"/>',
+moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+move:'<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>',
+book:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+clip:'<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+scale:'<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+sparkle:'<path d="M12 3 14 9l6 2-6 2-2 6-2-6-6-2 6-2z"/>',
+cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+chev:'<path d="m6 9 6 6 6-6"/>',
+};
+const ico=(n,s=16)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
+
+/* ================= dados do livro ================= */
+const CAR={
+ fis:{t:'Físicas',l:[['fisico','Físico','Resistência a impactos, fôlego e doenças'],['forca','Força','Erguer pesos e causar dano físico'],['reflexos','Reflexos','Agilidade, destreza e equilíbrio'],['aparencia','Aparência','Beleza natural']]},
+ psi:{t:'Psíquicas',l:[['inteligencia','Inteligência','QI e resolução de problemas'],['raciocinio','Raciocínio','Resposta rápida da mente'],['percepcao','Percepção','Atenção às nuances do ambiente'],['simpatia','Simpatia','Reações positivas e persuasão']]},
+ esp:{t:'Espirituais',l:[['espirito','Espírito','Mundo interior; eficiência e defesa de shiddis'],['afinidade','Afinidade','Sintonia com a Egrégora; rituais e shakti'],['intuicao','Intuição','Percepção do sobrenatural e do kharma'],['determinacao','Determinação','Força de vontade; dano psíquico']]}
+};
+const CARKEYS=Object.values(CAR).flatMap(g=>g.l.map(x=>x[0]));
+const TAL={
+ inatos:{t:'Talentos inatos',l:[['exfis','Exercícios físicos'],['esquiva','Esquiva'],['luta','Luta'],['atencao','Atenção'],['tenacidade','Tenacidade'],['submundo','Submundo'],['expressividade','Expressividade'],['intimidacao','Intimidação'],['empatia','Empatia'],['prestidigitacao','Prestidigitação']]},
+ desenvolvidos:{t:'Talentos desenvolvidos',l:[['conducao','Condução','Veículo'],['armasbrancas','Armas brancas'],['armasfogo','Armas de fogo'],['armasarremesso','Armas de arremesso'],['consertos','Consertos leves'],['socorros','Primeiros socorros'],['sutileza','Sutileza'],['trabalhos','Trabalhos manuais'],['seguranca','Segurança'],['campismo','Campismo']]},
+ aprendidos:{t:'Talentos aprendidos',l:[['computacao','Computação'],['erudicao','Erudição','Especialização'],['tecnologia','Tecnologia'],['informatica','Informática'],['meditacao','Meditação'],['ocultismo','Ocultismo'],['reinos','Reinos','Plano'],['linguas','Línguas','Idioma'],['etiqueta','Etiqueta'],['investigacao','Investigação']]}
+};
+const TALKEYS=Object.values(TAL).flatMap(g=>g.l.map(x=>x[0]));
+const TALNAME={};Object.values(TAL).forEach(g=>g.l.forEach(x=>TALNAME[x[0]]=x[1]));
+const PAR=[['presenca','Presença','Interação social, dano psíquico e ações sem habilidade física ou shiddis'],['pericia','Perícia','Habilidades físicas e absorção de dano físico'],['vontade','Vontade','Egrégora, shiddis, rituais e testes de kharma']];
+const PLA=[['fisico','Físico'],['etereo','Etérico'],['astral','Astral'],['mental','Mental']];
+const SHI=[['criacao','Criação'],['transformacao','Transformação'],['controle','Controle'],['projecao','Projeção'],['expansao','Expansão'],['compreensao','Compreensão'],['polaridade','Polaridade']];
+const SHINAME=Object.fromEntries(SHI), PLANAME=Object.fromEntries(PLA);
+const ESC={
+ alquimia:{n:'Alquimia',a:'Alquímicos',shiddi:'criacao',dom:'Um dado extra na parada de dados ao realizar rituais (pode ultrapassar o limite de 5 dados).'},
+ artes:{n:'Artes',a:'Mecenas',shiddi:'transformacao',dom:'Gastando 1 shakti, transforma um local de expressão artística em santuário (1×/dia): dado extra em shiddis, dano reduzido/aumentado em 1 ou absorção de shakti.'},
+ poletica:{n:'Poliética',a:'Poliéticos',shiddi:'controle',dom:'Um dado extra no teste de kharma, apenas ao agir de forma altruísta.'},
+ tecnologia:{n:'Tecnologia',a:'Tecnólogos',shiddi:'projecao',dom:'Escolha um Talento de especialidade: um dado extra em testes com ele (até 3×/dia).'},
+ liturgia:{n:'Liturgia',a:'Liturgos',shiddi:'expansao',dom:'Vantagem Registros nível 1 sem custo; nível 2 custa 1 ponto e nível 3 custa 2.'},
+ filosofia:{n:'Filosofia',a:'Filosofistas',shiddi:'compreensao',dom:'+2 pontos extras de criação para características espirituais (máximo 5 em cada).'},
+ medicina:{n:'Medicina',a:'Medicinais',shiddi:'polaridade',dom:'+1 ponto em qualquer característica física e +1 em qualquer psíquica (máximo 5 em cada).'}
+};
+const TEND={
+ bramane:{n:'Brâmane',plano:'mental',kh:'Altruísmo',d:'Sintonia com a Vontade da Divindade; mentores das Escolas.'},
+ xatrya:{n:'Xatrya',plano:'astral',kh:'Temperança',d:'Combativos e impulsivos; defendem a Obra.'},
+ vaysa:{n:'Vaysa',plano:'etereo',kh:'Justiça',d:'Colhem as energias que sustentam os trabalhos.'},
+ shudra:{n:'Shudra',plano:'fisico',kh:'Verdade',d:'Práticos; os que mais lidam com os Doutrinados.'}
+};
+const XPCRIT=[['Participação','Estar presente nos acontecimentos'],['Coragem','Atitude corajosa decisiva para o grupo'],['Ideia fundamental','Ideia original que resolveu o caso'],['Representação','Interpretação consistente do personagem'],['Kharma positivo','Ato alinhado ao kharma, ainda sem consciência'],['Vitória','O grupo atingiu o objetivo da aventura'],['Sagacidade','Solução inteligente e original'],['Dharma','Agiu de acordo com Tendência, Escola ou dharma']];
+const MULT={car:3,tal:2,par:5,shi:5,pla:5,sha:7,con:1};
+const MAXL={car:5,tal:5,par:5,shi:5,pla:5,sha:10};
+const REGC=[0,1,2];
+const VD=JSON.parse($('#vddata').textContent).map((o,i)=>({...o,i,k:(o.c?'c:':'i:')+o.n,fx:o.v>0}));
+const VDCATS=['Espirituais','Psíquicas','Físicas','Sociais','Sociedade dos Iniciados'];
+const VDBYK=Object.fromEntries(VD.map(o=>[o.k,o]));
+
+/* ================= modelo ================= */
+const LAYER={c:'Criação',b:'Bônus',x:'Experiência'};
+const L3=()=>({c:0,b:0,x:0});
+function newChar(){
+ const ch={id:uid(),ver:1,criado:Date.now(),upd:Date.now(),nome:'',jogador:'',idade:'',conceito:'',saga:'',egregora:'',personalidade:'',escola:'',tendencia:'',tecTal:'',over:false,log:[],logA:'0',
+  retrato:{src:'',r:1,zoom:1,x:0,y:0},car:{},tal:{},par:{},pla:{},shi:{},sha:{c:0,b:0,x:0,rolls:0},con:{fis:L3(),psi:L3()},
+  kh:{tr:0,ma:0,dh:1,fis:null,psi:null},vd:[],regDom:1,xp:[],hist:{passado:'',presente:'',futuro:''}};
+ CARKEYS.forEach(k=>ch.car[k]={c:1,b:0,x:0});
+ TALKEYS.forEach(k=>ch.tal[k]=[{l:'',...L3()}]);
+ PAR.forEach(p=>ch.par[p[0]]={c:1,b:0,x:0});
+ PLA.forEach(p=>ch.pla[p[0]]=L3()); SHI.forEach(p=>ch.shi[p[0]]=L3());
+ return ch;
+}
+const num=(v,a,b,d=0)=>{v=Math.round(Number(v));return Number.isFinite(v)?clamp(v,a,b):d};
+function norm(raw){
+ const ch=newChar(); if(!raw||typeof raw!=='object')return ch;
+ const S=(k,max=2000)=>{if(typeof raw[k]==='string')ch[k]=raw[k].slice(0,max)};
+ ['nome','jogador','idade','conceito','saga','egregora','personalidade'].forEach(k=>S(k,300));
+ if(typeof raw.id==='string'&&raw.id)ch.id=raw.id.slice(0,40);
+ ch.criado=num(raw.criado,0,9e15,Date.now()); ch.upd=num(raw.upd,0,9e15,Date.now());
+ if(ESC[raw.escola])ch.escola=raw.escola; if(TEND[raw.tendencia])ch.tendencia=raw.tendencia;
+ if(TALNAME[raw.tecTal])ch.tecTal=raw.tecTal; ch.over=!!raw.over;
+ const rt=raw.retrato; if(rt&&typeof rt.src==='string'&&/^data:image\//.test(rt.src)){ch.retrato={src:rt.src,r:num(rt.r*1000,100,10000,1000)/1000,zoom:clamp(+rt.zoom||1,1,4),x:+rt.x||0,y:+rt.y||0}}
+ const L=(o,mx,cm=0)=>{o=o||{};return {c:num(o.c,cm,mx,cm),b:num(o.b,0,mx),x:num(o.x,0,mx)}};
+ CARKEYS.forEach(k=>ch.car[k]=L(raw.car&&raw.car[k],5,1)); PAR.forEach(p=>ch.par[p[0]]=L(raw.par&&raw.par[p[0]],5,1));
+ PLA.forEach(p=>ch.pla[p[0]]=L(raw.pla&&raw.pla[p[0]],5)); SHI.forEach(p=>ch.shi[p[0]]=L(raw.shi&&raw.shi[p[0]],5));
+ ch.sha={...L(raw.sha,10),rolls:num(raw.sha&&raw.sha.rolls,0,999)};
+ ['fis','psi'].forEach(a=>{const o=raw.con&&raw.con[a];ch.con[a]={c:0,b:num(o&&o.b,0,99),x:num(o&&o.x,0,99)}});
+ TALKEYS.forEach(k=>{const a=raw.tal&&raw.tal[k];if(Array.isArray(a)&&a.length){ch.tal[k]=a.slice(0,12).map(r=>({l:typeof r.l==='string'?r.l.slice(0,80):'',...L(r,5)}))}});
+ const kh=raw.kh||{};ch.kh={tr:num(kh.tr,0,10),ma:num(kh.ma,0,5),dh:num(kh.dh,0,5,1),fis:kh.fis==null?null:num(kh.fis,-99,99),psi:kh.psi==null?null:num(kh.psi,-99,99)};
+ if(Array.isArray(raw.vd))ch.vd=raw.vd.slice(0,80).filter(v=>v&&VDBYK[v.ref]).map(v=>{const d=VDBYK[v.ref];return {id:String(v.id||uid()),ref:d.k,v:d.fx?d.v:num(v.v,1,3,1),note:typeof v.note==='string'?v.note.slice(0,200):''}});
+ ch.regDom=num(raw.regDom,1,3,1);
+ if(Array.isArray(raw.xp))ch.xp=raw.xp.slice(0,400).map(e=>({id:String(e.id||uid()),d:String(e.d||'').slice(0,20),m:String(e.m||'').slice(0,200),p:num(e.p,-999,999)}));
+const LGM=1500;if(Array.isArray(raw.log)){ch.log=raw.log.slice(-LGM).filter(e=>e&&typeof e==='object').map(e=>({t:num(e.t,0,9e15,0),k:String(e.k||'a').slice(0,2),q:String(e.q||'').slice(0,300),l:String(e.l||'').slice(0,400),m:String(e.m||'').slice(0,400),a:String(e.a==null?'':e.a).slice(0,80),d:String(e.d==null?'':e.d).slice(0,80),h:String(e.h||'').slice(0,20)}))}
+ ch.logA=typeof raw.logA==='string'?raw.logA.slice(0,20):'0';
+ const h=raw.hist||{};['passado','presente','futuro'].forEach(k=>{if(typeof h[k]==='string')ch.hist[k]=h[k].slice(0,6000)});
+ return ch;
+}
+
+/* ================= regras ================= */
+const parse=p=>{const a=p.split('/');return{k:a[0],a:a[1],i:+a[2]||0}};
+function getStat(ch,path){const{k,a,i}=parse(path);return k==='sha'?ch.sha:k==='tal'?ch.tal[a][i]:ch[k][a]}
+function grant(ch,path){const{k,a}=parse(path);if(k==='pla'&&TEND[ch.tendencia]&&TEND[ch.tendencia].plano===a)return 1;if(k==='shi'&&ESC[ch.escola]&&ESC[ch.escola].shiddi===a)return 1;return 0}
+const cmin=path=>{const k=parse(path).k;return k==='car'||k==='par'?1:0};
+const lvl=(ch,path)=>{const s=getStat(ch,path);return grant(ch,path)+s.c+s.b+s.x};
+const conBase=(ch,a)=>lvl(ch,a==='fis'?'car/fisico':'car/inteligencia')+5;
+const conMax=(ch,a)=>conBase(ch,a)+ch.con[a].b+ch.con[a].x;
+const lvlNow=(ch,path)=>parse(path).k==='con'?conMax(ch,parse(path).a):lvl(ch,path);
+function lvlBase(ch,path){const{k,a}=parse(path),s=getStat(ch,path);return k==='con'?conBase(ch,a)+s.b:grant(ch,path)+s.c+s.b}
+const stepCost=(n,m)=>n<=0?m:n*m;
+function xpSpent(ch,path){const s=getStat(ch,path),m=MULT[parse(path).k],n0=lvlBase(ch,path);let t=0;for(let i=0;i<s.x;i++)t+=stepCost(n0+i,m);return t}
+function nextXp(ch,path){return stepCost(lvlNow(ch,path),MULT[parse(path).k])}
+function allPaths(ch){
+ const o=[];CARKEYS.forEach(k=>o.push('car/'+k));TALKEYS.forEach(k=>ch.tal[k].forEach((_,i)=>o.push(`tal/${k}/${i}`)));
+ PAR.forEach(p=>o.push('par/'+p[0]));PLA.forEach(p=>o.push('pla/'+p[0]));SHI.forEach(p=>o.push('shi/'+p[0]));o.push('sha','con/fis','con/psi');return o}
+function totals(ch){
+ const T={bonusSpent:0,xpSpent:0,D:0,V:0};
+ allPaths(ch).forEach(p=>{const s=getStat(ch,p);T.bonusSpent+=s.b*MULT[parse(p).k];T.xpSpent+=xpSpent(ch,p)});
+ ch.vd.forEach(v=>{const d=VDBYK[v.ref];if(d.t==='D')T.D+=v.v;else T.V+=v.v});
+ T.reg=ch.escola==='liturgia'?REGC[ch.regDom-1]:0;T.V+=T.reg;
+ T.pool=T.D-T.V;T.xpGain=ch.xp.reduce((s,e)=>s+e.p,0);
+ T.khTr=0;T.khMa=0;ch.vd.forEach(v=>{const n=VDBYK[v.ref].n;if(n==='Kharma extra'||n==='Kharma coletivo')T.khTr+=3*v.v;if(n==='Kharma pesado')T.khMa=1});
+ return T}
+function audit(ch){
+ const it=[],M=[],T=totals(ch),ov=ch.over;
+ const add=(sev,msg,target)=>it.push({sev,msg,target});
+ const soft=(msg,target)=>add(ov?'info':'er',msg+(ov?' (exceção do Mestre)':''),target);
+ if(!ch.nome.trim())add('wa','Dê um nome ao personagem.','sec-id');
+ if(!ch.escola)add('wa','Escolha a Escola Iniciática: ela concede 1 ponto em um shiddi e um Dom.','sec-origem');
+ if(!ch.tendencia)add('wa','Escolha a Tendência: ela concede 1 ponto em um plano.','sec-origem');
+ /* características */
+ let sc=0;const sum={fis:0,psi:0,esp:0};
+ Object.entries(CAR).forEach(([g,G])=>G.l.forEach(([k,n])=>{const s=ch.car[k];sc+=s.c;sum[g]+=s.c;
+  if(s.c<1)add('er',`${n}: toda característica precisa de pelo menos 1 ponto de criação.`,'sec-car');
+  if(lvl(ch,'car/'+k)>5)add('er',`${n}: nível acima de 5.`,'sec-car')}));
+ const ex=(ch.escola==='filosofia'||ch.escola==='medicina')?2:0,pc=21+ex;
+ M.push({id:'car',l:'Características',u:sc,t:pc,tone:'c',note:ex?'21 + 2 do Dom':''});
+ if(sc>pc)add('er',`Características: ${sc-pc} ponto(s) de criação acima do limite de ${pc}.`,'sec-car');
+ else if(sc<pc)add('wa',`Características: ainda há ${pc-sc} ponto(s) de criação a distribuir.`,'sec-car');
+ if(ch.escola==='filosofia'&&sum.esp<6)add('er','Dom da Filosofia: os 2 pontos extras devem ficar em características espirituais.','sec-car');
+ if(ch.escola==='medicina'&&(sum.fis<5||sum.psi<5))add('er','Dom da Medicina: o ponto extra de cada grupo deve ficar em uma física e em uma psíquica.','sec-car');
+ /* talentos */
+ let st=0;TALKEYS.forEach(k=>ch.tal[k].forEach((r,i)=>{st+=r.c;const n=TALNAME[k]+(r.l?' · '+r.l:'');
+  if(r.c+r.b>3)soft(`${n}: nenhum personagem deve começar com mais de 3 em um talento.`,'sec-tal');
+  if(r.c+r.b+r.x>5)add('er',`${n}: nível acima de 5.`,'sec-tal');
+  const def=Object.values(TAL).flatMap(g=>g.l).find(x=>x[0]===k);
+  if(def&&def[2]&&!r.l.trim()&&r.c+r.b+r.x>0)add('wa',`${TALNAME[k]}: informe ${def[2].toLowerCase()} (o talento é comprado separadamente para cada um).`,'sec-tal')}));
+ M.push({id:'tal',l:'Talentos',u:st,t:49,tone:'c'});
+ if(st>49)add('er',`Talentos: ${st-49} ponto(s) de criação acima do limite de 49.`,'sec-tal');else if(st<49)add('wa',`Talentos: ainda há ${49-st} ponto(s) de criação a distribuir.`,'sec-tal');
+ /* parada */
+ let sp=0;PAR.forEach(([k,n])=>{const s=ch.par[k];sp+=s.c;if(s.c<1)add('er',`${n}: precisa de pelo menos 1 ponto.`,'sec-par');
+  if(s.c+s.b>=5)add(ov?'info':'wa',`${n}: o livro aconselha que nenhuma parada comece com 5.`,'sec-par');
+  if(lvl(ch,'par/'+k)>5)add('er',`${n}: nível acima de 5.`,'sec-par')});
+ M.push({id:'par',l:'Parada de dados',u:sp,t:8,tone:'c'});
+ if(sp>8)add('er',`Parada de dados: ${sp-8} ponto(s) acima do limite de 8.`,'sec-par');else if(sp<8)add('wa',`Parada de dados: ainda há ${8-sp} ponto(s) a distribuir.`,'sec-par');
+ /* planos / shiddis */
+ const pg=(map,key,total,label,sec)=>{let s=0;map.forEach(([k,n])=>{const p=key+'/'+k,st2=getStat(ch,p);s+=st2.c;
+   if(grant(ch,p)+st2.c+st2.b>2)soft(`${label} ${n}: no momento da criação, no máximo 2 pontos (inclui o ponto concedido e bônus).`,sec);
+   if(lvl(ch,p)>5)add('er',`${label} ${n}: nível acima de 5.`,sec)});
+  M.push({id:key,l:label+'s',u:s,t:total,tone:'c',note:'+1 concedido'});
+  if(s>total)add('er',`${label}s: ${s-total} ponto(s) de criação acima do limite de ${total}.`,sec);else if(s<total)add('wa',`${label}s: ainda há ${total-s} ponto(s) de criação a distribuir.`,sec)};
+ pg(PLA,'pla',3,'Plano','sec-poder');pg(SHI,'shi',4,'Shiddi','sec-poder');
+ /* shakti */
+ const sh=lvl(ch,'sha');
+ M.push({id:'sha',l:'Shakti',u:sh,t:10,tone:'c',noBar:false});
+ if(ch.sha.c<1)add('wa','Shakti: role o d10 para definir a shakti inicial (sem shakti o personagem não usa shiddis sem pagar um preço alto).','sec-poder');
+ if(sh>10)add('er','Shakti: nível acima de 10.','sec-poder');
+ if(ch.sha.c>=1&&!ch.sha.rolls)add('wa',`Shakti inicial ${ch.sha.c} sem rolagem de d10: o livro define a shakti inicial por sorteio.`,'sec-poder');
+ if(ch.sha.rolls>1)add('wa',`Shakti: o d10 inicial foi rolado ${ch.sha.rolls} vezes; o livro prevê uma única rolagem.`,'sec-poder');
+ if(ch.escola==='tecnologia'&&!ch.tecTal)add('wa','Dom da Tecnologia: escolha o talento de especialidade.','sec-origem');
+ [...PLA.map(p=>['pla/'+p[0],p[1],'Plano']),...SHI.map(p=>['shi/'+p[0],p[1],'Shiddi'])].forEach(([p,n,l])=>{const s=getStat(ch,p);
+  if(lvl(ch,p)>sh)add(s.x>0?'er':'wa',`${l} ${n} (${lvl(ch,p)}) acima da Shakti (${sh}): shiddi e plano não podem superar a shakti.`,'sec-poder')});
+ /* vantagens e desvantagens */
+ M.push({id:'vd',l:'Desvantagens (máx. 12)',u:T.D,t:12,tone:'wa',noUnder:true});
+ if(T.D>12)add('er',`Desvantagens somam ${T.D} pontos; o máximo é 12 (individuais + coletivas).`,'sec-vd');
+ if(T.V>T.D)add('er',`Vantagens (${T.V}) custam mais do que as desvantagens concedem (${T.D}). Não se compra vantagem sem desvantagem.`,'sec-vd');
+ {const cnt={};ch.vd.forEach(v=>cnt[v.ref]=(cnt[v.ref]||0)+1);Object.entries(cnt).forEach(([r,n])=>{if(n>1)add('wa',`${VDBYK[r].n} aparece ${n} vezes em ${VDBYK[r].t==='D'?'desvantagens':'vantagens'}: confirme com o Mestre se pode ser repetida.`,'sec-vd')})}
+ ch.vd.forEach(v=>{const d=VDBYK[v.ref];if(d.n==='Registros'&&ch.escola==='liturgia')add('wa','Registros já é Dom da Liturgia: use a linha do Dom em vez de comprar outra.','sec-vd')});
+ /* bônus */
+ M.push({id:'bonus',l:'Bônus gastos',u:T.bonusSpent,t:Math.max(T.pool,0),tone:'b',noUnder:true});
+ if(T.bonusSpent>Math.max(T.pool,0))add('er',`Bônus: ${T.bonusSpent} gastos para ${Math.max(T.pool,0)} disponíveis (desvantagens − vantagens).`,'sec-xp');
+ else if(T.pool>T.bonusSpent)add('info',`Bônus: ${T.pool-T.bonusSpent} ponto(s) de bônus ainda disponíveis.`,'sec-xp');
+ /* experiência */
+ M.push({id:'xp',l:'Experiência gasta',u:T.xpSpent,t:T.xpGain,tone:'x',noUnder:true});
+ if(T.xpSpent>T.xpGain)add('er',`Experiência: ${T.xpSpent} pontos gastos para ${T.xpGain} ganhos.`,'sec-xp');
+ /* kharma */
+ if(ch.kh.tr!==T.khTr&&T.khTr)add('info',`Kharma transitório inicial pelas desvantagens: ${T.khTr}.`,'sec-poder');
+ if(T.khMa&&ch.kh.ma<1)add('info','Kharma pesado: começa com 1 ponto de kharma maduro.','sec-poder');
+ add('info','Shiddis da Hierarquia Intuitiva não existem na criação: só após o 3º passo do dharma.','sec-poder');
+ if(!logOk(ch))add('er','Registro de alterações inconsistente: o histórico foi editado ou apagado fora do gerador.','sec-log');
+ const er=it.filter(i=>i.sev==='er').length,wa=it.filter(i=>i.sev==='wa').length;
+ return{items:it,meters:M,T,er,wa}
+}
+</script>
+<script>
+/* ================= estado ================= */
+let ch=newChar(),lib=[],dirty=false,saveT=0,saveState='';
+const TABS=[['ficha','Ficha',['sec-origem','sec-hist']],['atrib','Atributos',['sec-car','sec-par']],['tal','Talentos',['sec-tal']],['poder','Poder',['sec-poder']],['vd','Vantagens',['sec-vd']],['evo','Evolução',['sec-xp','sec-log']]];
+const ui={tab:'ficha',mode:'c',theme:'dark',rail:false,vd:{tab:'i',tipo:'all',cat:'all',q:''},xp:{sel:[],extra:0,note:''},ovStack:0};
+const undoS=[];
+const LS='maytreia.lib.v1',LT='maytreia.theme';
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+const snap=(img=false)=>JSON.stringify(ch,(k,v)=>k==='log'||k==='logA'?undefined:(k==='src'&&!img?'__keep':v));
+function pushUndo(img=false){undoS.push(snap(img));if(undoS.length>60)undoS.shift()}
+function doUndo(){
+ const s=undoS.pop();if(!s)return toast('Nada para desfazer');
+ const o=JSON.parse(s),cur=ch.retrato.src;if(o.retrato&&o.retrato.src==='__keep')o.retrato.src=cur;
+ const n=norm(o);n.id=ch.id;n.criado=ch.criado;n.log=ch.log;n.logA=ch.logA;ch=n;commit(true)}
+/* ================= helpers de UI ================= */
+function toast(msg,ms=2600){const r=$('#toastRoot');r.innerHTML=`<div class="toast" role="status">${esc(msg)}</div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>r.innerHTML='',ms)}
+function openOv(html,side){const r=$('#ovRoot');r.innerHTML=`<div class="ov" data-ov>${html}</div>`;const f=$('.ov [autofocus],.ov .inp',r);if(f&&!side)setTimeout(()=>f.focus(),30)}
+function closeOv(){$('#ovRoot').innerHTML=''}
+function goto(id){const tb=TABS.find(x=>x[2].includes(id));if(tb&&tb[0]!==ui.tab){ui.tab=tb[0];renderTop();renderMain()}const e=document.getElementById(id);if(!e)return;ui.rail=false;$('#rail').classList.remove('open');e.scrollIntoView({behavior:'smooth',block:'start'});const c=$('.card',e)||e;c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')}
+const fmtDate=t=>{try{return new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'})}catch(e){return''}};
+function portraitCss(rt){
+ const a=6/7,r=rt.r||1,base=Math.max(1,r/a),w=base*rt.zoom,h=w/r;
+ return `width:${(w*100).toFixed(3)}%;left:${((0.5-w/2+rt.x)*100).toFixed(3)}%;top:${((0.5-a*h/2+a*rt.y)*100).toFixed(3)}%`}
+function clampPan(rt){const a=6/7,r=rt.r||1,w=Math.max(1,r/a)*rt.zoom,h=w/r;const mx=(w-1)/2,my=(h-1/a)/2;rt.x=clamp(rt.x,-mx,mx);rt.y=clamp(rt.y,-my,my)}
+const portraitImg=rt=>rt.src?`<img alt="" src="${rt.src}" style="${portraitCss(rt)}">`:'';
+
+/* ================= gravação (local + conta) ================= */
+const Store={cloud:false,db:null,uid:null,col(){return this.db.collection('data/users/'+this.uid+'/chars')},
+ async init(){try{if(typeof claude==='undefined'||!claude.use)return;const[u,d]=await Promise.all([claude.use('user'),claude.use('db')]);if(!u||!d)return;this.uid=await u.id();this.db=d;
+   const s=await this.col().get();const docs=[];const push=x=>{const v=x&&typeof x.data==='function'?x.data():x;if(v&&v.car)docs.push(v)};
+   if(s&&typeof s.forEach==='function')s.forEach(push);else if(Array.isArray(s))s.forEach(push);else if(s&&s.docs)s.docs.forEach(push);
+   this.cloud=true;let ch2=false;docs.forEach(raw=>{const c=norm(raw),i=lib.findIndex(x=>x.id===c.id);if(i<0){lib.push(c);ch2=true}else if(c.upd>lib[i].upd){lib[i]=c;ch2=true}});
+   lib.forEach(c=>{if(!docs.find(d=>d.id===c.id))this.put(c)});
+   if(ch2){lsSet(LS,JSON.stringify(lib));if($('.dr'))renderLib()}renderTop()}catch(e){this.cloud=false}},
+ async put(c){if(!this.cloud)return;try{await this.col().doc(c.id).set(JSON.parse(JSON.stringify(c)))}catch(e){this.cloud=false;renderTop()}},
+ async del(id){if(!this.cloud)return;try{await this.col().doc(id).delete()}catch(e){}}};
+function loadLib(){try{const a=JSON.parse(lsGet(LS)||'[]');lib=Array.isArray(a)?a.map(norm):[]}catch(e){lib=[]}}
+function persist(){
+ violTrack();if(!dirty)return;clearTimeout(saveT);ch.upd=Date.now();
+ const i=lib.findIndex(x=>x.id===ch.id),copy=JSON.parse(JSON.stringify(ch));if(i<0)lib.push(copy);else lib[i]=copy;
+ const ok=lsSet(LS,JSON.stringify(lib));saveState=ok||Store.cloud?'ok':'fail';Store.put(copy);
+ if(!ok&&!Store.cloud)toast('Armazenamento do navegador cheio ou bloqueado. Exporte a ficha para não perdê-la.',4200);
+ renderTop();if($('.dr'))renderLib()}
+function schedSave(){dirty=true;saveState='pending';clearTimeout(saveT);saveT=setTimeout(persist,700)}
+
+/* ================= registro de alterações e travas ================= */const LOGMAX=1500;let LB=null;
+function h53(s){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0,c;i<s.length;i++){c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
+const lhash=(p,e)=>h53(p+'|'+JSON.stringify([e.t,e.k,e.q,e.l,e.m,e.a,e.d]));
+const logTip=c=>c.log.length?c.log[c.log.length-1].h:c.logA;
+function logPush(k,m,q,l,a,d){
+ const L=ch.log,last=L[L.length-1],now=Date.now();dirty=true;
+ if(k==='a'&&/\/(c|b|x)$/.test(q)&&last&&last.k==='a'&&last.q===q&&now-last.t<8000){
+  if(last.a===String(d)){L.pop()}else{last.d=String(d);last.m=`${l}: ${last.a} → ${d}`;last.t=now;last.h=lhash(L.length>1?L[L.length-2].h:ch.logA,last)}
+  return}
+ const e={t:now,k,q:q||'',l:l||'',m,a:String(a==null?'':a),d:String(d==null?'':d)};e.h=lhash(logTip(ch),e);L.push(e);
+ if(L.length>LOGMAX){const cut=L.splice(0,300);ch.logA=cut[cut.length-1].h}}
+function logOk(c){let p=c.logA;for(const e of c.log){if(e.h!==lhash(p,e))return false;p=e.h}return true}
+function ruleMap(c){
+ const m=new Map(),set=(q,l,v,ent)=>m.set(q,{l,v,ent:!!ent});
+ set('escola','Escola iniciática',ESC[c.escola]?ESC[c.escola].n:'—');set('tend','Tendência',TEND[c.tendencia]?TEND[c.tendencia].n:'—');
+ set('tec','Dom da Tecnologia · talento',c.tecTal?TALNAME[c.tecTal]:'—');set('over','Exceção do Mestre',c.over?'ativada':'desativada');set('reg','Registros (Dom da Liturgia)',c.regDom);
+ const lay=(q,l,s)=>['c','b','x'].forEach(k=>set(q+'/'+k,`${l} · ${LAYER[k].toLowerCase()}`,s[k]));
+ Object.values(CAR).forEach(G=>G.l.forEach(([k,n])=>lay('car/'+k,n,c.car[k])));
+ PAR.forEach(([k,n])=>lay('par/'+k,n,c.par[k]));PLA.forEach(([k,n])=>lay('pla/'+k,'Plano '+n,c.pla[k]));SHI.forEach(([k,n])=>lay('shi/'+k,'Shiddi '+n,c.shi[k]));
+ lay('sha','Shakti',c.sha);set('sha/rolls','Shakti · rolagens do d10 inicial',c.sha.rolls);
+ [['fis','Constituição física'],['psi','Constituição psíquica']].forEach(([a,n])=>['b','x'].forEach(k=>set('con/'+a+'/'+k,`${n} · ${LAYER[k].toLowerCase()}`,c.con[a][k])));
+ TALKEYS.forEach(k=>c.tal[k].forEach((r,i)=>lay(`tal/${k}/${i}`,TALNAME[k]+(r.l?' · '+r.l:''),r)));
+ [['tr','Kharma transitório'],['ma','Kharma maduro'],['dh','Dharma'],['fis','Constituição física atual'],['psi','Constituição psíquica atual']].forEach(([k,n])=>set('kh/'+k,n,c.kh[k]==null?'—':c.kh[k]));
+ c.vd.forEach(v=>{const d=VDBYK[v.ref];set('vd/'+v.id,(d.t==='D'?'Desvantagem ':'Vantagem ')+d.n,v.v,true)});
+ c.xp.forEach(e=>set('xp/'+e.id,'Experiência lançada'+(e.m?' ('+e.m+')':''),e.p,true));
+ return m}
+function logDiff(){
+ const nw=ruleMap(ch),old=LB.map;
+ nw.forEach((x,q)=>{const o=old.get(q);
+  if(!o){if(x.ent)logPush('a',`Adicionado: ${x.l} (${x.v})`,'',x.l,'',x.v);else if(x.v!==0)logPush('a',`${x.l}: 0 → ${x.v}`,q,x.l,0,x.v)}
+  else if(String(o.v)!==String(x.v))logPush('a',`${x.l}: ${o.v} → ${x.v}`,q,x.l,o.v,x.v)});
+ old.forEach((o,q)=>{if(nw.has(q))return;if(o.ent)logPush('a',`Removido: ${o.l} (${o.v})`,'',o.l,o.v,'');else if(o.v!==0)logPush('a',`${o.l}: ${o.v} → 0`,q,o.l,o.v,0)});
+ LB.map=nw}
+const VW=/Shakti inicial|d10 inicial|aparece \d+ vezes/;
+function vkeyMap(c){const m=new Map();audit(c).items.forEach(i=>{if(i.sev==='er'&&!/^Registro de alterações/.test(i.msg)||(i.sev==='wa'&&VW.test(i.msg)))m.set(i.msg.replace(/\d+/g,'#'),i.msg)});return m}
+function violTrack(){
+ if(!LB||LB.id!==ch.id)return;const nw=vkeyMap(ch);
+ nw.forEach((msg,k)=>{if(!LB.viol.has(k))logPush('v','Violação aberta: '+msg,k,'','','')});
+ LB.viol.forEach((msg,k)=>{if(!nw.has(k))logPush('v','Violação resolvida: '+msg,k,'','','')});
+ LB.viol=nw}
+function hardMap(c){const m=new Map();audit(c).items.forEach(i=>{if(i.sev==='er'&&!/^(Dom da|Registro de alterações)/.test(i.msg))m.set(i.msg.replace(/\d+/g,'#'),{msg:i.msg,n:(i.msg.match(/\d+/g)||[]).reduce((s,x)=>s+ +x,0)})});return m}
+function guardCheck(){const nw=hardMap(ch);for(const[k,v]of nw){const o=LB.hard.get(k);if(!o||v.n>o.n)return v.msg}return null}
+function rebase(){
+ const mp=ruleMap(ch);
+ if(!ch.log.length&&ch.logA==='0'){const b=ruleMap(newChar());let n=0;mp.forEach((x,q)=>{const o=b.get(q);if(!o||String(o.v)!==String(x.v))n++});
+  if(n)logPush('e',`Registro iniciado com a ficha já preenchida (${n} itens fora do padrão): o histórico anterior a este ponto não existe`,'','','','')}
+ LB={id:ch.id,map:mp,good:snap(false),hard:hardMap(ch),viol:vkeyMap(ch)}}
+function revertGood(){const o=JSON.parse(LB.good),cur=ch.retrato.src;if(o.retrato&&o.retrato.src==='__keep')o.retrato.src=cur;
+ const n=norm(o);n.id=ch.id;n.criado=ch.criado;n.log=ch.log;n.logA=ch.logA;if(undoS.length&&undoS[undoS.length-1]===LB.good)undoS.pop();ch=n}
+const logSummary=c=>({n:c.log.length,ok:logOk(c),viol:audit(c).items.filter(i=>i.sev==='er').length});
+function typing(){if(LB&&LB.id===ch.id)logDiff();schedSave();renderTop();renderRail()}
+function commit(img,noGuard){
+ if(!LB||LB.id!==ch.id)rebase();
+ else{if(!img&&!noGuard){const why=guardCheck();if(why){revertGood();toast('Bloqueado pelas regras do livro: '+why,4600);render();return}}logDiff()}
+ LB.good=snap(false);LB.hard=hardMap(ch);schedSave();render()}
+
+/* ================= mutações ================= */
+function setPath(o,path,val){const p=path.split('.');let t=o;for(let i=0;i<p.length-1;i++)t=t[p[i]];t[p[p.length-1]]=val}
+function setLevel(path,target){
+ const s=getStat(ch,path),mode=ui.mode,g=grant(ch,path),mx=MAXL[parse(path).k];
+ target=clamp(target,g+cmin(path),mx);const cur=g+s.c+s.b+s.x,d=target-cur;if(!d)return;pushUndo();
+ if(d>0)s[mode]+=d;else{let r=-d;for(const k of [mode,'x','b','c']){const fl=k==='c'?cmin(path):0,t=Math.min(r,s[k]-fl);if(t>0){s[k]-=t;r-=t}if(r<=0)break}}
+ commit()}
+function dotsHTML(path,max){
+ const s=getStat(ch,path),g=grant(ch,path),seq=[];for(let i=0;i<g;i++)seq.push('g');['c','b','x'].forEach(k=>{for(let i=0;i<s[k];i++)seq.push(k)});
+ const over=seq.length>max;while(seq.length<max)seq.push('');
+ return seq.slice(0,max).map(k=>`<span class="d ${k}${over?' over':''}"><i></i></span>`).join('')}
+function nxtHTML(path){
+ if(ui.mode==='c')return'';const k=parse(path).k;
+ return ui.mode==='b'?`<span class="nxt b" title="Custo do próximo ponto em pontos de bônus">${MULT[k]} bônus</span>`:`<span class="nxt x" title="Custo do próximo ponto em experiência">${nextXp(ch,path)} xp</span>`}
+function statRow(path,label,small){
+ const k=parse(path).k,mx=MAXL[k],lv=lvl(ch,path);
+ return `<div class="stat"><div class="nm">${esc(label)}${small?`<small>${esc(small)}</small>`:''}</div>${dotsAndVal(path,mx,label)}</div>`}
+function dotsAndVal(path,mx,label){const lv=lvl(ch,path);
+ return `<div class="dots" tabindex="0" role="slider" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${mx}" aria-valuenow="${lv}" data-dots="${path}" data-max="${mx}" data-fk="${path}">${dotsHTML(path,mx)}</div>${nxtHTML(path)}<span class="val ${lv?'':'z'}">${lv}</span>`}
+
+/* ================= seções ================= */
+const sec=(id,title,sub,body,extra='')=>`<section class="sec" id="${id}"><div class="sec-h"><div><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div><span class="sp"></span>${extra}</div>${body}</section>`;
+const field=(label,bind,cls='',ph='',v)=>`<label class="fld ${cls}"><span>${label}</span><input class="inp" data-bind="${bind}" value="${esc(v)}" placeholder="${esc(ph)}" autocomplete="off"></label>`;
+function renderHead(){
+ const rt=ch.retrato,has=!!rt.src;
+ const f=(l,b,cls,ph,v)=>`<label class="fld ${cls}"><span>${l}</span><input class="inp" data-bind="${b}" value="${esc(v)}" placeholder="${esc(ph)}" autocomplete="off"></label>`;
+ const sel=(l,key,opts,cls)=>`<label class="fld ${cls}"><span>${l}</span><select class="sel" data-hsel="${key}"><option value="">—</option>${opts.map(([v,n])=>`<option value="${v}" ${ch[key]===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
+ const por=`<div class="cpor"><div class="frame ${has?'has':''}" id="frame" data-frame>${has?portraitImg(rt):`<div class="empty">${ico('image',24)}<span>Retrato<br>arraste, envie ou cole (Ctrl+V)</span></div>`}</div>
+ <div class="zoomrow" ${has?'':'style="display:none"'}><input type="range" id="zoom" min="1" max="4" step="0.01" value="${rt.zoom}" aria-label="Zoom do retrato"><span id="zv">${rt.zoom.toFixed(1)}×</span></div>
+ <div class="pctl"><button class="lnk" data-act="pickImg">Enviar</button><button class="lnk" data-act="pasteHint">Colar</button>${has?'<button class="lnk" data-act="resetFrame">Reenquadrar</button><button class="lnk" data-act="rmImg">Remover</button>':''}</div>${has?'<p class="hint" style="margin:6px 0 0">Arraste para enquadrar · role para zoom</p>':''}</div>`;
+ $('#sec-id').innerHTML=`<div class="chead-in"><div><div class="kicker">Ficha de personagem</div><input class="nameinp" data-bind="nome" value="${esc(ch.nome)}" placeholder="Nome do personagem" aria-label="Nome do personagem" autocomplete="off">
+ <div class="cfields">${f('Conceito / ocupação','conceito','s2','Ex.: advogado criminalista',ch.conceito)}${sel('Escola iniciática','escola',Object.entries(ESC).map(([k,e])=>[k,e.n]),'s2')}${sel('Tendência','tendencia',Object.entries(TEND).map(([k,t])=>[k,t.n]),'s2')}
+ ${f('Egrégora','egregora','s3','Nome do grupo e seu dharma coletivo',ch.egregora)}${f('Saga','saga','s3','Título do conjunto de aventuras',ch.saga)}
+ ${f('Personalidade','personalidade','s3','3 ou 4 traços: curioso, desconfiado…',ch.personalidade)}${f('Jogador(a)','jogador','s2','',ch.jogador)}${f('Idade','idade','s1','',ch.idade)}</div></div>${por}</div>`}
+function secOrigem(){
+ const E=ESC[ch.escola],T=TEND[ch.tendencia];
+ const et=Object.entries(ESC).map(([k,e])=>`<button class="tile" data-act="setEsc" data-v="${k}" aria-pressed="${ch.escola===k}"><b>${e.n}</b><span>${e.a}</span><div class="tags"><span class="chip c">${SHINAME[e.shiddi]} +1</span></div></button>`).join('');
+ let dom='';
+ if(E){dom=`<div class="dom"><p><b>Dom · ${E.n}.</b> ${E.dom}</p>`;
+  if(ch.escola==='tecnologia')dom+=`<label class="fld" style="max-width:320px"><span>Talento de especialidade do Dom</span><select class="sel" data-bind="tecTal"><option value="">Selecione…</option>${TALKEYS.map(k=>`<option value="${k}" ${ch.tecTal===k?'selected':''}>${TALNAME[k]}</option>`).join('')}</select></label>`;
+  if(ch.escola==='liturgia')dom+=`<p class="t2">Ajuste o nível do Registros em <a href="#sec-vd" style="color:var(--tx)">Vantagens</a>.</p>`;
+  if(ch.escola==='filosofia')dom+=`<p class="t2">Os 2 pontos extras entram no total de características (23) e devem ficar nas espirituais.</p>`;
+  if(ch.escola==='medicina')dom+=`<p class="t2">O total de características passa a 23; o ponto extra fica em uma física e em uma psíquica.</p>`;
+  dom+='</div>'}
+ const tt=Object.entries(TEND).map(([k,t])=>`<button class="tile" data-act="setTend" data-v="${k}" aria-pressed="${ch.tendencia===k}"><b>${t.n}</b><span>${t.d}</span><div class="tags"><span class="chip c">${PLANAME[t.plano]} +1</span></div></button>`).join('');
+ const tdom=T?`<div class="dom"><p><b>Queima de kharma · ${T.kh}.</b> Ao cumprir a ética da Tendência o personagem pode tentar reduzir o kharma. A Tendência dá 1 ponto no plano ${PLANAME[T.plano]} e reduz o custo de evoluí-lo (conforme o Mestre).</p></div>`:'';
+ return sec('sec-origem','Escola e Tendência','Cada escolha concede 1 ponto gratuito (marcado com um anel) e uma regra própria.',
+  `<div class="card"><h3>Escola iniciática</h3><div class="tiles">${et}</div>${dom}</div><div class="card"><h3>Tendência</h3><div class="tiles">${tt}</div>${tdom}</div>`)}
+function secCar(){
+ const cards=Object.entries(CAR).map(([g,G])=>{const s=G.l.reduce((a,[k])=>a+ch.car[k].c,0);
+  return `<div class="card"><h3>${G.t}<span class="sp"></span><span class="chip c" title="Pontos de criação neste grupo">${s} pts</span></h3><div class="stats">${G.l.map(([k,n,d])=>statRow('car/'+k,n,d)).join('')}</div></div>`}).join('');
+ return sec('sec-car','Características','21 pontos de criação, pelo menos 1 em cada. São inerentes a qualquer pessoa.',`<div class="g3">${cards}</div>`)}
+function conTile(a){
+ const n=a==='fis'?'Constituição física':'Constituição psíquica',src=a==='fis'?'Físico':'Inteligência',s=ch.con[a],mx=conMax(ch,a),base=conBase(ch,a);
+ const cur=ch.kh[a]==null?mx:ch.kh[a];
+ return `<div class="big"><span class="k">${n}</span><span class="n">${mx}<small> máx.</small></span><span class="hint" style="margin:0">${src} ${base-5} + 5${s.b?` · <span style="color:var(--b)">+${s.b} bônus</span>`:''}${s.x?` · <span style="color:var(--x)">+${s.x} xp</span>`:''}</span>
+ <div class="row" style="margin-top:4px"><label class="row t2" style="font-size:12px">Atual<input class="inp sm" style="width:70px" type="number" min="-99" max="99" data-con="${a}" value="${cur}"></label><span class="sp"></span>
+ <div class="step"><button data-act="conStep" data-a="${a}" data-d="-1" aria-label="Reduzir">${ico('minus',14)}</button><button data-act="conStep" data-a="${a}" data-d="1" aria-label="Aumentar">${ico('plus',14)}</button></div></div></div>`}
+function secPar(){
+ return sec('sec-par','Parada de dados e constituição','8 pontos entre as três paradas (mínimo 1 em cada). A constituição é calculada pelas características.',
+ `<div class="g2"><div class="card"><h3>Parada de dados</h3><div class="stats">${PAR.map(([k,n,d])=>statRow('par/'+k,n,d)).join('')}</div></div>
+  <div class="card"><h3>Constituição</h3><div class="tiles2">${conTile('fis')}${conTile('psi')}</div><p class="hint">Física = Físico + 5 · Psíquica = Inteligência + 5. Só recebe bônus ou experiência.</p></div></div>`)}
+function talRows(k,def){
+ const rows=ch.tal[k],multi=!!def[2],name=def[1];
+ if(!multi)return statRow(`tal/${k}/0`,name);
+ const head=`<div class="stat"><div class="nm">${name}<small>comprado por ${def[2].toLowerCase()}</small></div><button class="btn sm ghost ico" data-act="addRow" data-k="${k}" aria-label="Adicionar ${esc(def[2])}">${ico('plus',15)}</button></div>`;
+ return head+rows.map((r,i)=>{const p=`tal/${k}/${i}`;
+  const inp=k==='reinos'?`<select class="sel sm" data-bind="tal.${k}.${i}.l" aria-label="Plano"><option value="">Plano…</option>${PLA.map(x=>`<option ${r.l===x[1]?'selected':''}>${x[1]}</option>`).join('')}</select>`:`<input class="inp sm" data-bind="tal.${k}.${i}.l" value="${esc(r.l)}" placeholder="${esc(def[2])}" aria-label="${esc(def[2])}">`;
+  return `<div class="trow">${inp}${dotsAndVal(p,5,name+' '+(r.l||''))}${rows.length>1?`<button class="btn sm dan ico" data-act="rmRow" data-k="${k}" data-i="${i}" aria-label="Remover">${ico('x',14)}</button>`:''}</div>`}).join('')}
+function secTal(){
+ const cards=Object.values(TAL).map(G=>{const s=G.l.reduce((a,d)=>a+ch.tal[d[0]].reduce((b,r)=>b+r.c,0),0);
+  return `<div class="card"><h3>${G.t}<span class="sp"></span><span class="chip c">${s} pts</span></h3><div class="stats">${G.l.map(d=>talRows(d[0],d)).join('')}</div></div>`}).join('');
+ return sec('sec-tal','Talentos','49 pontos de criação; nenhum talento começa acima de 3. Inatos evoluem pela prática, desenvolvidos por treino informal, aprendidos por ensino especializado.',`<div class="g3">${cards}</div>`)}
+function secPoder(){
+ const T=TEND[ch.tendencia],E=ESC[ch.escola];
+ const pla=PLA.map(([k,n])=>statRow('pla/'+k,n,grant(ch,'pla/'+k)?'Concedido pela Tendência':'')).join('');
+ const shi=SHI.map(([k,n])=>statRow('shi/'+k,n,grant(ch,'shi/'+k)?'Concedido pela Escola':'')).join('');
+ const sh=lvl(ch,'sha');
+ const step=(key,label,val,mx,hint)=>`<div class="stat"><div class="nm">${label}${hint?`<small>${hint}</small>`:''}</div><div class="step"><button data-act="khStep" data-k="${key}" data-d="-1" ${val<=0?'disabled':''} aria-label="Reduzir ${label}">${ico('minus',14)}</button><span>${val}</span><button data-act="khStep" data-k="${key}" data-d="1" ${val>=mx?'disabled':''} aria-label="Aumentar ${label}">${ico('plus',14)}</button></div></div>`;
+ const T0=totals(ch);
+ const shakti=`<div class="card"><h3>Shakti e kharma</h3>
+  <div class="row" style="justify-content:space-between"><b>Shakti</b><span class="t2">${sh} / 10</span></div>
+  <div class="row" style="margin:4px 0 8px"><div class="dots" tabindex="0" role="slider" aria-label="Shakti" aria-valuemin="0" aria-valuemax="10" aria-valuenow="${sh}" data-dots="sha" data-max="10" data-fk="sha" style="flex-wrap:wrap">${dotsHTML('sha',10)}</div>${nxtHTML('sha')}</div>
+  <button class="btn sm" data-act="rollSha">${ico('dice',15)}<span class="lb">Rolar d10 inicial</span></button>${ch.sha.rolls?`<span class="hint" style="margin-left:8px">${ch.sha.rolls} rolagem(ns)</span>`:''}
+  <div class="stats" style="margin-top:14px">${step('tr','Kharma transitório',ch.kh.tr,10,T0.khTr?`inicial pelas desvantagens: ${T0.khTr}`:'começa em 0')}${step('ma','Kharma maduro',ch.kh.ma,5,T0.khMa?'inicial: 1 (Kharma pesado)':'começa em 0')}${step('dh','Dharma',ch.kh.dh,5,'definido pelo Mestre · começa em 1')}</div>
+  <p class="hint">Kharma e dharma não se compram com bônus nem experiência. Shakti nunca pode ser menor que o nível de um shiddi ou plano.</p></div>`;
+ return sec('sec-poder','Planos, shiddis e shakti','3 pontos em planos e 4 em shiddis (máx. 2 em cada na criação), além dos pontos concedidos.',
+  `<div class="g3"><div class="card"><h3>Planos<span class="sp"></span>${T?`<span class="chip">${T.n}</span>`:''}</h3><div class="stats">${pla}</div></div>
+   <div class="card"><h3>Shiddis<span class="sp"></span>${E?`<span class="chip">${E.n}</span>`:''}</h3><div class="stats">${shi}</div></div>${shakti}</div>`)}
+function vdRow(v){
+ const d=VDBYK[v.ref],isV=d.t==='V';
+ return `<div class="vdrow"><span class="vcost ${isV?'v':'d'}" title="${isV?'Custa':'Concede'} ${v.v} ponto(s)">${isV?'−':'+'}${v.v}</span><div class="b1"><b>${esc(d.n)}</b> ${d.c?'<span class="chip">coletiva</span>':''}<input class="inp sm" data-vdnote="${v.id}" value="${esc(v.note)}" placeholder="Detalhe (qual plano, nome do inimigo…)" aria-label="Detalhe de ${esc(d.n)}"></div>
+  ${d.fx?'':`<div class="step"><button data-act="vdVal" data-id="${v.id}" data-d="-1" ${v.v<=1?'disabled':''} aria-label="Reduzir">${ico('minus',14)}</button><span>${v.v}</span><button data-act="vdVal" data-id="${v.id}" data-d="1" ${v.v>=3?'disabled':''} aria-label="Aumentar">${ico('plus',14)}</button></div>`}
+  <button class="btn sm dan ico" data-act="vdRm" data-id="${v.id}" aria-label="Remover ${esc(d.n)}">${ico('trash',14)}</button></div>`}
+function secVD(){
+ const T=totals(ch);
+ const vs=ch.vd.filter(v=>VDBYK[v.ref].t==='V'),ds=ch.vd.filter(v=>VDBYK[v.ref].t==='D');
+ const reg=ch.escola==='liturgia'?`<div class="vdrow"><span class="vcost v">−${T.reg}</span><div class="b1"><b>Registros</b> <span class="chip c">Dom da Liturgia</span><p class="hint" style="margin:4px 0 0">Nível 1 grátis · nível 2 custa 1 · nível 3 custa 2</p></div><div class="step"><button data-act="regDom" data-d="-1" ${ch.regDom<=1?'disabled':''}>${ico('minus',14)}</button><span>${ch.regDom}</span><button data-act="regDom" data-d="1" ${ch.regDom>=3?'disabled':''}>${ico('plus',14)}</button></div></div>`:'';
+ const emp=t=>`<div class="empt">${ico('scale',24)}<span>${t}</span></div>`;
+ const left=Math.max(T.pool-totals(ch).bonusSpent,0);
+ const pct=Math.min(100,T.D/12*100);
+ return sec('sec-vd','Vantagens e desvantagens','Desvantagens concedem pontos (máximo 12); vantagens os consomem. A diferença vira pontos de bônus.',
+ `<div class="card"><div class="tiles2" style="margin-bottom:16px">
+   <div class="big"><span class="k">Desvantagens</span><span class="n" style="color:${T.D>12?'var(--er)':'inherit'}">${T.D}<small> / 12</small></span><div class="meter"><i style="width:${pct}%;background:${T.D>12?'var(--er)':'var(--wa)'}"></i></div></div>
+   <div class="big"><span class="k">Vantagens compradas</span><span class="n" style="color:${T.V>T.D?'var(--er)':'inherit'}">${T.V}</span></div>
+   <div class="big"><span class="k">Bônus gerados</span><span class="n" style="color:var(--b)">${Math.max(T.pool,0)}<small> · ${left} livres</small></span></div></div>
+  <div class="g2"><div><h3>Vantagens<span class="sp"></span><span class="chip ok">${vs.length+(reg?1:0)}</span></h3>${reg}${vs.map(vdRow).join('')||(reg?'':emp('Nenhuma vantagem. Escolha desvantagens primeiro: elas pagam as vantagens.'))}</div>
+  <div><h3>Desvantagens<span class="sp"></span><span class="chip er">${ds.length}</span></h3>${ds.map(vdRow).join('')||emp('Nenhuma desvantagem escolhida.')}</div></div>
+  <div class="row" style="margin-top:16px"><button class="btn pri" data-act="vdOpen">${ico('book',16)}Abrir catálogo (${VD.length})</button></div></div>`)}
+function secXP(){
+ const T=totals(ch),A=audit(ch);
+ const kinds={car:'Características',tal:'Talentos',par:'Parada',shi:'Shiddis',pla:'Planos',sha:'Shakti',con:'Constituição'},bk={},xk={};
+ allPaths(ch).forEach(p=>{const s=getStat(ch,p),k=parse(p).k;bk[k]=(bk[k]||0)+s.b*MULT[k];xk[k]=(xk[k]||0)+xpSpent(ch,p)});
+ const chips=(o,c)=>Object.entries(o).filter(e=>e[1]>0).map(([k,v])=>`<span class="chip ${c}">${kinds[k]} ${v}</span>`).join('')||'<span class="muted" style="font-size:12px">Nada gasto ainda.</span>';
+ const costs=`<table class="tbl"><thead><tr><th>Estatística</th><th>Bônus</th><th>Experiência</th></tr></thead><tbody>${[['Característica','car'],['Talento','tal'],['Parada de dados','par'],['Shiddi','shi'],['Plano','pla'],['Shakti','sha'],['Constituição','con']].map(([n,k])=>`<tr><td>${n}</td><td>${MULT[k]} por ponto</td><td>nível atual × ${MULT[k]}</td></tr>`).join('')}</tbody></table>`;
+ const crit=XPCRIT.map(([n,d],i)=>`<label class="row" style="padding:6px 8px;border-radius:8px;cursor:pointer" title="${esc(d)}"><input type="checkbox" data-xptog="${i}" ${ui.xp.sel.includes(i)?'checked':''} style="accent-color:var(--x);width:16px;height:16px"><span>${n}</span></label>`).join('');
+ const pts=ui.xp.sel.length+(+ui.xp.extra||0);
+ const log=ch.xp.length?[...ch.xp].reverse().map(e=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--bd)"><span class="chip x">${e.p>0?'+':''}${e.p}</span><div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis">${esc(e.m||'Sem descrição')}</div><span class="muted" style="font-size:12px">${esc(e.d)}</span></div><button class="btn sm dan ico" data-act="xpRm" data-id="${e.id}" aria-label="Remover">${ico('x',14)}</button></div>`).join(''):`<div class="empt">${ico('sparkle',24)}<span>Nenhuma sessão registrada. Ao fim de cada sessão, o Mestre distribui os pontos.</span></div>`;
+ return sec('sec-xp','Bônus e experiência','Bônus nascem das desvantagens e só valem na criação. Experiência vem das sessões e evolui a ficha, um ponto por vez.',
+ `<div class="g2"><div class="card"><h3 style="color:var(--b)">${ico('sparkle',14)}Pontos de bônus</h3>
+   <div class="tiles2"><div class="big"><span class="k">Gerados</span><span class="n" style="color:var(--b)">${Math.max(T.pool,0)}</span></div><div class="big"><span class="k">Gastos</span><span class="n">${T.bonusSpent}</span></div><div class="big"><span class="k">Livres</span><span class="n" style="color:${T.pool-T.bonusSpent<0?'var(--er)':'var(--b)'}">${T.pool-T.bonusSpent}</span></div></div>
+   <p class="pill-g">Onde foram gastos</p><div class="row" style="flex-wrap:wrap">${chips(bk,'b')}</div>
+   <p class="pill-g">Tabela de custos</p>${costs}<p class="hint">Kharma e dharma não podem ser comprados. Limites de criação (talento 3, plano e shiddi 2) valem também para bônus.</p></div>
+  <div class="card"><h3 style="color:var(--x)">${ico('sparkle',14)}Experiência</h3>
+   <div class="tiles2"><div class="big"><span class="k">Ganha</span><span class="n" style="color:var(--x)">${T.xpGain}</span></div><div class="big"><span class="k">Gasta</span><span class="n">${T.xpSpent}</span></div><div class="big"><span class="k">Saldo</span><span class="n" style="color:${T.xpGain-T.xpSpent<0?'var(--er)':'var(--x)'}">${T.xpGain-T.xpSpent}</span></div></div>
+   <p class="pill-g">Gasto por categoria</p><div class="row" style="flex-wrap:wrap">${chips(xk,'x')}</div>
+   <p class="pill-g">Registrar sessão</p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px">${crit}</div>
+   <div class="row" style="margin-top:10px;flex-wrap:wrap"><label class="row t2" style="font-size:12px">Extra<input class="inp sm" type="number" min="-20" max="50" style="width:70px" data-xpextra value="${ui.xp.extra}"></label><input class="inp sm" style="flex:1;min-width:140px" data-xpnote value="${esc(ui.xp.note)}" placeholder="Aventura ou observação"><button class="btn sm pri" data-act="xpAdd" ${pts?'':'disabled'}>Adicionar ${pts||''} ponto${pts===1?'':'s'}</button></div>
+   <div style="margin-top:14px">${log}</div></div></div>`)}
+function secHist(){
+ const f=(k,t,ph)=>`<label class="fld"><span>${t}</span><textarea class="txa" data-bind="hist.${k}" placeholder="${ph}">${esc(ch.hist[k])}</textarea></label>`;
+ return sec('sec-hist','História','Os últimos retoques do livro: passado, presente e futuro do personagem.',
+ `<div class="card hist"><div class="g3">${f('passado','Passado','Foi postulante ativo ou escolhido? O que abandonou para se dedicar à Obra?')}${f('presente','Presente','Como encara a vida na Maya? Que relações mantém com Doutrinados?')}${f('futuro','Futuro','Qual o grande objetivo? Acredita na Iluminação?')}</div></div>`)}
+const fmtDT=t=>{try{return new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
+function secLog(){
+ const S=logSummary(ch),L=ch.log,ex=L.filter(e=>e.q==='over'&&e.d==='ativada').length;
+ const rows=[...L].reverse().slice(0,200).map(e=>`<div class="lg k${e.k}"><time>${fmtDT(e.t)}</time><span>${esc(e.m)}</span></div>`).join('');
+ return sec('sec-log','Registro de alterações','Toda mudança de pontos, regras e lançamentos fica registrada nesta ficha e acompanha a exportação. O histórico é encadeado: edição ou remoção feita fora do gerador é detectada.',
+ `<div class="tiles2"><div class="big"><span class="k">Alterações</span><span class="n">${S.n}</span></div><div class="big"><span class="k">Violações em aberto</span><span class="n" style="color:${S.viol?'var(--er)':'var(--ok)'}">${S.viol}</span></div><div class="big"><span class="k">Exceções do Mestre</span><span class="n">${ex}</span></div><div class="big"><span class="k">Integridade</span><span class="n" style="font-size:22px;padding-top:14px;color:${S.ok?'var(--ok)':'var(--er)'}">${S.ok?'Íntegro':'Inconsistente'}</span></div></div>
+ <div class="lglist">${rows||`<div class="empt">${ico('book',24)}<span>Nenhuma alteração registrada ainda.</span></div>`}</div>${L.length>200?`<p class="hint">Mostrando as 200 mais recentes de ${L.length}.</p>`:''}`)}
+const SECF={'sec-log':secLog,'sec-origem':secOrigem,'sec-car':secCar,'sec-par':secPar,'sec-tal':secTal,'sec-poder':secPoder,'sec-vd':secVD,'sec-xp':secXP,'sec-hist':secHist};
+function renderMain(){const t=TABS.find(x=>x[0]===ui.tab)||TABS[0];$('#main').innerHTML='<div class="brushline" id="brushline"></div>'+t[2].map(id=>SECF[id]()).join('');fillBrush()}
+
+/* ================= topo e trilho ================= */
+function renderTop(){
+ const E=ESC[ch.escola],T=TEND[ch.tendencia],sub=[E&&E.n,T&&T.n].filter(Boolean).join(' · ')||'Sem escola definida';
+ $('#btnLib').innerHTML=`${ico('lib',16)}<span>Biblioteca</span>`;
+ const A=audit(ch);
+ const st=saveState==='pending'?'<span class="chip">Salvando…</span>':saveState==='ok'?`<span class="chip ok" title="${Store.cloud?'Sincronizado com a sua conta e neste navegador':'Salvo neste navegador. Exporte para ter cópia.'}">${ico(Store.cloud?'cloud':'save',12)}Salvo</span>`:saveState==='fail'?'<span class="chip er">Não salvo</span>':'';
+ $('#topActs').innerHTML=`<span class="hide-sm">${st}</span>
+  <button class="btn ghost ico" data-act="undo" aria-label="Desfazer" title="Desfazer (Ctrl+Z)">${ico('undo',16)}</button>
+  <button class="btn ghost ico" data-act="theme" aria-label="Alternar tema">${ico(ui.theme==='dark'?'sun':'moon',16)}</button>
+  <button class="vbtn" data-act="aud" aria-expanded="${ui.rail}"><i style="background:${A.er?'var(--er)':A.wa?'var(--wa)':'var(--ok)'}"></i>${A.er?`${A.er} erro${A.er>1?'s':''}${A.wa?` · ${A.wa} aviso${A.wa>1?'s':''}`:''}`:A.wa?`${A.wa} aviso${A.wa>1?'s':''}`:'Conforme'}</button>
+  <button class="btn" data-act="paper">${ico('printer',16)}<span class="lb">Ficha</span></button>
+  <button class="btn" data-act="exp">${ico('download',16)}<span class="lb">Exportar</span></button>
+  <button class="btn pri" data-act="save">${ico('save',16)}<span class="lb">Salvar</span></button>`;
+  const tabdot=id=>{const ids=TABS.find(x=>x[0]===id)[2];const its=A.items.filter(i=>ids.includes(i.target));return its.some(i=>i.sev==='er')?'<i style="background:var(--er)"></i>':its.some(i=>i.sev==='wa')?'<i style="background:var(--wa)"></i>':''};
+ const m=ui.mode;
+ $('#bar2').innerHTML=`<div class="tabs" role="tablist">${TABS.map(t=>`<button role="tab" data-act="tab" data-t="${t[0]}" aria-selected="${ui.tab===t[0]}">${t[1]}${tabdot(t[0])}</button>`).join('')}</div><div class="seg" role="group" aria-label="Tipo de ponto"><button class="c" data-act="mode" data-m="c" aria-pressed="${m==='c'}"><span class="d c" style="width:14px;height:14px"><i style="width:12px;height:12px"></i></span>Criação</button><button class="b" data-act="mode" data-m="b" aria-pressed="${m==='b'}"><span class="d b" style="width:14px;height:14px"><i style="width:11px;height:11px"></i></span>Bônus</button><button class="x" data-act="mode" data-m="x" aria-pressed="${m==='x'}"><span class="d x" style="width:14px;height:14px"><i style="width:12px;height:12px"></i></span>Experiência</button></div>`;
+ fillBrush()}
+function fillBrush(){const e=$('#brushline');if(!e)return;const A=audit(ch),m=ui.mode,T0=A.T,M=Object.fromEntries(A.meters.map(x=>[x.id,x]));
+ const left=(id,l)=>{const x=M[id],r=x.t-x.u;return `<span class="pool ${r===0?'ok':r<0?'er':''}">${l} <b>${r<0?'+'+(-r):r}</b></span>`};
+ e.innerHTML=m==='c'?`<span>Pontos de criação restantes:</span>${left('car','Características')}${left('tal','Talentos')}${left('par','Parada')}${left('pla','Planos')}${left('shi','Shiddis')}`
+  :m==='b'?`<span>Bônus livres: <b style="color:var(--b)">${T0.pool-T0.bonusSpent}</b></span><span class="muted">Car. 3 · Tal. 2 · Par./Shiddi/Plano 5 · Shakti 7 · Const. 1</span>`
+  :`<span>Saldo de experiência: <b style="color:var(--x)">${T0.xpGain-T0.xpSpent}</b></span><span class="muted">cada ponto custa nível atual × multiplicador</span>`}
+function renderRail(){
+ const A=audit(ch),ok=!A.er&&!A.wa,ic={er:'xc',wa:'warn',info:'info'},order={er:0,wa:1,info:2};
+ const list=A.items.filter(i=>i.sev!=='ok').sort((a,b)=>order[a.sev]-order[b.sev]);
+ $('#rail').innerHTML=`<div class="row" style="align-items:flex-start"><div><div class="kicker">Validação</div><h2 class="vh">${A.er?`${A.er} erro${A.er>1?'s':''} de regra`:A.wa?'Ficha incompleta':'Ficha conforme o livro'}</h2></div><span class="sp"></span><button class="btn ghost ico sm" data-act="aud" aria-label="Fechar">${ico('x',16)}</button></div>
+ <div><h3 class="vt">Pontos</h3>${A.meters.map(m=>`<div class="vrow ${m.u>m.t?'over':m.u===m.t?'full':''}"><span>${m.l}</span><i></i><b>${m.u}<small> / ${m.t}</small></b></div>`).join('')}</div>
+ <div><h3 class="vt">Achados <small>${list.length}</small></h3>${list.length?list.map(i=>`<button class="fi ${i.sev}" data-act="goto" data-t="${i.target}">${ico(ic[i.sev],16)}<span>${esc(i.msg)}</span></button>`).join(''):'<p class="t2" style="margin:0">Nada a corrigir.</p>'}</div>
+ <div><h3 class="vt">Registro <small>${ch.log.length}</small></h3><button class="fi ${logOk(ch)?'info':'er'}" data-act="goto" data-t="sec-log">${ico(logOk(ch)?'info':'xc',16)}<span>${logOk(ch)?'Histórico íntegro · '+ch.log.length+' alterações registradas':'Histórico inconsistente: editado fora do gerador'}</span></button></div>
+ <div><h3 class="vt">Tipos de ponto</h3><div class="leg"><div><span class="d c"><i></i></span><span><b style="color:var(--c)">Criação</b> · pontos iniciais; o anel marca os concedidos por Escola, Tendência ou Dom</span></div><div><span class="d b"><i></i></span><span><b style="color:var(--b)">Bônus</b> · vindos das desvantagens, gastos na criação</span></div><div><span class="d x"><i></i></span><span><b style="color:var(--x)">Experiência</b> · comprados em jogo, um ponto por vez</span></div></div>
+ <label class="row" style="margin-top:14px;cursor:pointer;align-items:flex-start"><input type="checkbox" data-over ${ch.over?'checked':''} style="margin-top:3px;width:16px;height:16px;accent-color:var(--tx)"><span class="t2" style="font-size:12.5px">O Mestre autorizou exceções (talento &gt; 3, plano/shiddi &gt; 2, parada 5)</span></label>
+ <button class="btn sm" style="margin-top:14px" data-act="fid">${ico('book',14)}Modelo × livro</button></div>`}
+function render(){
+ const a=document.activeElement,fk=a&&a.dataset&&a.dataset.fk;const y=window.scrollY;
+ renderTop();renderHead();renderMain();renderRail();
+ if(fk){const e=document.querySelector(`[data-fk="${CSS.escape(fk)}"]`);if(e)e.focus({preventScroll:true})}
+ window.scrollTo(0,y)}
+
+/* ================= biblioteca ================= */
+function renderLib(){
+ const q=($('#libQ')&&$('#libQ').value||'').toLowerCase();
+ const arr=[...lib];if(!arr.find(x=>x.id===ch.id)&&dirty===false){}
+ arr.sort((a,b)=>b.upd-a.upd);
+ const items=arr.filter(c=>!q||(c.nome+' '+c.conceito+' '+(ESC[c.escola]||{}).n+' '+(TEND[c.tendencia]||{}).n).toLowerCase().includes(q));
+ $('#libList').innerHTML=items.length?items.map(c=>{const A=audit(c),E=ESC[c.escola],T=TEND[c.tendencia];
+  return `<div class="cc ${c.id===ch.id?'cur':''}"><span class="mini" style="width:46px;height:54px">${c.retrato.src?portraitImg(c.retrato):ico('user',20)}</span>
+  <div class="tx" data-act="libOpen" data-id="${c.id}" tabindex="0" role="button"><b>${esc(c.nome||'Sem nome')}</b><i>${esc([E&&E.n,T&&T.n,c.conceito].filter(Boolean).join(' · ')||'Sem origem definida')}</i>
+  <div class="row" style="margin-top:6px;gap:6px"><span class="chip ${A.er?'er':A.wa?'wa':'ok'}">${A.er?A.er+' erro(s)':A.wa?'incompleta':'conforme'}</span><span class="muted" style="font-size:11px">${fmtDate(c.upd)}</span></div></div>
+  <div class="acts"><button class="btn sm ghost ico" data-act="libDup" data-id="${c.id}" aria-label="Duplicar" title="Duplicar">${ico('copy',14)}</button><button class="btn sm ghost ico" data-act="libExp" data-id="${c.id}" aria-label="Exportar" title="Exportar">${ico('download',14)}</button><button class="btn sm dan ico" data-act="libDel" data-id="${c.id}" aria-label="Excluir" title="Excluir">${ico('trash',14)}</button></div></div>`}).join(''):
+  `<div class="empt" style="margin-top:8px">${ico('lib',28)}<b style="color:var(--tx)">${lib.length?'Nada encontrado':'Biblioteca vazia'}</b><span>${lib.length?'Tente outro termo.':'As fichas aparecem aqui assim que você as edita. Também dá para importar um arquivo .json.'}</span></div>`}
+function openLib(){
+ openOv(`<div class="dr" role="dialog" aria-modal="true" aria-label="Biblioteca"><div class="dr-h"><div class="row"><h2>Biblioteca</h2><span class="sp"></span><button class="btn ghost ico sm" data-act="closeOv" aria-label="Fechar">${ico('x',16)}</button></div>
+ <div class="row"><button class="btn pri" data-act="libNew">${ico('userp',16)}Nova ficha</button><button class="btn" data-act="libImp">${ico('upload',16)}Importar</button><button class="btn" data-act="libExpAll" title="Exportar a biblioteca inteira">${ico('download',16)}Tudo</button></div>
+ <label class="row" style="position:relative"><span style="position:absolute;left:12px;color:var(--mu)">${ico('search',16)}</span><input class="inp" id="libQ" placeholder="Buscar por nome, escola, tendência…" style="padding-left:36px"></label></div>
+ <div class="dr-b" id="libList"></div><div class="dr-b" style="flex:none;padding-top:0"><div class="dz" id="libDz">Solte arquivos .json aqui para importar</div></div>
+ <div class="dr-f">${ico(Store.cloud?'cloud':'save',14)}<span>${Store.cloud?'Sincronizada com a sua conta e neste navegador.':'Guardada neste navegador. Exporte para ter uma cópia de segurança.'}</span></div></div><div style="flex:1" data-act="closeOv"></div>`,true);
+ renderLib()}
+function openChar(c){persist();ch=norm(JSON.parse(JSON.stringify(c)));rebase();undoS.length=0;dirty=false;saveState='';closeOv();render();window.scrollTo(0,0)}
+
+/* ================= vantagens (catálogo) ================= */
+function vdFiltered(){const f=ui.vd,q=f.q.toLowerCase();return VD.filter(d=>(f.tab==='c')===d.c&&(f.tipo==='all'||d.t===f.tipo)&&(f.cat==='all'||d.s===f.cat)&&(!q||(d.n+' '+d.x).toLowerCase().includes(q)))}
+function renderVDList(){
+ const arr=vdFiltered(),T=totals(ch);
+ $('#vdList').innerHTML=arr.length?arr.map(d=>{const n=ch.vd.filter(v=>v.ref===d.k).length,blocked=d.n==='Registros'&&ch.escola==='liturgia';
+  return `<div class="opt"><div class="b1"><div class="row" style="flex-wrap:wrap;gap:6px"><b>${esc(d.n)}</b><span class="chip ${d.t==='V'?'ok':'er'}">${d.t==='V'?'Vantagem':'Desvantagem'}</span><span class="chip">${esc(d.s)}</span>${n?`<span class="chip c">× ${n} na ficha</span>`:''}</div><p>${esc(d.x)}</p><button class="more" data-act="more">ler tudo</button></div>
+  <div class="ad">${d.fx?`<span class="vcost ${d.t==='V'?'v':'d'}" title="Valor">${d.t==='V'?'−':'+'}${d.v}</span>`:`<label class="row t2" style="font-size:12px">Nível<select class="sel sm" style="width:64px" data-vdsel="${d.i}"><option>1</option><option>2</option><option>3</option></select></label>`}
+  ${blocked?'<span class="muted" style="font-size:12px;max-width:150px;text-align:right">Já é Dom da sua Escola</span>':`<button class="btn sm pri" data-act="vdAdd" data-i="${d.i}">${ico('plus',14)}Adicionar</button>`}</div></div>`}).join(''):`<div class="empt">${ico('search',24)}<span>Nenhum item encontrado.</span></div>`;
+ $('#vdFoot').innerHTML=`<span class="chip er">Desvantagens ${T.D}/12</span><span class="chip ok">Vantagens ${T.V}</span><span class="chip b">Bônus ${T.pool}</span><span class="sp"></span><span class="muted" style="font-size:12px">${arr.length} itens</span><button class="btn pri" data-act="closeOv">Concluir</button>`}
+function openVD(){
+ const f=ui.vd,seg=(id,o,cur)=>`<div class="seg" id="${id}">${o.map(([v,l])=>`<button data-vdf="${id}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`;
+ const cats=['all',...VDCATS];
+ openOv(`<div class="mod" role="dialog" aria-modal="true" aria-label="Catálogo de vantagens e desvantagens"><div class="mod-h"><div class="row"><h2>Vantagens e desvantagens</h2><span class="sp"></span><button class="btn ghost ico sm" data-act="closeOv" aria-label="Fechar">${ico('x',16)}</button></div>
+ <div class="row" style="flex-wrap:wrap">${seg('vdTab',[['i','Individuais'],['c','Coletivas']],f.tab)}${seg('vdTipo',[['all','Todas'],['V','Vantagens'],['D','Desvantagens']],f.tipo)}</div>
+ <input class="inp" id="vdQ" placeholder="Buscar por nome ou descrição…" value="${esc(f.q)}"><div class="filters" id="vdCats">${cats.map(c=>`<button class="fb" data-vdf="vdCat" data-v="${c}" aria-pressed="${f.cat===c}">${c==='all'?'Todas as categorias':c}</button>`).join('')}</div></div>
+ <div class="mod-b" id="vdList"></div><div class="mod-f" id="vdFoot"></div></div>`);renderVDList()}
+
+/* ================= retrato ================= */
+function loadImg(url){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('img'));i.src=url})}
+async function setPortrait(blob){
+ try{const url=URL.createObjectURL(blob);const img=await loadImg(url);URL.revokeObjectURL(url);
+  const mx=720,sc=Math.min(1,mx/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*sc),h=Math.round(img.naturalHeight*sc);
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
+  pushUndo(true);ch.retrato={src:cv.toDataURL('image/jpeg',.84),r:w/h,zoom:1,x:0,y:0};commit();toast('Retrato atualizado. Arraste para enquadrar.')}
+ catch(e){toast('Não consegui ler essa imagem. Tente outro arquivo.')}}
+function imgFromFiles(files){const f=[...files||[]].find(x=>/^image\//.test(x.type));if(f){setPortrait(f);return true}return false}
+function updFrame(){const f=$('#frame');if(!f)return;const im=$('img',f);if(im)im.setAttribute('style',portraitCss(ch.retrato));const z=$('#zoom');if(z)z.value=ch.retrato.zoom;const zv=$('#zv');if(zv)zv.textContent=ch.retrato.zoom.toFixed(1)+'×'}
+let pan=null;
+document.addEventListener('pointerdown',e=>{const f=e.target.closest('[data-frame]');if(!f||!ch.retrato.src)return;f.setPointerCapture(e.pointerId);pan={x:e.clientX,y:e.clientY,w:f.getBoundingClientRect().width,moved:false};pushUndo()});
+document.addEventListener('pointermove',e=>{if(!pan)return;const rt=ch.retrato;rt.x+=(e.clientX-pan.x)/pan.w;rt.y+=(e.clientY-pan.y)/pan.w;pan.x=e.clientX;pan.y=e.clientY;pan.moved=true;clampPan(rt);updFrame()});
+document.addEventListener('pointerup',()=>{if(pan){const m=pan.moved;pan=null;if(m){typing();renderLibIfOpen()}else undoS.pop()}});
+document.addEventListener('wheel',e=>{const f=e.target.closest('[data-frame]');if(!f||!ch.retrato.src)return;e.preventDefault();const rt=ch.retrato;rt.zoom=clamp(rt.zoom*(e.deltaY<0?1.07:1/1.07),1,4);clampPan(rt);updFrame();typing()},{passive:false});
+function renderLibIfOpen(){}
+
+/* ================= importar / exportar ================= */
+const safeName=s=>(s||'Ficha').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,60)||'Ficha';
+const wrapChar=c=>({tipo:'maytreia-ficha',versao:1,exportado:new Date().toISOString(),ficha:c});
+async function saveFile(name,blob,fallback){
+ try{if(typeof claude!=='undefined'&&claude.use){const dl=await claude.use('downloads');if(dl){await dl.save({filename:name,data:blob});toast('Arquivo pronto: '+name);return true}}}catch(e){if(e&&/declin|cancel|abort/i.test((e.code||'')+(e.message||'')))return false}
+ try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast('Arquivo pronto: '+name);return true}catch(e){}
+ if(fallback)fallback();else toast('Download indisponível neste ambiente.');return false}
+function textFallback(name,text){
+ openOv(`<div class="mod" role="dialog" aria-modal="true"><div class="mod-h"><div class="row"><h2>Copiar ${esc(name)}</h2><span class="sp"></span><button class="btn ghost ico sm" data-act="closeOv" aria-label="Fechar">${ico('x',16)}</button></div><p class="t2" style="margin:0">O download direto não está disponível aqui. Copie o texto e salve num arquivo .json; depois use Importar.</p></div><div class="mod-b"><textarea class="txa" id="expTxt" style="min-height:260px;font:12px/1.4 ui-monospace,monospace" readonly>${esc(text)}</textarea></div><div class="mod-f"><button class="btn pri" data-act="copyTxt">${ico('copy',16)}Copiar tudo</button></div></div>`)}
+function exportJson(name,obj){const text=JSON.stringify(obj);const blob=new Blob([text],{type:'application/json'});saveFile(name+'.json',blob,()=>textFallback(name+'.json',text))}
+function importText(text){
+ let o;try{o=JSON.parse(text)}catch(e){toast('Arquivo inválido: não é um JSON.');return 0}
+ let arr=[];if(o&&o.tipo==='maytreia-biblioteca'&&Array.isArray(o.fichas))arr=o.fichas;else if(o&&o.tipo==='maytreia-ficha'&&o.ficha)arr=[o.ficha];else if(o&&o.car&&o.tal)arr=[o];else if(Array.isArray(o))arr=o;
+ arr=arr.filter(x=>x&&typeof x==='object');if(!arr.length){toast('Nenhuma ficha de Maytréia encontrada nesse arquivo.');return 0}
+ let first=null;
+ arr.forEach(raw=>{const c=norm(raw);if(lib.find(x=>x.id===c.id)||c.id===ch.id){c.id=uid();c.nome=(c.nome||'Sem nome')+' (importada)'}c.upd=Date.now();lib.push(c);Store.put(c);if(!first)first=c});
+ lsSet(LS,JSON.stringify(lib));return {n:arr.length,first}}
+function handleJsonFiles(files){
+ const fs=[...files].filter(f=>/json|text/.test(f.type)||/\.json$/i.test(f.name));if(!fs.length)return toast('Escolha arquivos .json exportados pelo gerador.');
+ let total=0,first=null,left=fs.length;
+ fs.forEach(f=>{const r=new FileReader();r.onload=()=>{const res=importText(String(r.result));if(res){total+=res.n;first=first||res.first}if(--left===0){if(total){toast(`${total} ficha(s) importada(s).`);if($('.dr'))renderLib();if(first&&fs.length===1&&total===1)openChar(first)}}};r.onerror=()=>{if(--left===0&&total)toast(`${total} ficha(s) importada(s).`)};r.readAsText(f)})}
+function loadScript(u){return new Promise((res,rej)=>{if($(`script[src="${u}"]`))return res();const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s)})}
+async function paperCanvas(){
+ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+ const g=$('#ghost');g.innerHTML=paperHTML(ch);const el=g.firstElementChild;
+ await Promise.all($$('img',el).map(i=>i.decode?i.decode().catch(()=>{}):0));
+ if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+ const cv=await window.html2canvas(el,{scale:2,backgroundColor:'#fbf8f2',logging:false});g.innerHTML='';return cv}
+async function exportPng(){
+ toast('Gerando imagem…',6000);
+ try{const cv=await paperCanvas();cv.toBlob(b=>{saveFile(safeName(ch.nome)+' - Ficha.png',b,()=>{const u=cv.toDataURL('image/png');openOv(`<div class="mod"><div class="mod-h"><div class="row"><h2>Ficha em imagem</h2><span class="sp"></span><button class="btn ghost ico sm" data-act="closeOv">${ico('x',16)}</button></div><p class="t2" style="margin:0">O download direto não está disponível aqui. Clique com o botão direito na imagem e salve.</p></div><div class="mod-b"><img src="${u}" style="width:100%;border-radius:8px" alt="Ficha"></div></div>`)})},'image/png')}
+ catch(e){toast('Não foi possível gerar a imagem agora.')}}
+async function exportPdf(){
+ toast('Gerando PDF…',6000);
+ try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');const cv=await paperCanvas();
+  const{jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:'a4'}),h=cv.height/cv.width*210,s=h>297?297/h:1,w=210*s;
+  pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',(210-w)/2,0,w,h*s);
+  const blob=pdf.output('blob');saveFile(safeName(ch.nome)+' - Ficha.pdf',blob)}
+ catch(e){toast('Não foi possível gerar o PDF agora.')}}
+
+/* ================= ficha impressa ================= */
+function svgDot(k){
+ const C='#b9770e',B='#0a7e99',X='#6a54d6';
+ const s=c=>`<svg width="11" height="11" viewBox="0 0 10 10" style="display:block">${c}</svg>`;
+ if(k==='c')return s(`<circle cx="5" cy="5" r="4.2" fill="${C}"/>`);
+ if(k==='g')return s(`<circle cx="5" cy="5" r="4.2" fill="${C}"/><circle cx="5" cy="5" r="1.9" fill="#fbf8f2"/>`);
+ if(k==='b')return s(`<rect x="2" y="2" width="6" height="6" fill="${B}" transform="rotate(45 5 5)"/>`);
+ if(k==='x')return s(`<polygon points="5,.6 9.6,9.4 .4,9.4" fill="${X}"/>`);
+ return s(`<circle cx="5" cy="5" r="4.1" fill="none" stroke="#a8793a" stroke-width="1"/>`)}
+function ppDots(path,max=5){const s=getStat(ch,path),g=grant(ch,path),q=[];for(let i=0;i<g;i++)q.push('g');['c','b','x'].forEach(k=>{for(let i=0;i<s[k];i++)q.push(k)});while(q.length<max)q.push('');return `<span class="pp-d">${q.slice(0,max).map(svgDot).join('')}</span>`}
+function paperHTML(c0){
+ const keep=ch;ch=c0;try{
+ const E=ESC[ch.escola],T=TEND[ch.tendencia],T0=totals(ch),rt=ch.retrato;
+ const f=(l,v,sp)=>`<div class="pp-f" style="grid-column:span ${sp}"><small>${l}</small><b>${esc(v)||'&nbsp;'}</b></div>`;
+ const row=(path,n,sm)=>`<div class="pp-r"><span class="n">${esc(n)}${sm?` <i>· ${esc(sm)}</i>`:''}</span>${ppDots(path)}</div>`;
+ const car=Object.values(CAR).map(G=>`<div class="pp-col"><div class="pp-h">${G.t}</div>${G.l.map(([k,n])=>row('car/'+k,n)).join('')}</div>`).join('');
+ const tal=Object.values(TAL).map(G=>`<div class="pp-col"><div class="pp-h">${G.t.replace('Talentos ','Talentos ')}</div>${G.l.map(d=>ch.tal[d[0]].map((r,i)=>(i>0&&!r.c&&!r.b&&!r.x&&!r.l)?'':row(`tal/${d[0]}/${i}`,d[1],r.l)).join('')).join('')}</div>`).join('');
+ const box=(l,v)=>`<span class="pp-bx">${l}<span class="pp-box">${v}</span></span>`;
+ const strip=`<div class="pp-strip">${box('Perícia',lvl(ch,'par/pericia'))}${box('Presença',lvl(ch,'par/presenca'))}${box('Vontade',lvl(ch,'par/vontade'))}${box('Const. física',conMax(ch,'fis'))}${box('Const. psíquica',conMax(ch,'psi'))}</div>`;
+ const vl=(t)=>{const a=ch.vd.filter(v=>VDBYK[v.ref].t===t).map(v=>`<div><span>${esc(VDBYK[v.ref].n)}${v.note?` <i style="color:#8a7458">· ${esc(v.note)}</i>`:''}</span><b>${v.v}</b></div>`);
+  if(t==='V'&&ch.escola==='liturgia')a.unshift(`<div><span>Registros <i style="color:#8a7458">· Dom (nível ${ch.regDom})</i></span><b>${T0.reg}</b></div>`);return a.join('')};
+ const box2=(l,v)=>`<div class="pp-r" style="gap:8px"><b style="width:78px;font-size:10.5px">${l}</b><span class="pp-box" style="min-width:64px">${v}</span></div>`;
+ return `<div class="paper"><div><h1>MAYTRÉIA</h1><div class="sub">FICHA DE PERSONAGEM</div></div><div class="rule"></div>
+ <div class="pp-top"><div class="pp-fields">${f('Personagem',ch.nome,3)}${f('Jogador(a)',ch.jogador,2)}${f('Idade',ch.idade,1)}${f('Conceito / ocupação',ch.conceito,3)}${f('Escola iniciática',E?E.n:'',2)}${f('Tendência',T?T.n:'',1)}${f('Saga',ch.saga,2)}${f('Egrégora',ch.egregora,2)}${f('Personalidade',ch.personalidade,2)}</div>
+  <div class="pp-por"><div class="in">${portraitImg(rt)}</div><em>RETRATO</em></div></div>
+ <div class="pp-3">${car}</div>${strip}<div class="pp-3">${tal}</div>
+ <div class="pp-3"><div class="pp-col"><div class="pp-h">Planos</div>${PLA.map(([k,n])=>row('pla/'+k,n)).join('')}</div><div class="pp-col"><div class="pp-h">Shiddis</div>${SHI.map(([k,n])=>row('shi/'+k,n)).join('')}</div>
+  <div class="pp-col"><div class="pp-h">Recursos e evolução</div><div class="pp-r" style="flex-direction:column;align-items:stretch;gap:2px"><div style="display:flex;justify-content:space-between"><b>Shakti</b><span>${lvl(ch,'sha')} / 10</span></div>${ppDots('sha',10)}</div>
+  ${box2('Kharma trans.',ch.kh.tr)}${box2('Kharma maduro',ch.kh.ma)}${box2('Dharma',ch.kh.dh)}${box2('Experiência',`${T0.xpGain-T0.xpSpent} <span style="font-weight:400;color:#8a7458">&nbsp;de ${T0.xpGain}</span>`)}</div></div>
+ <div class="pp-3" style="grid-template-columns:1fr 1fr;gap:14px"><div class="pp-col"><div class="pp-h">Vantagens</div><div class="pp-list">${vl('V')}</div></div><div class="pp-col"><div class="pp-h">Desvantagens</div><div class="pp-list">${vl('D')}</div></div></div>
+ <div class="pp-foot"><span>Maytréia • Ficha de personagem · Registro: ${logSummary(ch).n} alterações, ${logSummary(ch).ok?'íntegro':'INCONSISTENTE'}, ${logSummary(ch).viol} violação(ões) em aberto</span><span class="pp-leg"><span class="pp-d">${svgDot('c')}</span>criação<span class="pp-d">${svgDot('g')}</span>concedido<span class="pp-d">${svgDot('b')}</span>bônus<span class="pp-d">${svgDot('x')}</span>experiência</span></div></div>`}finally{ch=keep}}
+function openPaper(){
+ openOv(`<div class="paperwrap" role="dialog" aria-modal="true" aria-label="Ficha impressa"><div class="mod-h" style="padding-bottom:12px"><div class="row" style="flex-wrap:wrap"><h2 style="margin:0;font-size:18px">Ficha impressa</h2><span class="chip">A4 · 1 página</span><span class="sp"></span><button class="btn" data-act="expPng">${ico('image',16)}PNG</button><button class="btn pri" data-act="expPdf">${ico('file',16)}PDF</button><button class="btn ghost ico" data-act="closeOv" aria-label="Fechar">${ico('x',16)}</button></div></div>
+ <div class="paperview" id="pv"><div id="pvw" style="position:relative"><div class="paperbox" id="pvb">${paperHTML(ch)}</div></div></div></div>`);fitPaper()}
+function fitPaper(){const pv=$('#pv'),b=$('#pvb'),w=$('#pvw');if(!pv||!b)return;const s=Math.min(1,(pv.clientWidth-40)/794);b.style.transform=`scale(${s})`;w.style.width=794*s+'px';w.style.height=b.offsetHeight*s+'px'}
+window.addEventListener('resize',fitPaper);
+function openFid(){
+ const rows=[
+ ['Talentos aprendidos','O livro lista 10 (inclui Etiqueta e Investigação); o modelo traz 8.','Os dois talentos que faltavam foram adicionados.'],
+ ['Kharma e Dharma','São três contadores: kharma transitório (0–10), kharma maduro (0–5) e dharma (0–5, definido pelo Mestre, começa em 1). O modelo tem apenas “Kharma” e “Dharma”.','Três contadores separados; os valores iniciais vêm das desvantagens Kharma extra, Kharma pesado e Kharma coletivo.'],
+ ['Dados pessoais','O livro pede Saga, Personalidade (3 ou 4 traços) e Egrégora; idade e ocupação fazem parte do conceito.','Saga, Personalidade e Egrégora foram adicionados à Identidade.'],
+ ['Escola e Tendência','Campos livres no modelo. No livro, a Escola dá +1 num shiddi e um Dom; a Tendência dá +1 num plano e a ética que queima kharma.','Seleção entre as 7 Escolas e 4 Tendências, aplicando os pontos concedidos e os Dons que mexem na criação.'],
+ ['Talentos por especialização','Condução, Erudição, Línguas e Reinos são comprados separadamente (veículo, área, idioma, plano).','Esses talentos aceitam várias linhas, cada uma com seu nível.'],
+ ['Parada de dados','Níveis de 1 a 5, 8 pontos, mínimo 1 em cada; recomenda-se não começar com 5. O modelo mostra caixas sem regra.','Cinco círculos por parada, mínimo e limites auditados.'],
+ ['Constituição','Física = Físico + 5; psíquica = Inteligência + 5; cresce com bônus (1 por ponto) e experiência (nível atual × 1).','Calculada sozinha, com campo para o valor atual em jogo.'],
+ ['Shakti','Valor inicial rolado em 1d10, chegando a 10; shiddi e plano não superam a shakti. O modelo tem uma caixa.','Dez círculos, rolagem de d10 registrada e checagem shiddi/plano ≤ shakti.'],
+ ['Vantagens e desvantagens','O modelo tem 4 linhas livres; o livro tem '+VD.length+' itens (individuais e coletivos), valor de 1 a 3, teto de 12 pontos e bônus = desvantagens − vantagens.','Catálogo completo com busca, conta automática e regra do teto único de 12 para individuais + coletivas.'],
+ ['Bônus','Sem espaço no modelo. O livro dá custos próprios: característica 3, talento 2, parada/shiddi/plano 5, shakti 7, constituição 1.','Camada própria (losango) com saldo e custo exibidos.'],
+ ['Experiência','Uma caixa no modelo; o livro tem tabela de custos (nível atual × multiplicador) e critérios de distribuição por sessão.','Livro-caixa com os 8 critérios, saldo e camada própria (triângulo).'],
+ ['Limites de criação','Não aparecem no modelo: 21 / 49 / 8 / 3 / 4 pontos, talento até 3, plano e shiddi até 2.','Todos auditados, com exceção do Mestre quando o livro admite.']];
+ openOv(`<div class="mod" role="dialog" aria-modal="true" aria-label="Modelo contra o livro"><div class="mod-h"><div class="row"><h2>Modelo × livro</h2><span class="sp"></span><button class="btn ghost ico sm" data-act="closeOv" aria-label="Fechar">${ico('x',16)}</button></div><p class="t2" style="margin:0">Conferência do modelo de ficha com o capítulo de Iniciação, o de Evolução e a lista de vantagens do livro.</p></div>
+ <div class="mod-b"><p class="t2" style="margin:0 0 6px"><b style="color:var(--ok)">Conforme:</b> 12 características em 3 grupos, 10 talentos inatos, 10 desenvolvidos, 4 planos, 7 shiddis e as três paradas. “Prestidigitação” segue a grafia correta (o livro traz “Predistigitação”).</p>
+ <table class="tbl"><thead><tr><th>Item</th><th>O que o livro diz</th><th>No gerador</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div></div>`)}
+function openExp(){
+ openOv(`<div class="mod" style="width:min(460px,calc(100% - 24px))" role="dialog" aria-modal="true" aria-label="Exportar"><div class="mod-h"><div class="row"><h2>Exportar</h2><span class="sp"></span><button class="btn ghost ico sm" data-act="closeOv" aria-label="Fechar">${ico('x',16)}</button></div></div>
+ <div class="mod-b"><button class="opt" style="text-align:left;cursor:pointer" data-act="expJson"><div class="b1"><b>Esta ficha (.json)</b><p>Arquivo para guardar ou importar depois, em qualquer lugar.</p></div>${ico('download',18)}</button>
+ <button class="opt" style="text-align:left;cursor:pointer" data-act="libExpAll"><div class="b1"><b>Biblioteca inteira (.json)</b><p>${lib.length||1} ficha(s) num único arquivo.</p></div>${ico('download',18)}</button>
+ <button class="opt" style="text-align:left;cursor:pointer" data-act="expPdf"><div class="b1"><b>Ficha impressa (PDF)</b><p>Layout A4 na página única, pronto para imprimir.</p></div>${ico('file',18)}</button>
+ <button class="opt" style="text-align:left;cursor:pointer" data-act="expPng"><div class="b1"><b>Ficha impressa (PNG)</b><p>Imagem da ficha para compartilhar.</p></div>${ico('image',18)}</button></div></div>`)}
+function askConfirm(msg,yes='Excluir'){return new Promise(res=>{const r=document.createElement('div');r.className='ov';r.style.zIndex=100;r.innerHTML=`<div class="mod" style="width:min(400px,calc(100% - 24px))" role="alertdialog" aria-modal="true"><div class="mod-h"><h2 style="margin:0;font-size:17px">${esc(msg)}</h2></div><div class="mod-f" style="justify-content:flex-end"><button class="btn" data-n>Cancelar</button><button class="btn pri" data-y style="background:var(--er);color:#fff">${yes}</button></div></div>`;document.body.appendChild(r);
+ const d=v=>{r.remove();res(v)};$('[data-n]',r).onclick=()=>d(false);$('[data-y]',r).onclick=()=>d(true);r.addEventListener('click',e=>{if(e.target===r)d(false)});$('[data-n]',r).focus()})}
+</script>
+<script>
+/* ================= ações ================= */
+const todayStr=()=>new Date().toLocaleDateString('pt-BR');
+function newBlank(){persist();ch=newChar();rebase();dirty=false;saveState='';undoS.length=0;closeOv();render();window.scrollTo(0,0)}
+const act={
+ lib:()=>openLib(),closeOv:()=>closeOv(),undo:()=>doUndo(),paper:()=>openPaper(),exp:()=>openExp(),fid:()=>openFid(),
+ mode:t=>{ui.mode=t.dataset.m;renderTop();renderMain()},
+ tab:t=>{ui.tab=t.dataset.t;renderTop();renderMain();window.scrollTo(0,0)},
+ theme:()=>{ui.theme=ui.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=ui.theme;lsSet(LT,ui.theme);renderTop()},
+ save:()=>{dirty=true;persist();toast(saveState==='fail'?'Não consegui salvar neste navegador. Exporte a ficha.':'Ficha salva na biblioteca')},
+ aud:()=>{ui.rail=!ui.rail;$('#rail').classList.toggle('open',ui.rail)},
+ goto:t=>goto(t.dataset.t),
+ setEsc:t=>{pushUndo();ch.escola=ch.escola===t.dataset.v?'':t.dataset.v;commit(false,true)},
+ setTend:t=>{pushUndo();ch.tendencia=ch.tendencia===t.dataset.v?'':t.dataset.v;commit(false,true)},
+ addRow:t=>{pushUndo();ch.tal[t.dataset.k].push({l:'',c:0,b:0,x:0});commit()},
+ rmRow:t=>{pushUndo();ch.tal[t.dataset.k].splice(+t.dataset.i,1);commit()},
+ rollSha:()=>{pushUndo();const a=new Uint32Array(1);crypto.getRandomValues(a);const r=a[0]%10+1;ch.sha.c=r;ch.sha.rolls++;commit();toast(`d10 → ${r}. Shakti inicial: ${r}`)},
+ khStep:t=>{const k=t.dataset.k,mx={tr:10,ma:5,dh:5}[k];pushUndo();ch.kh[k]=clamp(ch.kh[k]+(+t.dataset.d),0,mx);commit()},
+ conStep:t=>{if(ui.mode==='c')return toast('Constituição não recebe pontos de criação: ela é calculada pela característica. Use o pincel Bônus ou Experiência.',4200);
+  const s=ch.con[t.dataset.a];pushUndo();s[ui.mode]=Math.max(0,s[ui.mode]+(+t.dataset.d));commit()},
+ vdOpen:()=>openVD(),
+ vdAdd:t=>{const d=VD[+t.dataset.i],sel=$(`[data-vdsel="${d.i}"]`);pushUndo();ch.vd.push({id:uid(),ref:d.k,v:d.fx?d.v:(sel?+sel.value:1),note:''});commit();renderVDList();toast('Adicionado: '+d.n)},
+ vdRm:t=>{pushUndo();ch.vd=ch.vd.filter(v=>v.id!==t.dataset.id);commit();if($('#vdList'))renderVDList()},
+ vdVal:t=>{const v=ch.vd.find(x=>x.id===t.dataset.id);if(v){pushUndo();v.v=clamp(v.v+(+t.dataset.d),1,3);commit()}},
+ regDom:t=>{pushUndo();ch.regDom=clamp(ch.regDom+(+t.dataset.d),1,3);commit()},
+ more:t=>{const p=t.previousElementSibling;p.classList.toggle('full');t.textContent=p.classList.contains('full')?'recolher':'ler tudo'},
+ xpAdd:()=>{const pts=ui.xp.sel.length+(+ui.xp.extra||0);if(!pts)return;const m=[...ui.xp.sel.map(i=>XPCRIT[i][0]),ui.xp.note.trim()].filter(Boolean).join(' · ');
+  pushUndo();ch.xp.push({id:uid(),d:todayStr(),m,p:pts});ui.xp={sel:[],extra:0,note:''};commit();toast(`+${pts} xp registrados`)},
+ xpRm:t=>{pushUndo();ch.xp=ch.xp.filter(e=>e.id!==t.dataset.id);commit()},
+ pickImg:()=>$('#fileImg').click(),
+ pasteHint:async()=>{try{const its=await navigator.clipboard.read();for(const it of its){const ty=it.types.find(x=>x.startsWith('image/'));if(ty){setPortrait(await it.getType(ty));return}}}catch(e){}
+  toast('Na internet: botão direito na imagem → “Copiar imagem”, depois pressione Ctrl+V (ou ⌘V) aqui.',6000)},
+ resetFrame:()=>{pushUndo();Object.assign(ch.retrato,{zoom:1,x:0,y:0});commit()},
+ rmImg:()=>{pushUndo(true);ch.retrato={src:'',r:1,zoom:1,x:0,y:0};commit()},
+ libNew:()=>newBlank(),
+ libOpen:t=>{const c=lib.find(x=>x.id===t.dataset.id);if(c)openChar(c)},
+ libDup:t=>{const c=lib.find(x=>x.id===t.dataset.id);if(!c)return;const n=norm(JSON.parse(JSON.stringify(c)));n.id=uid();n.nome=(n.nome||'Sem nome')+' (cópia)';n.upd=Date.now();lib.push(n);lsSet(LS,JSON.stringify(lib));Store.put(n);renderLib();toast('Ficha duplicada')},
+ libDel:async t=>{const c=lib.find(x=>x.id===t.dataset.id);if(!c)return;if(!await askConfirm(`Excluir “${c.nome||'Sem nome'}”? Isso não pode ser desfeito.`))return;
+  lib=lib.filter(x=>x.id!==c.id);lsSet(LS,JSON.stringify(lib));Store.del(c.id);
+  if(c.id===ch.id){const n=[...lib].sort((a,b)=>b.upd-a.upd)[0];ch=n?norm(JSON.parse(JSON.stringify(n))):newChar();rebase();dirty=false;undoS.length=0;render()}renderLib();renderTop();toast('Ficha excluída')},
+ libImp:()=>$('#fileJson').click(),
+ libExp:t=>{const c=lib.find(x=>x.id===t.dataset.id);if(c)exportJson(safeName(c.nome)+' - Maytréia',wrapChar(c))},
+ expJson:()=>{closeOv();violTrack();logPush('e',`Ficha exportada (JSON) com ${logSummary(ch).viol} violação(ões) em aberto`,'','','','');persist();exportJson(safeName(ch.nome)+' - Maytréia',wrapChar(ch))},
+ libExpAll:()=>{const all=lib.filter(c=>c.id!==ch.id);if(dirty||lib.find(c=>c.id===ch.id))all.push(ch);if(!all.length)return toast('A biblioteca está vazia.');closeOv();exportJson('Maytréia - Biblioteca',{tipo:'maytreia-biblioteca',versao:1,exportado:new Date().toISOString(),fichas:all})},
+ expPng:()=>exportPng(),expPdf:()=>exportPdf(),
+ copyTxt:()=>{const e=$('#expTxt');e.select();(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(e.value):Promise.reject()).then(()=>toast('Copiado')).catch(()=>toast('Selecionado: copie com Ctrl+C'))}
+};
+document.addEventListener('click',e=>{
+ const dt=e.target.closest('[data-dots]');
+ if(dt){const d=e.target.closest('.d');if(!d)return;const idx=[...dt.children].indexOf(d),path=dt.dataset.dots,cur=lvl(ch,path);setLevel(path,idx+1===cur?idx:idx+1);return}
+ const vf=e.target.closest('[data-vdf]');
+ if(vf){const f=vf.dataset.vdf,v=vf.dataset.v;if(f==='vdTab')ui.vd.tab=v;else if(f==='vdTipo')ui.vd.tipo=v;else ui.vd.cat=v;$$(`[data-vdf="${f}"]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));renderVDList();return}
+ const a=e.target.closest('[data-act]');
+ if(a&&act[a.dataset.act]){if(a.dataset.act==='closeOv'&&a.tagName!=='BUTTON'&&e.target!==a)return;act[a.dataset.act](a,e);return}
+ if(e.target.dataset&&e.target.dataset.ov!==undefined)closeOv();
+ if(ui.rail&&!e.target.closest('#rail')&&!e.target.closest('[data-act="aud"]')){ui.rail=false;$('#rail').classList.remove('open')}
+});
+document.addEventListener('keydown',e=>{
+ const t=e.target;
+ if(t.dataset&&t.dataset.dots){const path=t.dataset.dots,cur=lvl(ch,path),mx=+t.dataset.max;let n=null;
+  if(e.key==='ArrowRight'||e.key==='ArrowUp')n=cur+1;else if(e.key==='ArrowLeft'||e.key==='ArrowDown')n=cur-1;else if(e.key==='Home')n=0;else if(e.key==='End')n=mx;
+  if(n!==null){e.preventDefault();setLevel(path,n);return}}
+ if((e.key==='Enter'||e.key===' ')&&t.matches&&t.matches('.cc .tx')){e.preventDefault();t.click();return}
+ if(e.key==='Escape'){const c=$('body > .ov [data-n]');if(c){c.click();return}if($('#ovRoot .ov')){closeOv();return}if(ui.rail){ui.rail=false;$('#rail').classList.remove('open')}}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!(t.matches&&t.matches('input,textarea'))){e.preventDefault();doUndo()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();act.save()}
+});
+document.addEventListener('input',e=>{
+ const t=e.target,d=t.dataset||{};
+ if(d.bind!==undefined){if(t.tagName==='SELECT')return;setPath(ch,d.bind,t.value);typing()}
+ else if(d.vdnote){const v=ch.vd.find(x=>x.id===d.vdnote);if(v){v.note=t.value.slice(0,200);typing()}}
+ else if(d.con){ch.kh[d.con]=t.value===''?null:num(t.value,-99,99);typing()}
+ else if(t.id==='zoom'){ch.retrato.zoom=+t.value;clampPan(ch.retrato);updFrame();typing()}
+ else if(d.xpnote!==undefined)ui.xp.note=t.value;
+ else if(t.id==='vdQ'){ui.vd.q=t.value;renderVDList()}
+ else if(t.id==='libQ')renderLib()});
+document.addEventListener('change',e=>{
+ const t=e.target,d=t.dataset||{};
+ if(d.hsel){pushUndo();ch[d.hsel]=t.value;commit(false,true);return}
+ if(d.bind!==undefined&&t.tagName==='SELECT'){setPath(ch,d.bind,t.value);typing();return}
+ if(d.xptog!==undefined){const i=+d.xptog,s=ui.xp.sel,k=s.indexOf(i);if(k<0)s.push(i);else s.splice(k,1);renderMain();return}
+ if(d.xpextra!==undefined){ui.xp.extra=num(t.value,-20,50);renderMain();return}
+ if(d.over!==undefined){pushUndo();ch.over=t.checked;commit(false,true);return}
+ if(t.id==='fileImg'){imgFromFiles(t.files);t.value='';return}
+ if(t.id==='fileJson'){handleJsonFiles(t.files);t.value=''}});
+/* colar, arrastar e soltar */
+document.addEventListener('paste',e=>{
+ const cd=e.clipboardData;if(!cd)return;const t=e.target,inField=t.closest&&t.closest('input,textarea,select');
+ const txt=cd.getData('text')||'';
+ const img=[...cd.items].find(i=>i.kind==='file'&&/^image\//.test(i.type));
+ if(img&&!(inField&&txt)){e.preventDefault();setPortrait(img.getAsFile());return}
+ if(inField)return;
+ if(/^https?:\/\/\S+$/i.test(txt.trim())){
+  fetch(txt.trim()).then(r=>r.blob()).then(b=>/^image\//.test(b.type)?setPortrait(b):Promise.reject()).catch(()=>toast('O navegador bloqueia baixar imagens por link. Clique com o botão direito na imagem, escolha “Copiar imagem” e cole aqui.',6500))}});
+['dragenter','dragover'].forEach(n=>document.addEventListener(n,e=>{if(!e.dataTransfer||![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();
+ const f=e.target.closest&&e.target.closest('[data-frame]');if(f)f.classList.add('drag');const z=e.target.closest&&e.target.closest('#libDz');if(z)z.classList.add('drag')}));
+['dragleave','drop'].forEach(n=>document.addEventListener(n,e=>{const f=e.target.closest&&e.target.closest('[data-frame],#libDz');if(f)f.classList.remove('drag');$$('.drag').forEach(x=>{if(n==='drop')x.classList.remove('drag')})}));
+document.addEventListener('drop',e=>{
+ const dt=e.dataTransfer;if(!dt)return;
+ if(dt.files&&dt.files.length){e.preventDefault();const fs=[...dt.files];
+  if(fs.some(f=>/json/.test(f.type)||/\.json$/i.test(f.name)))handleJsonFiles(fs);else if(!imgFromFiles(fs))toast('Formato não suportado.');return}
+ if(e.target.closest&&e.target.closest('[data-frame]')&&(dt.types.includes('text/uri-list')||dt.types.includes('text/html'))){e.preventDefault();toast('O navegador não entregou o arquivo da imagem. Copie a imagem (botão direito → Copiar imagem) e cole com Ctrl+V.',6000)}});
+/* ================= início ================= */
+(function init(){
+ try{ui.theme=lsGet(LT)||'light'}catch(e){}
+ document.documentElement.dataset.theme=ui.theme;
+ loadLib();
+ if(lib.length){const n=[...lib].sort((a,b)=>b.upd-a.upd)[0];ch=norm(JSON.parse(JSON.stringify(n)))}
+ rebase();render();Store.init();
+})();
+</script>
+</body>
+</html>

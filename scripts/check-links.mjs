@@ -11,6 +11,7 @@ for (const f of htmls) {
   for (const m of html.matchAll(/(?:href|src)="([^"#]+)(?:#[^"]*)?"/g)) {
     let u = m[1];
     if (/^(https?:|mailto:|data:|\/\/)/.test(u)) continue;
+    if (u.includes('${')) continue; // placeholder de template JS dentro de apps embutidos (ex.: src="${rt.src}")
     checked++;
     if (!u.startsWith('/')) {
       // relativo: resolve a partir da pasta do próprio HTML (caso dos apps independentes)

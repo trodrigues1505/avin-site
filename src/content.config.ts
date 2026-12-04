@@ -34,10 +34,13 @@ const articles = defineCollection({
 
 const tools = defineCollection({
   loader: glob({ pattern: '**/*.json', base: './src/content/tools' }),
-  schema: z.object({
+  schema: ({ image }) => z.object({
     name: z.string(),
     description: z.string(),
     category: z.string(),
+    system: z.string().optional(), // ex.: Maytréia; aparece no selo do card (se faltar, usa a categoria)
+    cover: image().optional(),
+    coverAlt: z.string().optional(),
     icon: z.enum(['dice', 'scroll', 'map', 'book', 'sword']).default('dice'),
     // Pasta dentro de public/apps/ ... ou URL externa
     folder: z.string().optional(),

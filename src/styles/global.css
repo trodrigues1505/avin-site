@@ -111,14 +111,6 @@ p { margin: 0 0 var(--s4); }
 a.tag:hover { background: var(--bronze); color: #fff; }
 
 /* Ferramentas */
-.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s5); }
-.tool { border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s5); background: #fff; display: flex; flex-direction: column; gap: var(--s3); transition: border-color .15s; }
-.tool:hover { border-color: var(--bronze); }
-.tool .ico { width: 44px; height: 44px; border-radius: var(--r-md); background: var(--bronze-tint); color: var(--bronze-ink); display: grid; place-items: center; }
-.tool h3 { margin: 0; }
-.tool h3 a { color: var(--ink); text-decoration: none; }
-.tool p { margin: 0; color: var(--ink-soft); font-size: .98rem; flex: 1; }
-.tool .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .badge { font-size: .8rem; padding: 2px var(--s3); border-radius: 999px; border: 1px solid var(--line); color: var(--ink-soft); }
 
 /* Jogos: capa como protagonista; o título é o único link (esticado sobre o card) */
