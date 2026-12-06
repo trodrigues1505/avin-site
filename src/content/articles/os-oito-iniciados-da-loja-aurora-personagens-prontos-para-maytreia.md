@@ -6,6 +6,8 @@ updated: 2026-12-06
 author: "Thiago Rodrigues"
 category: "Material"
 tags: ["Maytreia","Personagem Pronto","PDF"]
+cover: "../../assets/posts/os-oito-iniciados-da-loja-aurora-personagens-prontos-para-maytreia-3xa05.png"
+coverAlt: "capa"
 format: "html"
 ---
 
