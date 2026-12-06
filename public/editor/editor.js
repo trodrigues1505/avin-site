@@ -241,7 +241,7 @@
       category: $('#f-cat').value.trim(), author: $('#f-author').value.trim() || 'Thiago Rodrigues',
       tags: $('#f-tags').value.split(',').map((t) => t.trim()).filter(Boolean),
       coverAlt: $('#f-coveralt').value.trim(), slug: $('#f-slug').value.trim(),
-      system: $('#f-sys').value.trim(), kind: $('#f-kind').value.trim(),
+      system: $('#f-sys').value.trim(), kind: $('#f-kind').value.trim(), article: $('#f-article').value,
     };
   }
   function setCover(c) {
@@ -257,6 +257,7 @@
     $('#f-tags').value = Array.isArray(d.tags) ? d.tags.join(', ') : '';
     $('#f-coveralt').value = d.coverAlt || ''; $('#f-slug').value = post.slug || '';
     $('#f-sys').value = d.system || ''; { const kv = d.kind || 'Livro'; if (![...$('#f-kind').options].some((o) => o.value === kv)) $('#f-kind').add(new Option(kv, kv)); $('#f-kind').value = kv; } $('#f-libfile').value = '';
+    { const av = d.article || ''; if (av && ![...$('#f-article').options].some((o) => o.value === av)) $('#f-article').add(new Option(av, av)); $('#f-article').value = av; }
     $('#lib-current').textContent = post.dest === 'library' && d.file ? 'Arquivo atual: ' + d.file + '. Escolha outro acima só se quiser trocá-lo.' : '';
     S.dest = post.dest || 'articles'; $('#f-dest').disabled = !post.isNew;
     $('#f-slug').readOnly = !post.isNew; S.fmt = post.fmt || 'md'; applyDest();
@@ -316,9 +317,14 @@
     S.posts.sort((x, y) => when(y) - when(x));
     renderList();
     $('#cats').innerHTML = [...new Set(art.map((p) => p.data.category).filter(Boolean))].map((c) => `<option value="${esc(c)}">`).join('');
-    refreshSystems();
+    refreshSystems(); refreshArticles();
   }
   const systems = () => [...new Set(S.posts.filter((p) => p.dest !== 'articles').map((p) => String(p.data.system || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  function refreshArticles() {
+    const sel = $('#f-article'), cur = sel.value;
+    sel.innerHTML = '<option value="">Nenhum</option>' + S.posts.filter((p) => p.dest === 'articles').map((p) => `<option value="${esc(p.slug)}">${esc(p.data.title || p.slug)}</option>`).join('');
+    sel.value = cur;
+  }
   function refreshSystems() { $('#systems').innerHTML = systems().map((x) => `<option value="${esc(x)}">`).join(''); }
   $('#f-kind').innerHTML = KINDS.map((k) => `<option>${k}</option>`).join('');
   function renderList() {
@@ -361,7 +367,7 @@
     if (S.cur.isNew && !$('#f-slug').dataset.manual) d.slug = slugify(d.title);
     const lib = S.dest === 'library', libFile = $('#f-libfile').files[0] || null;
     const fut = !lib && isFuture(fullDate(d));
-    const err = !d.title ? 'Escreva um título.' : !d.description ? 'Escreva o resumo.' : (S.dest === 'articles' && !d.category) ? 'Informe a categoria.' : !/^\d{4}-\d{2}-\d{2}$/.test(d.date) ? 'Informe a data.' : !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.slug) ? 'O endereço deve ter só letras minúsculas, números e hífens.' : (S.dest === 'articles' && S.cover && !d.coverAlt) ? 'Descreva a imagem de capa (para acessibilidade).' : (lib && !d.kind) ? 'Informe o tipo do arquivo (ex.: PDF).' : (lib && !libFile && !(S.cur.extra && S.cur.extra.file)) ? 'Escolha o arquivo para download.' : (lib && libFile && libFile.size > 90 * 1024 * 1024) ? 'O arquivo passa de 90 MB, o limite do GitHub para envio pelo editor.' : '';
+    const err = !d.title ? 'Escreva um título.' : !d.description ? 'Escreva o resumo.' : (S.dest === 'articles' && !d.category) ? 'Informe a categoria.' : !/^\d{4}-\d{2}-\d{2}$/.test(d.date) ? 'Informe a data.' : !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.slug) ? 'O endereço deve ter só letras minúsculas, números e hífens.' : ((S.dest === 'articles' || lib) && S.cover && !d.coverAlt) ? 'Descreva a imagem de capa (para acessibilidade).' : (lib && !d.kind) ? 'Informe o tipo do arquivo (ex.: PDF).' : (lib && !libFile && !(S.cur.extra && (S.cur.extra.file || S.cur.extra.url))) ? 'Escolha o arquivo para download.' : (lib && libFile && libFile.size > 90 * 1024 * 1024) ? 'O arquivo passa de 90 MB, o limite do GitHub para envio pelo editor.' : '';
     if (err) { toast(esc(err), true); return; }
     let libPlan = [];
     if (S.dest === 'articles' && !asDraft) {
@@ -522,11 +528,22 @@
       toast('Enviando o arquivo…', false, 0);
       await putFile(`${LIB_FILES}/${fname}`, await b64FromBlob(file), 'Biblioteca (arquivo): ' + d.title);
     }
-    const json = JSON.stringify(Object.assign({ title: d.title, description: d.description, kind: d.kind }, d.system ? { system: d.system } : {}, { file: fname, date: d.date }), null, 2) + '\n';
+    // Parte do JSON que já existe (url, draft, etc.) para não apagar nada que o formulário não mostra
+    const data = Object.assign({}, S.cur.extra || {}, { title: d.title, description: d.description, kind: d.kind, date: d.date });
+    if (d.system) data.system = d.system; else delete data.system;
+    if (fname) { data.file = fname; delete data.url; }
+    if (d.article) data.article = d.article; else delete data.article;
+    if (S.cover && S.cover.name) {
+      const pc = S.pending.get(S.cover.name);
+      if (pc) { await putFile(`${IMG_DIR}/${S.cover.name}`, await b64FromBlob(pc.blob), 'Imagem: ' + d.title); S.pending.delete(S.cover.name); }
+      data.cover = IMG_REL + S.cover.name;
+    } else if (S.cover && S.cover.path) data.cover = S.cover.path; else delete data.cover;
+    if (data.cover) data.coverAlt = d.coverAlt; else delete data.coverAlt;
+    const json = JSON.stringify(data, null, 2) + '\n';
     const res = await putFile(path, b64FromText(json), (S.cur.isNew ? 'Biblioteca: ' : 'Atualizar biblioteca: ') + d.title, S.cur.sha);
-    S.cur = { isNew: false, dest: 'library', path, sha: res.content.sha, extra: { file: fname } };
+    S.cur = { isNew: false, dest: 'library', path, sha: res.content.sha, extra: data };
     $('#f-slug').readOnly = true; $('#f-dest').disabled = true; $('#btn-delete').hidden = false; $('#f-libfile').value = '';
-    $('#lib-current').textContent = 'Arquivo atual: ' + fname + '. Escolha outro acima só se quiser trocá-lo.';
+    $('#lib-current').textContent = data.file ? 'Arquivo atual: ' + data.file + '. Escolha outro acima só se quiser trocá-lo.' : '';
     $('#status').textContent = 'Editando (biblioteca): ' + d.slug;
     try { localStorage.removeItem(LS_DRAFT); } catch { /* ignora */ }
     toast(`Publicado na biblioteca! O site atualiza em 1 a 3 minutos. <a href="https://github.com/${cfg.owner}/${cfg.repo}/actions" target="_blank" rel="noopener">Acompanhar</a> · <a href="../biblioteca/" target="_blank" rel="noopener">Ver no site</a>`, false, 14000);
