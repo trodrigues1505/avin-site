@@ -166,6 +166,14 @@ a.tag:hover { background: var(--bronze); color: #fff; }
 .prose p { margin-bottom: 1.15em; }
 .prose blockquote { margin: var(--s5) 0; padding-left: var(--s5); border-left: 2px solid var(--bronze); color: var(--ink-soft); font-style: italic; }
 .prose img { border-radius: var(--r-md); }
+/* Tamanho escolhido no editor (data-size). Sem o atributo: tamanho original, limitado à coluna. */
+.prose img[data-size] { height: auto; }
+.prose img[data-size="xs"] { width: 20%; }
+.prose img[data-size="sm"] { width: 35%; }
+.prose img[data-size="md"] { width: 50%; }
+.prose img[data-size="lg"] { width: 75%; }
+.prose img[data-size="xl"] { width: 100%; }
+.prose p:has(> img[data-size]) { text-align: center; }
 .prose ul, .prose ol { padding-left: 1.3em; }
 .prose a { font-family: var(--sans); font-size: .95em; }
 .article-foot { max-width: var(--measure); margin: var(--s7) auto 0; }

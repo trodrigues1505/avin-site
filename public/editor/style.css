@@ -96,3 +96,14 @@ dialog h2 { font:500 1.4rem Georgia,serif; margin:0; }
 .pdf-item .check input { width:20px; height:20px; min-height:0; }
 .pdf-item.off .p-fields { opacity:.45; pointer-events:none; }
 .notice.err { border-left-color:var(--red); background:#fbeceb; color:var(--red); margin:0; }
+
+/* Tamanho da imagem (modo Visual) */
+.editable img { cursor:pointer; }
+.editable img[data-size="xs"] { width:20%; } .editable img[data-size="sm"] { width:35%; } .editable img[data-size="md"] { width:50%; }
+.editable img[data-size="lg"] { width:75%; } .editable img[data-size="xl"] { width:100%; }
+.editable img.sel { outline:3px solid var(--focus); outline-offset:2px; }
+.imgbar { position:fixed; z-index:8; display:flex; flex-wrap:wrap; gap:4px; padding:6px; max-width:calc(100vw - 16px); background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 28px rgba(0,0,0,.14); }
+.imgbar button { min-height:34px; padding:2px 12px; font-size:.88rem; border-color:transparent; background:transparent; }
+.imgbar button:hover { background:var(--bronze-bg); border-color:transparent; }
+.imgbar button[aria-pressed=true] { background:var(--ink); color:#fff; font-weight:600; }
+@media (prefers-reduced-motion:no-preference){ .imgbar button { transition:background .15s, color .15s; } }

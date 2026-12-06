@@ -160,11 +160,20 @@
             <input type="file" id="f-vimg" accept="image/*" hidden>
           </div>
           <div id="visual" class="editable" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da postagem"></div>
+          <div id="imgbar" class="imgbar" role="toolbar" aria-label="Tamanho da imagem" hidden>
+            <button type="button" data-size="xs">Muito pequena</button>
+            <button type="button" data-size="sm">Pequena</button>
+            <button type="button" data-size="md">Média</button>
+            <button type="button" data-size="lg">Grande</button>
+            <button type="button" data-size="xl">Muito grande</button>
+            <button type="button" data-size="orig">Tamanho original</button>
+          </div>
         </div>
         <div id="html-wrap" hidden>
           <textarea id="f-html" spellcheck="false" placeholder="&lt;p&gt;Escreva o HTML aqui.&lt;/p&gt;"></textarea>
           <p class="muted small">HTML puro, como no Blogger. Por segurança, <code>&lt;script&gt;</code>, formulários e atributos <code>on…=</code> são removidos ao salvar.
-            Imagens enviadas pelo botão ficam em <code>../../posts-img/</code>.</p>
+            Imagens enviadas pelo botão ficam em <code>../../posts-img/</code>.
+            Tamanho da imagem: atributo <code>data-size</code> (<code>xs</code>, <code>sm</code>, <code>md</code>, <code>lg</code>, <code>xl</code>); sem ele, vale o tamanho original. No modo Visual, clique na imagem para escolher.</p>
         </div>
       </div>
 

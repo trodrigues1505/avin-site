@@ -609,6 +609,43 @@
       restoreSel(); document.execCommand('insertHTML', false, `<p><img src="${url}" data-file="${name}" alt="${esc(alt)}"></p>`); onInput();
     } catch (er) { toast(esc(er.message), true); } e.target.value = '';
   });
+  // ---------- tamanho da imagem (modo Visual) ----------
+  // Fica em data-size na própria <img>; sem o atributo vale o tamanho original (comportamento antigo).
+  const imgbar = $('#imgbar'); let selImg = null;
+  try { document.execCommand('enableObjectResizing', false, false); } catch { /* ignora */ }
+  function imgFromSelection() {
+    const s = getSelection(); if (!s.rangeCount) return null; const r = s.getRangeAt(0);
+    if (!vis.contains(r.commonAncestorContainer) || r.startContainer !== r.endContainer || r.endOffset - r.startOffset !== 1) return null;
+    const n = r.startContainer.childNodes[r.startOffset]; return n && n.nodeName === 'IMG' ? n : null;
+  }
+  function placeImgbar() {
+    if (!selImg || !selImg.isConnected) return hideImgbar();
+    const r = selImg.getBoundingClientRect(), b = imgbar.getBoundingClientRect();
+    const top = Math.min(Math.max(r.bottom + 8, 120), innerHeight - b.height - 90);
+    imgbar.style.top = top + 'px'; imgbar.style.left = Math.max(8, Math.min(r.left, innerWidth - b.width - 8)) + 'px';
+  }
+  function showImgbar(img) {
+    if (selImg && selImg !== img) selImg.classList.remove('sel');
+    selImg = img; img.classList.add('sel');
+    const cur = img.dataset.size || 'orig';
+    imgbar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === cur)));
+    imgbar.hidden = false; placeImgbar();
+  }
+  function hideImgbar() { if (selImg) selImg.classList.remove('sel'); selImg = null; imgbar.hidden = true; }
+  vis.addEventListener('click', (e) => {
+    if (e.target.nodeName !== 'IMG') return;
+    const r = document.createRange(); r.selectNode(e.target); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  });
+  document.addEventListener('selectionchange', () => { if (S.mode !== 'vis') return hideImgbar(); const i = imgFromSelection(); if (i) showImgbar(i); else if (selImg) hideImgbar(); });
+  addEventListener('scroll', placeImgbar, { passive: true }); addEventListener('resize', placeImgbar);
+  imgbar.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+  imgbar.addEventListener('click', (e) => {
+    const k = e.target.closest('button')?.dataset.size; if (!k || !selImg) return;
+    if (k === 'orig') selImg.removeAttribute('data-size'); else selImg.dataset.size = k;
+    showImgbar(selImg); onInput();
+  });
+  $('#m-html').addEventListener('click', hideImgbar);
+
   $('#btn-convert').addEventListener('click', () => {
     const t = $('#f-body').value;
     if (/!\[[^\]]*\]\(/.test(t)) { toast('Esta postagem tem imagens no texto e não pode ser convertida automaticamente.', true); return; }
