@@ -48,6 +48,7 @@ const tools = defineCollection({
     featured: z.boolean().default(false),
     demo: z.boolean().default(false),
     needsBackend: z.boolean().default(false),
+    fullscreen: z.boolean().default(false), // login e mapa funcionam melhor em página própria: mostra só o botão "Abrir"
     order: z.number().default(100),
   }),
 });

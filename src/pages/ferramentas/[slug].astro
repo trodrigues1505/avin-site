@@ -20,7 +20,9 @@ const appUrl = d.folder ? url(`apps/${d.folder}/`) : d.externalUrl;
       {d.demo && <p class="notice">Este é um aplicativo de demonstração, criado para provar que a arquitetura de ferramentas funciona. Não é um dos aplicativos do projeto.</p>}
       {d.needsBackend && <p class="notice">Este aplicativo depende de um serviço externo para funcionar.</p>}
     </div>
-    {d.folder
+    {d.folder && d.fullscreen
+      ? <p style="margin-top:16px"><a class="btn primary" href={appUrl}><Icon name="external" size={18} /> Abrir {d.name}</a></p>
+      : d.folder
       ? <>
           <div class="tool-frame"><iframe src={appUrl} title={d.name} loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-popups"></iframe></div>
           <p style="margin-top:16px"><a class="btn" href={appUrl}><Icon name="external" size={18} /> Abrir em tela cheia</a></p>

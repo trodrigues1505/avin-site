@@ -1,0 +1,12 @@
+{
+  "name": "Bússola de Jogo",
+  "description": "Mapa de mesas de RPG perto de você. Narradores inscrevem mesas com o endereço, jogadores pedem vaga, e todo mundo combina o jogo por mensagem. Entre com sua conta Google.",
+  "category": "Comunidade",
+  "icon": "map",
+  "folder": "bussola",
+  "featured": true,
+  "demo": false,
+  "needsBackend": true,
+  "fullscreen": true,
+  "order": 2
+}

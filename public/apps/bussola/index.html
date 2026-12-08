@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bússola de Jogo · Aventuras Inacabadas</title>
+  <meta name="description" content="Encontre mesas de RPG perto de você, inscreva a sua e combine jogos com narradores e jogadores.">
+  <link rel="icon" href="../../favicon.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <nav id="nav" aria-label="Navegação principal"></nav>
+  <main id="stage">
+    <div id="mapwrap">
+      <div id="map" aria-label="Mapa com as mesas inscritas"></div>
+      <div class="ctrls">
+        <div class="cgroup">
+          <button class="cbtn" data-act="zin" aria-label="Aproximar"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+          <button class="cbtn" data-act="zout" aria-label="Afastar"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        </div>
+        <button class="cbtn" data-act="locate" aria-label="Ir para minha posição"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/></svg></button>
+      </div>
+    </div>
+    <div id="banner"></div>
+    <aside id="panel" class="peek">
+      <button class="grab" data-act="sheet" aria-label="Expandir ou recolher a lista"></button>
+      <div id="pHead"></div>
+      <div id="pBody"></div>
+      <div id="pFoot"></div>
+    </aside>
+    <section id="page" hidden></section>
+  </main>
+</div>
+<div id="modal" hidden></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="boot"><div><img src="../../favicon.png" alt=""><b style="color:var(--ink);font-size:18px">Bússola de Jogo</b><p id="bootMsg">Conectando...</p></div></div>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/markercluster/leaflet.markercluster.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,2 +1,7 @@
 commentBox.min.js: plugin do CommentBox.io (pacote npm "commentbox.io" 2.1.0), licença Apache-2.0 (ver commentbox.io-LICENSE.txt).
 Guardado aqui para o site não depender de um CDN de terceiros. Só é carregado se o CommentBox estiver ligado em src/config/site.ts.
+
+Bússola de Jogo (public/apps/bussola/vendor):
+- Leaflet 1.9.4 (BSD-2-Clause) e leaflet.markercluster 1.5.3 (MIT): mapa e agrupamento de pins.
+- Mapas © OpenStreetMap (ODbL); endereços via Nominatim. Ícones Lucide (ISC) em icons.js.
+- supabase-js (MIT) é carregado do CDN jsdelivr em tempo de execução (Auth e Postgres do Supabase).

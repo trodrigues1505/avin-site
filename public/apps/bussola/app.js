@@ -1,0 +1,836 @@
+// Bússola de Jogo · Aventuras Inacabadas
+// App estático: mapa Leaflet + OpenStreetMap, login Google e dados no Supabase.
+// Sem configuração do Supabase, abra com ?demo=1 para ver com dados de exemplo.
+import { ICONS } from './icons.js';
+import { supabaseConfig } from './supabase-config.js';
+import { supabaseBackend } from './supabase-backend.js';
+
+const SB_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
+
+/* ================= utilidades ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clone = o => JSON.parse(JSON.stringify(o || {}));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const uid8 = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const icons = () => {};
+const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const D2R = Math.PI / 180;
+const mobile = () => matchMedia('(max-width:860px)').matches;
+const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const round2 = v => Math.round(v * 100) / 100;
+
+const SYSTEMS = ['D&D 5e', 'Tormenta20', 'Ordem Paranormal', 'Pathfinder 2e', 'Call of Cthulhu', 'Vampiro: A Máscara', 'Old Dragon', '3D&T', 'Daggerheart', 'Blades in the Dark', 'Savage Worlds', 'Maytréia', 'Outro'];
+const STYLES = ['Roleplay', 'Hack and slash', 'Exploração', 'Investigação', 'Terror', 'Combate tático', 'Sandbox', 'Narrativo e leve', 'Mistério', 'Política e intriga'];
+const LEVELS = { 1: 'Iniciante', 2: 'Intermediário', 3: 'Avançado' };
+const DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const DAYS_LONG = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const PERIODS = [['m', 'Manhã'], ['t', 'Tarde'], ['n', 'Noite']];
+const CITIES = [['São Paulo', -23.5505, -46.6333], ['Rio de Janeiro', -22.9068, -43.1729], ['Belo Horizonte', -19.9167, -43.9345], ['Brasília', -15.7939, -47.8828], ['Salvador', -12.9777, -38.5016], ['Fortaleza', -3.7319, -38.5267], ['Recife', -8.0476, -34.877], ['Porto Alegre', -30.0346, -51.2177], ['Curitiba', -25.4284, -49.2733], ['Manaus', -3.119, -60.0217], ['Belém', -1.4558, -48.4902], ['Goiânia', -16.6869, -49.2648], ['Florianópolis', -27.5954, -48.548], ['Campo Grande', -20.4697, -54.6201], ['Cuiabá', -15.601, -56.0979], ['Vitória', -20.3155, -40.3128], ['Natal', -5.7945, -35.211], ['São Luís', -2.5307, -44.3068], ['Teresina', -5.0892, -42.8019], ['Maceió', -9.6498, -35.7089], ['João Pessoa', -7.1195, -34.845], ['Aracaju', -10.9091, -37.0677], ['Porto Velho', -8.7612, -63.9004], ['Rio Branco', -9.9747, -67.8107], ['Macapá', 0.0349, -51.0694], ['Boa Vista', 2.8235, -60.6758], ['Palmas', -10.2491, -48.3243], ['Campinas', -22.9099, -47.0626], ['Santos', -23.9608, -46.3336], ['Ribeirão Preto', -21.1775, -47.8103], ['Londrina', -23.3045, -51.1696], ['Niterói', -22.8832, -43.1034], ['Joinville', -26.3044, -48.8487], ['Uberlândia', -18.9186, -48.2772]];
+
+/* ================= estado ================= */
+const S = {
+  uid: null, user: null, demo: false, got: {}, boot: true, slow: false,
+  profiles: {}, mesas: {}, pedidos: {}, amizades: [], mensagens: [], leitura: {},
+  view: 'map', tab: 'perfil', sel: null, sheet: 'peek', ptab: 'near',
+  f: { q: '', sys: '', open: false, friends: false, novice: false },
+  pf: { sys: '', style: '', day: '', lvl: '' }, chat: null, pick: null, draft: null, pd: null, fq: '', centered: false, geoRes: []
+};
+const me = () => S.profiles[S.uid] || null;
+const nameOf = u => (S.profiles[u] && S.profiles[u].name) || 'Aventureiro';
+const myLoc = () => { const p = me(); return p && p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null; };
+
+const allTables = () => Object.values(S.mesas);
+const getT = id => S.mesas[id] || null;
+function isActive(t) { if (t.kind === 'rec') return true; if (!t.date) return true; return new Date(t.date + 'T' + (t.time || '23:59')).getTime() > Date.now() - 3 * 3600e3; }
+const myStatus = (t, u) => { const p = S.pedidos[t.id + '_' + (u || S.uid)]; return p ? p.status : null; };
+function roster(t) { const ok = [], pending = []; for (const p of Object.values(S.pedidos)) { if (p.mesaId !== t.id) continue; if (p.status === 'in') ok.push(p.uid); else if (p.status === 'pending') pending.push(p.uid); } return { ok, pending }; }
+const seatsLeft = t => Math.max(0, (t.slots || 0) - roster(t).ok.length);
+function friendState(u) {
+  const a = S.amizades.filter(d => d.users.includes(u) && d.users.includes(S.uid));
+  if (a.some(d => d.status === 'accepted')) return 'friends';
+  const sent = a.some(d => d.from === S.uid), rec = a.some(d => d.from === u);
+  if (sent && rec) return 'friends'; if (sent) return 'sent'; if (rec) return 'received'; return null;
+}
+const isFriend = u => !!u && u !== S.uid && friendState(u) === 'friends';
+const friendIds = () => Object.keys(S.profiles).filter(isFriend);
+const incoming = () => Object.keys(S.profiles).filter(u => u !== S.uid && friendState(u) === 'received');
+function friendsIn(t) { return [t.owner].concat(roster(t).ok).filter((u, i, a) => isFriend(u) && a.indexOf(u) === i); }
+function km(a, b, c, d) { const t = x => x * D2R, dl = t(c - a), dg = t(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(dg / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
+const fmtKm = v => v < 1 ? `${Math.max(1, Math.round(v * 10)) * 100} m` : v < 10 ? `${v.toFixed(1).replace('.', ',')} km` : `${Math.round(v).toLocaleString('pt-BR')} km`;
+function distOf(lat, lng) { const l = myLoc(); return l && lat != null ? km(l.lat, l.lng, lat, lng) : null; }
+const hasPlace = t => t.modality !== 'online' && t.lat != null;
+function whenText(t) {
+  if (t.kind === 'rec') {
+    const ds = (t.dows && t.dows.length ? t.dows : [+t.dow || 0]).map(Number).sort((a, b) => a - b);
+    const nm = ds.map(d => DAYS_LONG[d].replace('-feira', ''));
+    const list = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' e ' + nm[nm.length - 1] : nm[0];
+    const base = t.freq === 'q' ? `Quinzenal, ${list}` : t.freq === 'm' ? `Mensal, ${list}` : ds.length > 1 ? `Semanal, ${list}` : `${(ds[0] === 0 || ds[0] === 6) ? 'Todo' : 'Toda'} ${DAYS_LONG[ds[0]]}`;
+    return base + (t.time ? ` · ${t.time}` : '');
+  }
+  if (!t.date) return 'Data a combinar';
+  const dt = new Date(t.date + 'T' + (t.time || '00:00'));
+  return dt.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '') + (t.time ? ` · ${t.time}` : '');
+}
+const modLabel = { presencial: 'Presencial', online: 'Online', hibrido: 'Híbrido' };
+function avatar(u, sz) { sz = sz || 36; const n = nameOf(u); const ini = n.split(/\s+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?'; let h = 0; for (const c of String(u)) h = (h * 31 + c.charCodeAt(0)) % 360; return `<span class="av" style="--h:${h};width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .38)}px" title="${esc(n)}">${esc(ini)}</span>`; }
+const avs = (list, sz) => `<span class="avs">${list.slice(0, 4).map(u => avatar(u, sz || 24)).join('')}</span>`;
+const lvBars = l => `<span class="lv l${l}" title="${LEVELS[l] || ''}"><i></i><i></i><i></i></span>`;
+
+/* ================= toast e modal ================= */
+function toast(msg, kind) { const el = document.createElement('div'); el.className = 'toast ' + (kind || ''); el.textContent = msg; $('#toasts').append(el); setTimeout(() => el.remove(), 4200); }
+const M = $('#modal'); let modalLock = false, modalOnClose = null;
+function openModal(html, opt) {
+  opt = opt || {}; modalLock = !!opt.lock; modalOnClose = opt.onClose || null;
+  const prev = M.firstElementChild ? M.firstElementChild.scrollTop : 0;
+  if (S.mini) { S.mini.remove(); S.mini = null; }
+  M.innerHTML = `<div class="mcard" role="dialog" aria-modal="true">${html}</div>`; M.hidden = false;
+  if (opt.keepScroll && M.firstElementChild) M.firstElementChild.scrollTop = prev;
+  const f = M.querySelector('[autofocus]'); if (f && !opt.keepScroll) f.focus();
+}
+function closeModalSilently() { if (S.mini) { S.mini.remove(); S.mini = null; } M.hidden = true; M.innerHTML = ''; modalOnClose = null; }
+function closeModal() { const c = modalOnClose; closeModalSilently(); if (c) c(); }
+M.addEventListener('mousedown', e => { if (e.target === M && !modalLock) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!M.hidden && !modalLock) closeModal(); else if (S.pick) cancelPick(); } });
+function confirmDlg(title, text, yesLabel, fn) { openModal(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p><div class="mfoot"><button class="btn secondary" data-act="mclose">Cancelar</button><button class="btn danger" id="cfYes">${esc(yesLabel)}</button></div>`); $('#cfYes').onclick = () => { closeModal(); fn(); }; }
+
+/* ================= camada de dados ================= */
+let B = null;
+const errMsg = e => e && (e.code === '42501' || e.code === 'PGRST301' || e.code === 'permission-denied') ? 'Sem permissão para essa ação. Recarregue a página e entre de novo.' : e && (e.code === 'unavailable' || /fetch|network/i.test(e.message || '')) ? 'Sem conexão com o servidor. Tente de novo.' : 'Não foi possível salvar agora. Tente de novo.';
+async function run(fn) { try { await fn(); return true; } catch (e) { console.error(e); toast(errMsg(e), 'bad'); return false; } }
+const put = (coll, id, data) => run(() => B.set(coll, id, clone(data)));
+const upd = (coll, id, data) => run(() => B.update(coll, id, clone(data)));
+const del = (coll, id) => run(() => B.del(coll, id));
+const add = (coll, data) => run(() => B.add(coll, clone(data)));
+
+function memoryBackend(uid) {
+  const store = { profiles: [], mesas: [], pedidos: [], amizades: [], mensagens: [], leitura: [] }, subs = [];
+  const view = n => { const rows = store[n]; if (n === 'amizades' || n === 'mensagens') return rows.filter(r => r.users.includes(uid)); return rows; };
+  const notify = n => subs.filter(s => s.n === n).forEach(s => s.cb(clone(view(n)).map(x => x)));
+  return {
+    kind: 'memory', store,
+    watch(n, cb) { const s = { n, cb }; subs.push(s); setTimeout(() => cb(clone(view(n))), 0); return () => { }; },
+    set(c, id, d) { const r = store[c]; const i = r.findIndex(x => x.id === id); const row = Object.assign({}, d, { id }); i < 0 ? r.push(row) : r[i] = row; notify(c); return Promise.resolve(); },
+    update(c, id, d) { const r = store[c].find(x => x.id === id); if (r) Object.assign(r, d); notify(c); return Promise.resolve(); },
+    del(c, id) { store[c] = store[c].filter(x => x.id !== id); notify(c); return Promise.resolve(); },
+    add(c, d) { store[c].push(Object.assign({}, d, { id: uid8() })); notify(c); return Promise.resolve(); },
+    signOut() { return Promise.resolve(); }
+  };
+}
+function seedDemo(b) {
+  const now = Date.now(), H = 3600e3, D = 24 * H; const iso = n => new Date(now + n * D).toISOString().slice(0, 10);
+  const st = b.store;
+  const P = (id, name, roles, lat, lng, extra) => st.profiles.push(Object.assign({ id, name, roles, lat, lng, bio: '', lookingForGame: true, systems: {}, styles: [], avail: [] }, extra || {}));
+  P('demo-me', 'Você (demo)', { n: true, p: true }, -23.56, -46.66, { bio: 'Narrador nas horas vagas, jogador sempre.', systems: { 'D&D 5e': 3, 'Call of Cthulhu': 2 }, styles: ['Roleplay', 'Investigação'], avail: ['5-n', '6-t', '6-n'] });
+  P('u-marina', 'Marina Duarte', { n: true, p: true }, -23.53, -46.64, { bio: 'Mestre de terror e mistério. Sessões curtas e tensas.', systems: { 'Call of Cthulhu': 3, 'Ordem Paranormal': 3 }, styles: ['Terror', 'Investigação'], avail: ['2-n', '4-n'] });
+  P('u-caio', 'Caio Ferraz', { n: true, p: false }, -22.97, -43.18, { bio: 'Narro em um bar de Copacabana todo sábado.' });
+  P('u-bia', 'Beatriz Lima', { n: true, p: true }, -19.93, -43.94, { bio: 'Gosto de campanhas longas e personagens com defeitos.', systems: { 'Tormenta20': 3, 'D&D 5e': 2 }, styles: ['Roleplay', 'Política e intriga'], avail: ['0-t', '6-t', '3-n'] });
+  P('u-tomas', 'Tomás Reis', { n: false, p: true }, -23.59, -46.68, { bio: 'Comecei há dois meses e quero aprender de verdade.', systems: { 'D&D 5e': 1, 'Old Dragon': 1 }, styles: ['Hack and slash', 'Combate tático'], avail: ['1-n', '3-n', '5-n', '6-t'] });
+  P('u-iris', 'Íris Campos', { n: false, p: true }, -25.44, -49.27, { bio: 'Jogo online quando a agenda deixa.', systems: { 'Pathfinder 2e': 2, 'Daggerheart': 1 }, styles: ['Exploração', 'Narrativo e leve'], avail: ['2-n', '6-n'] });
+  P('u-leo', 'Leonardo Cunha', { n: false, p: true }, -23.6, -46.67, { bio: 'Veterano de Vampiro, aberto a novidades.', systems: { 'Vampiro: A Máscara': 3, 'Blades in the Dark': 2 }, styles: ['Roleplay', 'Política e intriga'], avail: ['4-n', '5-n'] });
+  const T = (id, owner, t) => st.mesas.push(Object.assign({ id, owner, createdAt: now - D, open: true, styles: [], novice: false, desc: '', dur: 4 }, t));
+  T('m1', 'u-marina', { title: 'O Farol de Innsmouth', system: 'Call of Cthulhu', kind: 'rec', dows: [2], freq: 'w', time: '20:00', modality: 'presencial', place: 'Ludus Café', address: 'Rua dos Pinheiros, 500, Pinheiros, São Paulo', lat: -23.5667, lng: -46.6925, slots: 5, novice: true, styles: ['Terror', 'Investigação'], desc: 'Investigação em uma vila costeira onde as marés não fazem sentido. Ficha pronta na mesa, sem preparo prévio.' });
+  T('m2', 'u-marina', { title: 'Cripta da Madrugada', system: 'Ordem Paranormal', kind: 'single', date: iso(4), time: '19:30', modality: 'online', platform: 'Discord e Foundry', slots: 4, styles: ['Terror', 'Combate tático'], desc: 'One-shot de terror para quem quer sobreviver até o amanhecer.' });
+  T('m3', 'u-caio', { title: 'Rota dos Mercadores Perdidos', system: 'D&D 5e', kind: 'rec', dows: [6], freq: 'w', time: '15:00', modality: 'presencial', place: 'Bar Dado de Cobre', address: 'Av. Atlântica, 1000, Copacabana, Rio de Janeiro', lat: -22.9711, lng: -43.1862, slots: 6, novice: true, styles: ['Exploração', 'Roleplay'], desc: 'Campanha de mundo aberto, nível 3. Aceitamos novos aventureiros.' });
+  T('m4', 'u-bia', { title: 'A Coroa de Cinzas', system: 'Tormenta20', kind: 'rec', dows: [0], freq: 'q', time: '14:00', modality: 'hibrido', place: 'Casa da Bia', address: 'Rua Pernambuco, 1000, Savassi, Belo Horizonte', lat: -19.9381, lng: -43.9345, platform: 'Discord', slots: 4, styles: ['Roleplay', 'Política e intriga'], desc: 'Intriga na corte de Valkaria. Quinzenal, mesa presencial com transmissão para quem não puder ir.' });
+  T('m5', 'u-bia', { title: 'Taverna das Cartas Marcadas', system: 'D&D 5e', kind: 'single', date: iso(2), time: '20:00', modality: 'presencial', place: 'Loja Guilda do Dado', address: 'Rua da Bahia, 1148, Centro, Belo Horizonte', lat: -19.9208, lng: -43.9378, slots: 5, novice: true, styles: ['Narrativo e leve'], desc: 'Sessão única para apresentar o jogo a quem nunca jogou.' });
+  T('m6', 'demo-me', { title: 'Contratos de Sangue', system: 'Blades in the Dark', kind: 'rec', dows: [5], freq: 'w', time: '20:30', modality: 'presencial', place: 'Estúdio Roleta', address: 'Rua Harmonia, 200, Vila Madalena, São Paulo', lat: -23.5546, lng: -46.6911, slots: 4, styles: ['Roleplay', 'Investigação'], desc: 'Uma equipe de criminosos tentando a sorte em Doskvol.' });
+  const R = (mesaId, mesaOwner, u, status, at) => st.pedidos.push({ id: mesaId + '_' + u, mesaId, mesaOwner, uid: u, status, at });
+  R('m1', 'u-marina', 'u-tomas', 'in', now - 2 * D); R('m1', 'u-marina', 'u-leo', 'in', now - 3 * D); R('m1', 'u-marina', 'demo-me', 'in', now - 5 * D);
+  R('m6', 'demo-me', 'u-tomas', 'pending', now - H); R('m6', 'demo-me', 'u-leo', 'in', now - 3 * D);
+  const F = (from, to, status) => st.amizades.push({ id: from + '_' + to, from, to, users: [from, to], status, at: now - D });
+  F('u-marina', 'demo-me', 'accepted'); F('u-bia', 'demo-me', 'accepted'); F('u-tomas', 'demo-me', 'pending');
+  const Mg = (id, from, to, text, ts) => st.mensagens.push({ id, from, to, users: [from, to], text, ts });
+  Mg('a1', 'u-marina', 'demo-me', 'Oi! Terça tem lugar na mesa do Farol. Quer vir?', now - 5 * H);
+  Mg('a2', 'demo-me', 'u-marina', 'Quero sim! Já tô dentro da lista.', now - 4 * H);
+  Mg('a3', 'u-bia', 'demo-me', 'Vi que você joga Tormenta20 também. Bora combinar uma mesa?', now - 2 * H);
+}
+
+/* ================= mapa (Leaflet + OpenStreetMap) ================= */
+let map = null, cluster = null, meMarker = null; const markers = new Map();
+const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const pinSvg = '<svg viewBox="0 0 24 28" width="34" height="40" aria-hidden="true"><path d="M12 27s9-7.4 9-15a9 9 0 1 0-18 0c0 7.6 9 15 9 15z" fill="var(--p)"/><circle cx="12" cy="12" r="6.4" fill="#fff"/></svg>';
+function pinIcon(cls, label) { return L.divIcon({ className: 'mk', html: `<div class="pin ${cls}">${pinSvg}<b>${label}</b></div>`, iconSize: [34, 40], iconAnchor: [17, 40] }); }
+function initMap() {
+  map = L.map('map', { zoomControl: false, worldCopyJump: true, minZoom: 3, maxZoom: 19 });
+  L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR }).addTo(map);
+  cluster = L.markerClusterGroup({ maxClusterRadius: 46, showCoverageOnHover: false, iconCreateFunction: c => L.divIcon({ className: 'mk', html: `<div class="cluster">${c.getChildCount()}</div>`, iconSize: [42, 42] }) });
+  map.addLayer(cluster);
+  map.on('click', e => { if (S.pick) { const cb = S.pick.cb; S.pick = null; endPickUI(); cb(e.latlng.lat, e.latlng.lng); } });
+  map.fitBounds([[-33.8, -73.5], [5.3, -34.8]]);
+}
+function padding() {
+  const sz = map.getSize();
+  if (mobile()) { const sh = S.sel ? sz.y * .64 : S.sheet === 'open' ? Math.min(sz.y * .76, 640) : 176; return { l: 16, r: 16, t: 72, b: S.view === 'map' ? sh + 24 : 16 }; }
+  return { l: S.view === 'map' ? 424 : 16, r: 76, t: 16, b: 16 };
+}
+function focusOn(lat, lng, z) {
+  if (!map) return; z = z || map.getZoom(); const sz = map.getSize(), p = padding();
+  const dx = (p.l + (sz.x - p.l - p.r) / 2) - sz.x / 2, dy = (p.t + (sz.y - p.t - p.b) / 2) - sz.y / 2;
+  const c = map.unproject(map.project([lat, lng], z).subtract([dx, dy]), z);
+  if (reduced()) map.setView(c, z, { animate: false }); else map.flyTo(c, z, { duration: .6 });
+}
+function pinList() { return filtered().filter(hasPlace); }
+function syncMarkers() {
+  if (!map) return; const seen = new Set();
+  for (const t of pinList()) {
+    seen.add(t.id); const left = seatsLeft(t), full = left <= 0 || t.open === false, fr = friendsIn(t).length > 0, sel = t.id === S.sel;
+    const sig = [t.modality, full, sel, fr, left, t.lat, t.lng].join('|'); let m = markers.get(t.id);
+    const icon = () => pinIcon((t.modality === 'hibrido' ? 'hib ' : '') + (full ? 'full ' : '') + (sel ? 'sel ' : '') + (fr ? 'fr' : ''), left);
+    if (!m) { m = L.marker([t.lat, t.lng], { icon: icon(), title: `${t.title} · ${t.system}`, alt: t.title }); m.on('click', () => selectTable(t.id)); markers.set(t.id, m); cluster.addLayer(m); m._sig = sig; }
+    else if (m._sig !== sig) { m._sig = sig; m.setLatLng([t.lat, t.lng]); m.setIcon(icon()); }
+    m.setZIndexOffset(sel ? 1000 : 0);
+  }
+  markers.forEach((m, id) => { if (!seen.has(id)) { cluster.removeLayer(m); markers.delete(id); } });
+  const l = myLoc();
+  if (l) { if (!meMarker) meMarker = L.marker([l.lat, l.lng], { icon: L.divIcon({ className: 'mk', html: '<div class="mepin"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: -500 }).addTo(map); else meMarker.setLatLng([l.lat, l.lng]); }
+  else if (meMarker) { meMarker.remove(); meMarker = null; }
+}
+function startPick(label, cb, onCancel) {
+  S.pick = { cb, onCancel }; closeModalSilently(); if (S.view !== 'map') go('map'); S.sheet = 'peek'; applySheet();
+  $('#mapwrap').classList.add('picking'); $('#banner').innerHTML = `<div class="bn">${ic('map-pin')}<span>${esc(label)}</span><button data-act="cancelpick">Cancelar</button></div>`;
+}
+function endPickUI() { $('#mapwrap').classList.remove('picking'); renderBanner(); }
+function cancelPick() { const p = S.pick; S.pick = null; endPickUI(); if (p && p.onCancel) p.onCancel(); }
+function renderBanner() {
+  if (S.pick) return; let h = '';
+  if (S.demo) h += `<div class="bn soft">${ic('flask-conical', 's14')}<span>Modo demonstração, dados de exemplo</span></div>`;
+  if (S.slow) h += `<div class="bn soft">${ic('wifi-off', 's14')}<span>Os dados ainda não responderam. Pode estar desatualizado.</span></div>`;
+  if (S.view === 'map' && me() && !myLoc() && !S.demo) h += `<div class="bn">${ic('navigation')}<span>Defina sua posição para ver distâncias</span><button data-act="setpos">Definir</button></div>`;
+  $('#banner').innerHTML = h;
+}
+
+/* geocodificação (Nominatim, do OpenStreetMap) */
+let lastGeo = 0;
+async function geocode(q) {
+  const wait = Math.max(0, 1100 - (Date.now() - lastGeo)); if (wait) await new Promise(r => setTimeout(r, wait)); lastGeo = Date.now();
+  const u = new URL('https://nominatim.openstreetmap.org/search');
+  u.search = new URLSearchParams({ format: 'jsonv2', q, limit: '5', 'accept-language': 'pt-BR' });
+  const r = await fetch(u, { headers: { Accept: 'application/json' } });
+  if (!r.ok) throw new Error('geocode ' + r.status);
+  return (await r.json()).map(x => ({ label: x.display_name, lat: +x.lat, lng: +x.lon }));
+}
+async function geoLocate() { return new Promise(res => { try { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { timeout: 9000, maximumAge: 60000 }); } catch (e) { res(null); } }); }
+async function useMyLocation() {
+  const g = await geoLocate(); if (!g || !me()) return false;
+  const p = clone(me()); delete p.id; p.lat = round2(g.lat); p.lng = round2(g.lng); const ok = await put('profiles', S.uid, p); if (ok) focusOn(p.lat, p.lng, 13); return ok;
+}
+function setPos() {
+  useMyLocation().then(ok => {
+    if (ok) return;
+    startPick('Toque no mapa para marcar onde você está', (la, lo) => { const p = clone(me()); delete p.id; p.lat = round2(la); p.lng = round2(lo); put('profiles', S.uid, p).then(ok => ok && toast('Posição salva.')); focusOn(la, lo, 13); }, null);
+  });
+}
+
+/* ================= mesas: filtros e painel ================= */
+function filtered() {
+  const q = S.f.q.trim().toLowerCase();
+  return allTables().filter(isActive).filter(t => {
+    if (q && !(`${t.title} ${t.system} ${t.place || ''} ${t.address || ''} ${nameOf(t.owner)}`.toLowerCase().includes(q))) return false;
+    if (S.f.sys && t.system !== S.f.sys) return false;
+    if (S.f.open && (seatsLeft(t) <= 0 || t.open === false)) return false;
+    if (S.f.novice && !t.novice) return false;
+    if (S.f.friends && !friendsIn(t).length) return false;
+    return true;
+  });
+}
+function listFor(tab) {
+  const l = filtered().filter(t => tab === 'near' ? t.modality !== 'online' : t.modality !== 'presencial');
+  if (tab === 'near' && myLoc()) l.sort((a, b) => (distOf(a.lat, a.lng) ?? 1e9) - (distOf(b.lat, b.lng) ?? 1e9));
+  else l.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return l;
+}
+function initPanelHead() {
+  $('#pHead').innerHTML = `
+  <div class="search">${ic('search')}<input id="q" type="search" placeholder="Buscar mesa, sistema ou endereço" aria-label="Buscar mesas" autocomplete="off"></div>
+  <div class="chips" id="chips"></div>
+  <div class="tabs" id="ptabs" role="tablist"></div>`;
+  $('#q').addEventListener('input', e => { S.f.q = e.target.value; renderList(); syncMarkers(); });
+  $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = e.target.value.trim().toLowerCase(); if (!v) return; const c = CITIES.find(c => c[0].toLowerCase().startsWith(v)); if (c) focusOn(c[1], c[2], 11); } });
+  $('#q').addEventListener('focus', () => { if (mobile() && S.sheet === 'peek') { S.sheet = 'open'; applySheet(); } });
+  $('#pFoot').innerHTML = `<button class="btn primary block" data-act="newT">${ic('plus')}Inscrever uma mesa</button>`;
+}
+function renderChips() {
+  const sysUsed = [...new Set(allTables().map(t => t.system))].sort();
+  $('#chips').innerHTML = `
+   <button class="chip" aria-pressed="${S.f.open}" data-act="f" data-f="open">${ic('armchair', 's14')}Com vagas</button>
+   <button class="chip" aria-pressed="${S.f.friends}" data-act="f" data-f="friends">${ic('users', 's14')}Amigos</button>
+   <button class="chip" aria-pressed="${S.f.novice}" data-act="f" data-f="novice">${ic('sprout', 's14')}Iniciantes</button>
+   <select class="chip" id="fsys" aria-label="Filtrar por sistema"><option value="">Qualquer sistema</option>${sysUsed.map(s => `<option ${S.f.sys === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`;
+  $('#fsys').onchange = e => { S.f.sys = e.target.value; renderList(); syncMarkers(); };
+}
+function renderTabs() {
+  const n = listFor('near').length, o = listFor('online').length;
+  $('#ptabs').innerHTML = `<button class="tab" role="tab" aria-selected="${S.ptab === 'near'}" data-act="ptab" data-v="near">Perto de você<span>${n}</span></button><button class="tab" role="tab" aria-selected="${S.ptab === 'online'}" data-act="ptab" data-v="online">Online<span>${o}</span></button>`;
+}
+function tcard(t) {
+  const left = seatsLeft(t), full = left <= 0 || t.open === false, d = hasPlace(t) ? distOf(t.lat, t.lng) : null, fr = friendsIn(t);
+  const icn = t.modality === 'online' ? 'globe' : t.modality === 'hibrido' ? 'split' : 'map-pin';
+  return `<button class="tcard" data-act="sel" data-k="${esc(t.id)}">
+    <span class="tico ${t.modality === 'online' ? 'on' : t.modality === 'hibrido' ? 'hib' : ''}">${ic(icn, 's20')}</span>
+    <span class="tmain"><b>${esc(t.title)}</b><span class="tsub">${esc(t.system)} · ${esc(whenText(t))}</span>
+    <span class="tmeta">${full ? `<span class="pill">${t.open === false ? 'Inscrições fechadas' : 'Lotada'}</span>` : `<span class="pill ok">${left} ${left === 1 ? 'vaga' : 'vagas'}</span>`}
+      ${d != null ? `<span>${fmtKm(d)}</span>` : ''}
+      <span>${esc(nameOf(t.owner))}</span>${fr.length ? `<span class="row" style="gap:4px">${avs(fr, 20)}<span class="small" style="color:var(--ok);font-weight:600">amigo${fr.length > 1 ? 's' : ''}</span></span>` : ''}</span></span></button>`;
+}
+function renderList() {
+  if (S.sel && !getT(S.sel)) S.sel = null;
+  const p = $('#panel'); const wasDetail = p.classList.contains('detail'); p.classList.toggle('detail', !!S.sel);
+  if (S.sel) { renderDetail(); renderTabs(); if (!wasDetail) $('#pBody').scrollTop = 0; return; }
+  renderTabs();
+  const l = listFor(S.ptab); let h = '';
+  if (S.ptab === 'near' && me() && !myLoc() && !S.demo) h += `<div class="card row" style="padding:12px 14px">${ic('navigation')}<span class="sp small">Defina sua posição para ordenar por distância.</span><button class="btn sm secondary" data-act="setpos">Definir</button></div>`;
+  if (!l.length) {
+    const filt = S.f.q || S.f.sys || S.f.open || S.f.friends || S.f.novice;
+    h += `<div class="empty"><span class="eic">${ic(S.ptab === 'near' ? 'compass' : 'globe', 's24')}</span><b>${filt ? 'Nenhuma mesa com esses filtros' : S.ptab === 'near' ? 'Nenhuma mesa inscrita ainda' : 'Nenhuma mesa online ainda'}</b><p>${filt ? 'Limpe os filtros ou busque outro sistema.' : 'Seja o primeiro narrador a marcar uma mesa no mapa.'}</p>${filt ? `<button class="btn secondary sm" data-act="clearf">Limpar filtros</button>` : `<button class="btn primary sm" data-act="newT">${ic('plus')}Inscrever mesa</button>`}</div>`;
+  } else h += l.map(tcard).join('');
+  $('#pBody').innerHTML = h;
+}
+function selectTable(id) {
+  const t = getT(id); if (!t) return; S.sel = id;
+  if (S.view !== 'map') go('map');
+  if (mobile()) S.sheet = 'open';
+  applySheet(); renderList(); syncMarkers();
+  if (hasPlace(t)) focusOn(t.lat, t.lng, Math.max(map.getZoom(), 15));
+}
+function playerBrief(u) { const p = S.profiles[u] || {}; const ks = Object.keys(p.systems || {}); return ks.length ? esc(ks.slice(0, 2).map(k => `${k} (${LEVELS[p.systems[k]]})`).join(', ')) : 'Sem sistemas informados'; }
+function renderDetail() {
+  const t = getT(S.sel); if (!t) return; const r = roster(t), left = seatsLeft(t), full = left <= 0; const mine = t.owner === S.uid; const st = myStatus(t);
+  const d = hasPlace(t) ? distOf(t.lat, t.lng) : null;
+  const statusPill = t.open === false ? `<span class="pill bad">Inscrições fechadas</span>` : full ? `<span class="pill warn">Lotada</span>` : `<span class="pill ok">${left} ${left === 1 ? 'vaga' : 'vagas'} de ${t.slots}</span>`;
+  const seats = [];
+  r.ok.forEach(u => seats.push(`<div class="seat ${isFriend(u) ? 'fr' : ''}">${avatar(u, 44)}<span>${esc(nameOf(u).split(' ')[0])}</span></div>`));
+  for (let i = 0; i < left; i++) seats.push(`<div class="seat free"><span class="av" style="width:44px;height:44px">+</span><span>Livre</span></div>`);
+  const fr = friendsIn(t).filter(u => u !== t.owner);
+  let cta = '';
+  if (mine) cta = `<div class="row"><button class="btn secondary sp" data-act="editT" data-k="${esc(t.id)}">${ic('pencil')}Editar</button><button class="btn secondary sp" data-act="toggleOpen" data-k="${esc(t.id)}">${t.open === false ? 'Reabrir inscrições' : 'Fechar inscrições'}</button></div>`;
+  else if (st === 'in') cta = `<div class="card row" style="background:var(--ok-soft);border-color:transparent;color:var(--ok)">${ic('circle-check')}<b class="sp">Você está nesta mesa</b><button class="btn sm ghost" data-act="withdraw" data-k="${esc(t.id)}">Sair</button></div>`;
+  else if (st === 'pending') cta = `<div class="card row" style="background:var(--warn-soft);border-color:transparent;color:var(--warn)">${ic('hourglass')}<b class="sp">Pedido enviado, aguardando o narrador</b><button class="btn sm ghost" data-act="withdraw" data-k="${esc(t.id)}">Cancelar</button></div>`;
+  else if (st === 'no') cta = `<div class="card row" style="background:var(--bad-soft);border-color:transparent;color:var(--bad)">${ic('circle-x')}<b class="sp">O narrador não pôde aceitar seu pedido</b><button class="btn sm ghost" data-act="request" data-k="${esc(t.id)}">Pedir de novo</button></div>`;
+  else cta = `<button class="btn primary block" data-act="request" data-k="${esc(t.id)}" ${full || t.open === false ? 'disabled' : ''}>${ic('hand')}${t.open === false ? 'Inscrições fechadas' : full ? 'Mesa lotada' : 'Pedir uma vaga'}</button>`;
+  const manage = mine ? `<div class="sect"><h3>Pedidos de vaga (${r.pending.length})</h3>${r.pending.length ? r.pending.map(u => `<div class="req">${avatar(u, 36)}<div class="sp person"><div><b>${esc(nameOf(u))}</b><span class="small muted">${playerBrief(u)}</span></div></div><button class="btn sm primary" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="1" ${full ? 'disabled' : ''}>Aceitar</button><button class="btn sm ghost" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="0">Recusar</button></div>`).join('') : `<p class="muted small">Nenhum pedido no momento. Convide jogadores na aba Jogadores.</p>`}${r.ok.length ? `<p class="small muted">Para remover alguém da mesa, abra Eu › Minhas mesas.</p>` : ''}</div>` : '';
+  const fs = friendState(t.owner);
+  const where = t.modality !== 'online' ? `<div>${ic('map-pin')}<span><b>${esc(t.place || 'Local da mesa')}</b>${t.address ? `<br><span class="muted">${esc(t.address)}</span>` : ''}${d != null ? `<br><span class="muted">${fmtKm(d)} de você</span>` : ''}${hasPlace(t) ? `<br><a href="https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">Como chegar</a>` : ''}</span></div>` : '';
+  $('#pBody').innerHTML = `
+    <button class="dback" data-act="back">${ic('chevron-left', 's20')}Voltar à lista</button>
+    <div class="stack" style="gap:10px"><div class="row wrap"><span class="pill acc">${esc(t.system)}</span><span class="pill teal">${modLabel[t.modality] || ''}</span>${statusPill}${t.novice ? `<span class="pill">Aceita iniciantes</span>` : ''}</div>
+    <h2 class="dtitle">${esc(t.title)}</h2></div>
+    <div class="meta">
+      <div>${ic('calendar')}<span><b>${esc(whenText(t))}</b>${t.dur ? `<br><span class="muted">${t.dur} horas de sessão</span>` : ''}</span></div>
+      ${where}
+      ${t.modality !== 'presencial' ? `<div>${ic('globe')}<span><b>${esc(t.platform || 'Plataforma a combinar')}</b><br><span class="muted">Jogo online</span></span></div>` : ''}
+    </div>
+    <div class="sect"><h3>Narrador</h3><div class="person">${avatar(t.owner, 44)}<div><b>${esc(nameOf(t.owner))}</b></div>
+      ${mine ? '<span class="pill">Você</span>' : `<button class="iconbtn" data-act="msg" data-u="${esc(t.owner)}" aria-label="Enviar mensagem">${ic('message-circle')}</button>${fs === 'friends' ? `<span class="pill ok">${ic('check', 's14')}Amigo</span>` : fs === 'sent' ? `<span class="pill">Pedido enviado</span>` : `<button class="iconbtn" data-act="friend" data-u="${esc(t.owner)}" aria-label="Adicionar aos amigos">${ic('user-plus')}</button>`}`}</div></div>
+    <div class="sect"><h3>Quem está na mesa</h3><div class="seats">${seats.join('') || '<span class="muted small">Sem vagas definidas</span>'}</div>
+      ${fr.length ? `<p class="small" style="color:var(--ok);font-weight:600">${fr.map(u => esc(nameOf(u).split(' ')[0])).join(', ')} ${fr.length > 1 ? 'são seus amigos e estão' : 'é seu amigo e está'} nesta mesa.</p>` : ''}</div>
+    ${(t.styles || []).length ? `<div class="sect"><h3>Estilo de jogo</h3><div class="tags">${t.styles.map(s => `<span class="tag">${esc(s)}</span>`).join('')}</div></div>` : ''}
+    ${t.desc ? `<div class="sect"><h3>Sobre a aventura</h3><p style="white-space:pre-wrap;color:var(--ink2)">${esc(t.desc)}</p></div>` : ''}
+    ${cta}${manage}`;
+}
+function applySheet() { const p = $('#panel'); p.classList.toggle('peek', mobile() && S.sheet === 'peek' && !S.sel); if (S.view === 'map' && !S.pick) setTimeout(() => { renderBanner(); map && map.invalidateSize(); }, 260); }
+
+/* ================= ações sobre mesas ================= */
+async function request(t) {
+  const p = me(); if (!p) return;
+  if (!(p.roles || {}).p) { const np = clone(p); delete np.id; np.roles = Object.assign({}, np.roles, { p: true }); put('profiles', S.uid, np); toast('Ativamos seu perfil de jogador.'); }
+  const id = t.id + '_' + S.uid;
+  if (S.pedidos[id] && S.pedidos[id].status === 'no') await del('pedidos', id);
+  const ok = await put('pedidos', id, { mesaId: t.id, mesaOwner: t.owner, uid: S.uid, status: 'pending', at: Date.now() });
+  if (ok) toast('Pedido enviado ao narrador.');
+}
+const withdraw = t => del('pedidos', t.id + '_' + S.uid);
+function decide(t, u, yes) {
+  if (yes && seatsLeft(t) <= 0) { toast('A mesa já está lotada.', 'bad'); return; }
+  upd('pedidos', t.id + '_' + u, { status: yes ? 'in' : 'no', decidedAt: Date.now() }).then(ok => ok && toast(yes ? `${nameOf(u).split(' ')[0]} entrou na mesa.` : 'Pedido recusado.'));
+}
+const toggleOpen = t => upd('mesas', t.id, { open: t.open === false });
+function deleteTable(t) {
+  confirmDlg('Excluir esta mesa?', `“${t.title}” sai do mapa e os pedidos de vaga deixam de valer. Isso não pode ser desfeito.`, 'Excluir mesa', async () => {
+    if (S.sel === t.id) S.sel = null;
+    for (const p of Object.values(S.pedidos)) if (p.mesaId === t.id) await del('pedidos', p.id);
+    if (await del('mesas', t.id)) toast('Mesa excluída.');
+  });
+}
+
+/* formulário de mesa */
+const blankDraft = () => ({ id: null, title: '', system: 'D&D 5e', systemOther: '', kind: 'rec', date: '', time: '20:00', dows: [5], dur: 4, freq: 'w', modality: 'presencial', place: '', address: '', addrLabel: '', lat: null, lng: null, platform: '', slots: 4, novice: false, styles: [], desc: '', open: true });
+function openTableForm(t) {
+  if (!me()) return;
+  if (t) { const d = Object.assign(blankDraft(), clone(t)); if (!t.dows) d.dows = t.dow != null ? [+t.dow] : [5]; d.dur = t.dur || 4; if (!SYSTEMS.includes(d.system)) { d.systemOther = d.system; d.system = 'Outro'; } S.draft = d; }
+  else if (!S.draft) S.draft = blankDraft();
+  S.geoRes = []; renderTableForm();
+}
+function renderTableForm(keep) {
+  const d = S.draft; const pres = d.modality !== 'online', onl = d.modality !== 'presencial';
+  const seg = (name, opts, val) => `<div class="seg" role="group">${opts.map(o => `<button type="button" data-act="dseg" data-n="${name}" data-v="${o[0]}" aria-pressed="${String(val) === String(o[0])}">${o[1]}</button>`).join('')}</div>`;
+  openModal(`
+   <h2>${d.id ? 'Editar mesa' : 'Inscrever uma mesa'}</h2>
+   <div class="field"><label for="tf-title">Nome da aventura</label><input class="inp" id="tf-title" maxlength="80" value="${esc(d.title)}" placeholder="Ex.: A Cripta do Rei Esquecido" autofocus></div>
+   <div class="grid2"><div class="field"><label for="tf-system">Sistema</label><select class="inp" id="tf-system">${SYSTEMS.map(s => `<option ${d.system === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
+   <div class="field"><label for="tf-slots">Vagas para jogadores</label><input class="inp" id="tf-slots" type="number" min="1" max="12" value="${d.slots}"></div></div>
+   ${d.system === 'Outro' ? `<div class="field"><label for="tf-sysother">Qual sistema?</label><input class="inp" id="tf-sysother" maxlength="40" value="${esc(d.systemOther)}"></div>` : ''}
+   <div class="field"><span class="lbl">Quando é jogada</span>${seg('kind', [['rec', 'Campanha recorrente'], ['single', 'Sessão única']], d.kind)}</div>
+   ${d.kind === 'single' ? `<div class="grid2"><div class="field"><label for="tf-date">Data</label><input class="inp" id="tf-date" type="date" value="${esc(d.date)}"></div><div class="field"><label for="tf-time">Horário</label><input class="inp" id="tf-time" type="time" value="${esc(d.time)}"></div></div>`
+      : `<div class="field"><span class="lbl">Dias da semana (escolha um ou mais)</span><div class="tags">${DAYS_LONG.map((n, i) => `<button type="button" class="chip" aria-pressed="${d.dows.includes(i)}" data-act="ddow" data-v="${i}">${DAYS[i]}</button>`).join('')}</div></div>
+   <div class="field"><label for="tf-time">Horário (o mesmo em todos os dias)</label><input class="inp" id="tf-time" type="time" value="${esc(d.time)}" style="max-width:200px"></div>
+   <div class="field"><span class="lbl">Frequência</span>${seg('freq', [['w', 'Semanal'], ['q', 'Quinzenal'], ['m', 'Mensal']], d.freq)}</div>`}
+   <div class="field" style="max-width:260px"><label for="tf-dur">Duração de cada sessão</label><select class="inp" id="tf-dur">${[2, 3, 4, 5, 6, 8].map(h => `<option value="${h}" ${+d.dur === h ? 'selected' : ''}>${h} horas</option>`).join('')}</select></div>
+   <div class="field"><span class="lbl">Modalidade</span>${seg('modality', [['presencial', 'Presencial'], ['online', 'Online'], ['hibrido', 'Híbrido']], d.modality)}</div>
+   ${pres ? `<div class="field"><label for="tf-place">Nome do local</label><input class="inp" id="tf-place" maxlength="90" value="${esc(d.place)}" placeholder="Ex.: Ludus Café, Loja Guilda do Dado, casa do Thiago"></div>
+   <div class="field"><label for="tf-addr">Endereço</label><div class="addr"><input class="inp" id="tf-addr" maxlength="160" value="${esc(d.address)}" placeholder="Rua, número, bairro e cidade" autocomplete="street-address"><button type="button" class="btn secondary" id="geoBtn" data-act="geo">${ic('search', 's14')}Localizar</button></div>
+     <span class="hint">Se a mesa é na casa de alguém, use um ponto de encontro público ou só o bairro. O endereço aparece para todos os usuários.</span></div>
+   <div class="ares" id="ares">${geoResHTML()}</div>
+   <div class="field"><div id="mini" aria-label="Mapa para conferir e ajustar o local"></div>
+     <div class="row wrap"><span class="hint sp" id="astat">${astatText()}</span><button type="button" class="btn ghost sm" data-act="gpsT">${ic('navigation', 's14')}Usar onde estou</button></div></div>` : ''}
+   ${onl ? `<div class="field"><label for="tf-plat">Plataforma</label><input class="inp" id="tf-plat" maxlength="60" value="${esc(d.platform)}" placeholder="Discord, Roll20, Foundry, Meet..."></div>` : ''}
+   <div class="field"><span class="lbl">Estilo de jogo</span><div class="tags">${STYLES.map(s => `<button type="button" class="chip" aria-pressed="${d.styles.includes(s)}" data-act="dstyle" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>
+   <button type="button" class="switch" data-act="dnovice" aria-pressed="${d.novice}"><span class="tr"></span><span><b>Aceita iniciantes</b><br><span class="small muted">Quem nunca jogou também pode pedir vaga.</span></span></button>
+   <div class="field"><label for="tf-desc">Sobre a aventura</label><textarea class="inp" id="tf-desc" maxlength="600" placeholder="Tom, ambientação, o que os jogadores precisam levar...">${esc(d.desc)}</textarea></div>
+   <div class="mfoot"><button class="btn secondary" data-act="mclose">Cancelar</button><button class="btn primary" data-act="saveT">${d.id ? 'Salvar alterações' : 'Inscrever mesa'}</button></div>`, { keepScroll: keep, onClose: () => { S.draft = null; } });
+  if (pres) initMini();
+}
+const astatText = () => { const d = S.draft; return d.lat != null ? `${ic('circle-check', 's14')} Local marcado${d.addrLabel ? ': ' + esc(d.addrLabel.length > 90 ? d.addrLabel.slice(0, 90) + '…' : d.addrLabel) : '. Arraste o marcador para ajustar.'}` : 'Digite o endereço e toque em Localizar, ou toque no mapa para marcar.'; };
+function geoResHTML() { return S.geoRes.map((r, i) => `<button type="button" data-act="geopick" data-i="${i}" aria-pressed="${S.draft && S.draft.lat === r.lat && S.draft.lng === r.lng}">${ic('map-pin', 's14')}<span>${esc(r.label)}</span></button>`).join(''); }
+function initMini() {
+  const el = $('#mini'); if (!el || typeof L === 'undefined') return; const d = S.draft; const has = d.lat != null; const ml = myLoc();
+  const m = L.map(el, { attributionControl: false }).setView(has ? [d.lat, d.lng] : ml ? [ml.lat, ml.lng] : [-14.2, -51.9], has ? 17 : ml ? 13 : 4);
+  L.tileLayer(TILES, { maxZoom: 19 }).addTo(m); L.control.attribution({ prefix: false }).addAttribution(ATTR).addTo(m);
+  let mk = null;
+  const setMk = (la, lo) => { if (!mk) { mk = L.marker([la, lo], { draggable: true, icon: pinIcon('', '') }).addTo(m); mk.on('dragend', () => { const p = mk.getLatLng(); d.lat = p.lat; d.lng = p.lng; d.addrLabel = ''; $('#astat').innerHTML = astatText(); }); } else mk.setLatLng([la, lo]); };
+  if (has) setMk(d.lat, d.lng);
+  m.on('click', e => { d.lat = e.latlng.lat; d.lng = e.latlng.lng; d.addrLabel = ''; setMk(d.lat, d.lng); $('#astat').innerHTML = astatText(); });
+  S.mini = m; S.miniSet = (la, lo, z) => { if (S.mini !== m) return; setMk(la, lo); m.setView([la, lo], z || 17, { animate: false }); };
+  setTimeout(() => { if (S.mini === m) m.invalidateSize(); }, 60);
+}
+function readDraft() {
+  const d = S.draft; if (!d) return; const g = id => { const e = $('#' + id); return e ? e.value : null; }; let v;
+  if ((v = g('tf-title')) != null) d.title = v; if ((v = g('tf-system')) != null) d.system = v; if ((v = g('tf-sysother')) != null) d.systemOther = v;
+  if ((v = g('tf-slots')) != null) d.slots = clamp(parseInt(v, 10) || 1, 1, 12); if ((v = g('tf-date')) != null) d.date = v; if ((v = g('tf-time')) != null) d.time = v;
+  if ((v = g('tf-dur')) != null) d.dur = +v; if ((v = g('tf-place')) != null) d.place = v; if ((v = g('tf-addr')) != null) d.address = v;
+  if ((v = g('tf-plat')) != null) d.platform = v; if ((v = g('tf-desc')) != null) d.desc = v;
+}
+async function doGeocode() {
+  readDraft(); const d = S.draft; const q = d.address.trim();
+  if (q.length < 5) { toast('Digite o endereço com rua, número e cidade.', 'bad'); return; }
+  const btn = $('#geoBtn'); btn.disabled = true; btn.innerHTML = `${ic('loader-circle', 's14 spin')}Buscando`;
+  try {
+    S.geoRes = await geocode(q);
+    if (!S.geoRes.length) { $('#ares').innerHTML = `<p class="hint" style="color:var(--bad)">Não encontrei esse endereço. Confira a grafia, inclua a cidade, ou toque no mapa para marcar o local.</p>`; }
+    else { $('#ares').innerHTML = geoResHTML(); pickGeo(0); }
+  } catch (e) { console.error(e); $('#ares').innerHTML = `<p class="hint" style="color:var(--bad)">A busca de endereço não respondeu agora. Tente de novo em instantes ou toque no mapa para marcar o local.</p>`; }
+  btn.disabled = false; btn.innerHTML = `${ic('search', 's14')}Localizar`;
+}
+function pickGeo(i) {
+  const r = S.geoRes[i]; if (!r) return; const d = S.draft; d.lat = r.lat; d.lng = r.lng; d.addrLabel = r.label;
+  if (S.miniSet) S.miniSet(r.lat, r.lng, 17); $('#astat').innerHTML = astatText(); $('#ares').innerHTML = geoResHTML();
+}
+function toMin(t) { const m = /^(\d+):(\d+)/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+function daysOf(t) { return t.kind === 'rec' ? (t.dows && t.dows.length ? t.dows : t.dow != null ? [t.dow] : []).map(Number) : (t.date ? [new Date(t.date + 'T12:00').getDay()] : []); }
+function conflicts(item, selfId) {
+  const s1 = toMin(item.time); if (s1 == null) return []; const e1 = s1 + (item.dur || 4) * 60;
+  return allTables().filter(t => t.owner === S.uid && t.id !== selfId && isActive(t) && t.open !== false).filter(t => {
+    const s2 = toMin(t.time); if (s2 == null) return false; const e2 = s2 + (t.dur || 4) * 60;
+    if (!(s1 < e2 && s2 < e1)) return false;
+    if (item.kind === 'single' && t.kind === 'single') return item.date === t.date;
+    const d2 = daysOf(t); return daysOf(item).some(x => d2.includes(x));
+  });
+}
+function saveDraft(force) {
+  readDraft(); const d = S.draft; const sys = d.system === 'Outro' ? d.systemOther.trim() : d.system;
+  const err = m => { toast(m, 'bad'); };
+  if (d.title.trim().length < 3) return err('Dê um nome à aventura (mínimo 3 letras).');
+  if (!sys) return err('Informe o sistema da mesa.');
+  if (d.kind === 'single' && !d.date) return err('Escolha a data da sessão.');
+  if (d.kind === 'rec' && !d.dows.length) return err('Escolha pelo menos um dia da semana.');
+  if (!d.time) return err('Informe o horário.');
+  if (d.modality !== 'online' && d.lat == null) return err('Digite o endereço e toque em Localizar, ou marque o ponto no mapa.');
+  const id = d.id || ('t' + uid8()); const old = d.id ? (S.mesas[d.id] || {}) : {};
+  const item = { owner: S.uid, title: d.title.trim(), system: sys, kind: d.kind, date: d.kind === 'single' ? d.date : null, time: d.time || '', dows: d.kind === 'rec' ? d.dows.slice().sort((a, b) => a - b) : null, dur: +d.dur || 4, freq: d.kind === 'rec' ? d.freq : null, modality: d.modality, place: d.modality !== 'online' ? d.place.trim() : '', address: d.modality !== 'online' ? d.address.trim() : '', addrLabel: d.modality !== 'online' ? (d.addrLabel || '') : '', lat: d.modality !== 'online' ? d.lat : null, lng: d.modality !== 'online' ? d.lng : null, platform: d.modality !== 'presencial' ? d.platform.trim() : '', slots: d.slots, novice: !!d.novice, styles: d.styles.slice(), desc: d.desc.trim(), open: d.open !== false, createdAt: old.createdAt || Date.now(), updatedAt: Date.now() };
+  if (!force) {
+    const c = conflicts(item, d.id);
+    if (c.length) {
+      openModal(`<div class="row" style="gap:12px;align-items:flex-start"><span class="tico" style="background:var(--warn-soft);color:var(--warn)">${ic('triangle-alert', 's20')}</span><div><h2>Horário repetido</h2><p class="muted" style="margin-top:6px">Você já tem ${c.length > 1 ? 'mesas' : 'uma mesa'} no mesmo dia e horário:</p></div></div>
+      <div class="stack" style="gap:8px">${c.map(t => `<div class="req"><div class="sp"><b>${esc(t.title)}</b><div class="small muted">${esc(whenText(t))} · ${t.dur || 4} h</div></div></div>`).join('')}</div>
+      <p class="muted small">Você pode salvar assim mesmo, por exemplo se as mesas alternam de semana, ou voltar e mudar o horário.</p>
+      <div class="mfoot"><button class="btn secondary" data-act="backform">Voltar e ajustar</button><button class="btn primary" data-act="forcesave">Salvar assim mesmo</button></div>`);
+      return;
+    }
+  }
+  const wasNew = !d.id; const p = me();
+  if (!(p.roles || {}).n) { const np = clone(p); delete np.id; np.roles = Object.assign({}, np.roles, { n: true }); put('profiles', S.uid, np); }
+  put('mesas', id, item).then(ok => { if (!ok) return; S.draft = null; closeModalSilently(); toast(wasNew ? 'Mesa inscrita. Já aparece no mapa.' : 'Mesa atualizada.'); go('map'); setTimeout(() => selectTable(id), 120); });
+}
+
+/* ================= amigos e mensagens ================= */
+function addFriend(u) {
+  const st = friendState(u);
+  if (st === 'received') { const d = S.amizades.find(x => x.from === u && x.to === S.uid); if (d) upd('amizades', d.id, { status: 'accepted' }).then(ok => ok && toast(`Agora você e ${nameOf(u).split(' ')[0]} são amigos.`)); return; }
+  if (st) return;
+  put('amizades', S.uid + '_' + u, { from: S.uid, to: u, users: [S.uid, u], status: 'pending', at: Date.now() }).then(ok => ok && toast('Pedido de amizade enviado.'));
+}
+function removeFriend(u) { confirmDlg('Desfazer amizade?', `Você e ${nameOf(u)} deixam de ver as mesas um do outro na aba Amigos.`, 'Desfazer', () => { S.amizades.filter(d => d.users.includes(u)).forEach(d => del('amizades', d.id)); }); }
+function ignoreReq(u) { S.amizades.filter(d => d.from === u && d.to === S.uid).forEach(d => del('amizades', d.id)); }
+const allMsgs = () => S.mensagens.slice().sort((a, b) => a.ts - b.ts);
+const lastRead = () => S.leitura.lastRead || {};
+function threads() { const map = {}; for (const m of allMsgs()) { const peer = m.from === S.uid ? m.to : m.from; const th = map[peer] = map[peer] || { peer, last: m, unread: 0 }; th.last = m; if (m.from !== S.uid && m.ts > (lastRead()[peer] || 0)) th.unread++; } return Object.values(map).sort((a, b) => b.last.ts - a.last.ts); }
+const unreadTotal = () => threads().reduce((s, t) => s + t.unread, 0);
+function sendMsg(to, text, inv) {
+  text = (text || '').trim(); if (!text && !inv) return Promise.resolve(false);
+  const m = { from: S.uid, to, users: [S.uid, to], text: text.slice(0, 1000), ts: Date.now() }; if (inv) m.inv = inv;
+  return add('mensagens', m);
+}
+let readGuard = 0;
+function markRead(peer) {
+  const th = allMsgs().filter(m => m.from === peer); if (!th.length) return; const last = th[th.length - 1].ts;
+  const cur = lastRead(); if ((cur[peer] || 0) >= last || readGuard >= last) return; readGuard = last;
+  const doc = clone(S.leitura); delete doc.id; doc.lastRead = Object.assign({}, cur, { [peer]: last });
+  B.set('leitura', 'leitura', doc).catch(() => { });
+}
+function inviteDlg(u) {
+  const mine = allTables().filter(t => t.owner === S.uid && isActive(t));
+  if (!mine.length) { openModal(`<h2>Você ainda não tem mesas</h2><p class="muted">Inscreva uma mesa para poder convidar jogadores para ela.</p><div class="mfoot"><button class="btn secondary" data-act="mclose">Fechar</button><button class="btn primary" data-act="newT">Inscrever mesa</button></div>`); return; }
+  openModal(`<h2>Convidar ${esc(nameOf(u))}</h2><p class="muted">Escolha a mesa. O convite vai como mensagem e a pessoa pode pedir a vaga direto.</p><div class="stack" style="gap:8px">${mine.map(t => `<button class="tcard" data-act="sendinv" data-u="${esc(u)}" data-k="${esc(t.id)}"><span class="tico">${ic('scroll-text', 's20')}</span><span class="tmain"><b>${esc(t.title)}</b><span class="tsub">${esc(t.system)} · ${esc(whenText(t))}</span></span></button>`).join('')}</div><div class="mfoot"><button class="btn secondary" data-act="mclose">Cancelar</button></div>`);
+}
+
+/* ================= navegação ================= */
+const NAV = [['map', 'Mapa', 'map'], ['players', 'Jogadores', 'dices'], ['friends', 'Amigos', 'users'], ['chat', 'Mensagens', 'message-circle'], ['me', 'Eu', 'circle-user-round']];
+function renderNav() {
+  $('#nav').innerHTML = `<a class="brand" href="../../" title="Voltar ao site Aventuras Inacabadas"><img src="../../favicon.png" alt="Aventuras Inacabadas"></a>` + NAV.map(n => {
+    let b = 0; if (n[0] === 'chat') b = unreadTotal(); if (n[0] === 'friends') b = incoming().length; if (n[0] === 'me') b = myPending();
+    return `<button class="nv" data-act="nav" data-v="${n[0]}" ${S.view === n[0] ? 'aria-current="page"' : ''}>${ic(n[2])}<span>${n[1]}</span>${b ? `<span class="dot">${b}</span>` : ''}</button>`;
+  }).join('');
+}
+function myPending() { return allTables().filter(t => t.owner === S.uid && isActive(t)).reduce((s, t) => s + roster(t).pending.length, 0); }
+function go(v) {
+  S.view = v; const isMap = v === 'map';
+  $('#page').hidden = isMap; $('#panel').hidden = !isMap; $('.ctrls').hidden = !isMap;
+  if (isMap) { renderBanner(); requestAnimationFrame(() => { map.invalidateSize(); syncMarkers(); }); }
+  else { $('#banner').innerHTML = ''; renderPage(true); }
+  renderNav();
+}
+function refresh() {
+  renderNav();
+  if (S.view === 'map') { renderChips(); renderList(); syncMarkers(); renderBanner(); }
+  else renderPage(false);
+}
+function renderPage(fresh) {
+  const p = $('#page');
+  if (S.view === 'players') p.innerHTML = pagePlayers();
+  else if (S.view === 'friends') { if (fresh || !$('#fsearch')) p.innerHTML = pageFriends(); else { $('#fmain').innerHTML = friendsMain(); $('#fres').innerHTML = friendsResults(); } }
+  else if (S.view === 'chat') { if (fresh || !$('#chatroot')) p.innerHTML = pageChat(); else refreshChat(); }
+  else if (S.view === 'me') { if (fresh) S.pd = null; if (fresh || !$('#meroot')) p.innerHTML = pageMe(); else if (S.tab !== 'perfil') $('#mebody').innerHTML = meBody(); }
+  if (fresh) p.scrollTop = 0;
+  if (S.view === 'chat') afterChat();
+}
+
+/* ---- jogadores ---- */
+function pageHead(t, sub, extra) { return `<div class="ph"><div class="sp"><h1>${t}</h1><p>${sub}</p></div>${extra || ''}</div>`; }
+function playersList() {
+  const f = S.pf;
+  return Object.keys(S.profiles).filter(u => {
+    const p = S.profiles[u]; if (u === S.uid || !(p.roles || {}).p || p.lookingForGame === false) return false;
+    const sy = p.systems || {};
+    if (f.sys && !sy[f.sys]) return false;
+    if (f.lvl) { const need = +f.lvl; if (f.sys) { if (sy[f.sys] < need) return false; } else if (!Object.values(sy).some(l => l >= need)) return false; }
+    if (f.style && !(p.styles || []).includes(f.style)) return false;
+    if (f.day !== '' && !(p.avail || []).some(a => a.startsWith(f.day + '-'))) return false;
+    return true;
+  }).sort((a, b) => { const pa = S.profiles[a], pb = S.profiles[b]; const da = distOf(pa.lat, pa.lng), db = distOf(pb.lat, pb.lng); if (da != null && db != null) return da - db; return nameOf(a).localeCompare(nameOf(b), 'pt'); });
+}
+function weekHTML(av) { av = av || []; return `<div class="week">${DAYS.map((d, i) => `<div title="${DAYS_LONG[i]}"><span>${d[0]}</span>${PERIODS.map(p => `<i class="${av.includes(i + '-' + p[0]) ? 'on' : ''}"></i>`).join('')}</div>`).join('')}</div>`; }
+function playerCard(u) {
+  const p = S.profiles[u], d = distOf(p.lat, p.lng), fs = friendState(u), fr = fs === 'friends'; const sy = p.systems || {};
+  return `<article class="card pcard"><div class="person">${avatar(u, 48)}<div><b>${esc(p.name)}</b><span class="small muted">${d != null ? 'a ' + fmtKm(d) : 'Localização não informada'}</span></div></div>
+   ${(fr || (p.roles || {}).n) ? `<div class="row wrap" style="margin-top:-6px">${fr ? `<span class="pill ok">${ic('check', 's14')}Amigo</span>` : ''}${(p.roles || {}).n ? `<span class="pill acc">Também narra</span>` : ''}</div>` : ''}
+   ${p.bio ? `<p class="muted" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(p.bio)}</p>` : ''}
+   ${Object.keys(sy).length ? `<div class="syslist">${Object.keys(sy).map(k => `<span class="sys">${esc(k)}${lvBars(sy[k])}</span>`).join('')}</div>` : ''}
+   ${(p.styles || []).length ? `<div class="tags">${p.styles.map(s => `<span class="tag">${esc(s)}</span>`).join('')}</div>` : ''}
+   <div><div class="lbl" style="margin-bottom:6px">Disponibilidade</div>${weekHTML(p.avail)}</div>
+   <div class="row wrap" style="margin-top:auto"><button class="btn sm primary" data-act="invite" data-u="${esc(u)}">${ic('send', 's14')}Convidar</button><button class="btn sm secondary" data-act="msg" data-u="${esc(u)}">${ic('message-circle', 's14')}Mensagem</button>${fr ? '' : fs === 'sent' ? `<span class="small muted">Pedido enviado</span>` : `<button class="btn sm ghost" data-act="friend" data-u="${esc(u)}">${ic('user-plus', 's14')}${fs === 'received' ? 'Aceitar amizade' : 'Adicionar'}</button>`}</div></article>`;
+}
+function pagePlayers() {
+  const l = playersList(), f = S.pf; const used = new Set(); Object.values(S.profiles).forEach(p => Object.keys(p.systems || {}).forEach(k => used.add(k)));
+  const sel = (id, label, opts, val) => `<select class="chip" id="${id}" aria-label="${label}"><option value="">${label}</option>${opts.map(o => `<option value="${esc(o[0])}" ${String(val) === String(o[0]) ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
+  return `<div class="pw" id="playersroot">${pageHead('Jogadores', 'Quem está procurando mesa. Filtre por sistema, nível, estilo e dia da semana, e convide para a sua mesa.')}
+   <div class="chips" style="flex-wrap:wrap">${sel('pf-sys', 'Qualquer sistema', [...used].sort().map(s => [s, s]), f.sys)}${sel('pf-lvl', 'Qualquer nível', [[1, 'A partir de iniciante'], [2, 'A partir de intermediário'], [3, 'Só avançado']], f.lvl)}${sel('pf-style', 'Qualquer estilo', STYLES.map(s => [s, s]), f.style)}${sel('pf-day', 'Qualquer dia', DAYS_LONG.map((n, i) => [i, n]), f.day)}${(f.sys || f.lvl || f.style || f.day !== '') ? `<button class="chip" data-act="clearpf">Limpar</button>` : ''}</div>
+   ${l.length ? `<div class="pgrid">${l.map(playerCard).join('')}</div>` : `<div class="empty card"><span class="eic">${ic('users', 's24')}</span><b>Nenhum jogador com esse perfil</b><p>Tente remover um filtro. Jogadores aparecem aqui quando ativam “aceito convites” no perfil.</p></div>`}</div>`;
+}
+
+/* ---- amigos ---- */
+function friendActivity() { return allTables().filter(isActive).map(t => ({ t, fr: friendsIn(t) })).filter(x => x.fr.length); }
+function friendsMain() {
+  const inc = incoming(), fl = friendIds(), act = friendActivity(); let h = '';
+  if (inc.length) h += `<section class="sect"><h3>Pedidos de amizade</h3><div class="stack" style="gap:8px">${inc.map(u => `<div class="card row">${avatar(u, 40)}<div class="sp person"><div><b>${esc(nameOf(u))}</b></div></div><button class="btn sm primary" data-act="friend" data-u="${esc(u)}">Aceitar</button><button class="btn sm ghost" data-act="ignorereq" data-u="${esc(u)}">Ignorar</button></div>`).join('')}</div></section>`;
+  h += `<section class="sect"><h3>O que seus amigos estão jogando</h3>${act.length ? `<div class="pgrid">${act.map(({ t, fr }) => { const r = roster(t), left = seatsLeft(t); const others = [t.owner].concat(r.ok).filter((u, i, a) => a.indexOf(u) === i); return `<article class="card pcard"><div class="row wrap">${avs(fr, 28)}<span class="small" style="font-weight:600;color:var(--ok)">${fr.map(u => esc(nameOf(u).split(' ')[0])).join(', ')} ${fr.length > 1 ? 'estão' : 'está'} nesta mesa</span></div>
+    <div><b style="font-size:16px">${esc(t.title)}</b><div class="muted small">${esc(t.system)} · ${esc(whenText(t))}</div></div>
+    <div class="row wrap"><span class="small muted">Na mesa:</span>${others.map(u => `<span class="row" style="gap:6px">${avatar(u, 24)}<span class="small">${esc(nameOf(u).split(' ')[0])}${u === t.owner ? ' <span class="muted">(narra)</span>' : ''}</span></span>`).join('')}</div>
+    <div class="row"><span class="pill ${left ? 'ok' : 'warn'}">${left ? left + (left === 1 ? ' vaga' : ' vagas') : 'Lotada'}</span><span class="sp"></span><button class="btn sm secondary" data-act="sel" data-k="${esc(t.id)}">Ver no mapa</button></div></article>`; }).join('')}</div>`
+    : `<div class="empty card"><span class="eic">${ic('swords', 's24')}</span><b>${fl.length ? 'Seus amigos ainda não estão em nenhuma mesa' : 'Você ainda não tem amigos por aqui'}</b><p>${fl.length ? 'Quando um amigo narrar ou entrar em uma mesa, ela aparece aqui.' : 'Adicione jogadores e narradores para ver onde eles estão jogando.'}</p></div>`}</section>`;
+  h += `<section class="sect"><h3>Seus amigos (${fl.length})</h3>${fl.length ? `<div class="stack" style="gap:8px">${fl.map(u => { const nar = allTables().filter(t => t.owner === u && isActive(t)).length, inn = allTables().filter(t => isActive(t) && roster(t).ok.includes(u)).length; return `<div class="card row">${avatar(u, 40)}<div class="sp person"><div><b>${esc(nameOf(u))}</b><span class="small muted">${nar ? `Narra ${nar} ${nar > 1 ? 'mesas' : 'mesa'}` : ''}${nar && inn ? ' · ' : ''}${inn ? `Joga em ${inn} ${inn > 1 ? 'mesas' : 'mesa'}` : ''}${!nar && !inn ? 'Sem mesa no momento' : ''}</span></div></div><button class="iconbtn" data-act="msg" data-u="${esc(u)}" aria-label="Enviar mensagem">${ic('message-circle')}</button><button class="iconbtn" data-act="unfriend" data-u="${esc(u)}" aria-label="Desfazer amizade">${ic('user-minus')}</button></div>`; }).join('')}</div>` : `<p class="muted">Nenhum amigo ainda.</p>`}</section>`;
+  return h;
+}
+function friendsResults() {
+  const q = S.fq.trim().toLowerCase();
+  const l = Object.keys(S.profiles).filter(u => u !== S.uid && !isFriend(u) && (!q || nameOf(u).toLowerCase().includes(q))).slice(0, 12);
+  if (!l.length) return `<p class="muted">Ninguém encontrado.</p>`;
+  return `<div class="stack" style="gap:8px">${l.map(u => { const fs = friendState(u); return `<div class="card row">${avatar(u, 40)}<div class="sp person"><div><b>${esc(nameOf(u))}</b><span class="small muted">${[(S.profiles[u].roles || {}).n ? 'Narrador' : '', (S.profiles[u].roles || {}).p ? 'Jogador' : ''].filter(Boolean).join(' e ')}</span></div></div>${fs === 'sent' ? `<span class="small muted">Pedido enviado</span>` : `<button class="btn sm secondary" data-act="friend" data-u="${esc(u)}">${ic('user-plus', 's14')}${fs === 'received' ? 'Aceitar' : 'Adicionar'}</button>`}</div>`; }).join('')}</div>`;
+}
+function pageFriends() {
+  return `<div class="pw">${pageHead('Amigos', 'Veja o que sua turma está jogando e quem mais está nas mesas dela.')}
+  <div id="fmain" class="stack" style="gap:28px">${friendsMain()}</div>
+  <section class="sect"><h3>Encontrar pessoas</h3><div class="search">${ic('search')}<input class="inp" id="fsearch" style="padding-left:42px" placeholder="Buscar por nome" value="${esc(S.fq)}" autocomplete="off"></div><div id="fres">${friendsResults()}</div></section></div>`;
+}
+
+/* ---- mensagens ---- */
+function chatListHTML() {
+  const th = threads();
+  return th.length ? th.map(t => `<button class="cl" data-act="openchat" data-u="${esc(t.peer)}" ${S.chat === t.peer ? 'aria-current="true"' : ''}>${avatar(t.peer, 44)}<div><b>${esc(nameOf(t.peer))}</b><span class="pv">${t.last.from === S.uid ? 'Você: ' : ''}${esc(t.last.inv ? 'Convite para uma mesa' : t.last.text)}</span></div>${t.unread ? `<span class="un">${t.unread}</span>` : ''}</button>`).join('') : `<div class="empty"><span class="eic">${ic('message-circle', 's24')}</span><b>Nenhuma conversa</b><p>Combine jogos com narradores e jogadores.</p></div>`;
+}
+function bubbleHTML(m) {
+  const mine = m.from === S.uid; const tm = new Date(m.ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (m.inv) {
+    const t = getT(m.inv.id);
+    return `<div class="invc ${mine ? 'mine' : ''}"><span class="lbl">${mine ? 'Você convidou' : 'Convite para mesa'}</span><b>${esc(t ? t.title : m.inv.title)}</b>${t ? `<span class="small muted">${esc(t.system)} · ${esc(whenText(t))}</span><button class="btn sm primary" data-act="sel" data-k="${esc(t.id)}">Ver mesa</button>` : `<span class="small muted">Esta mesa não existe mais.</span>`}<span class="small muted">${tm}</span></div>`;
+  }
+  return `<div class="bub ${mine ? 'mine' : ''}">${esc(m.text)}<time>${tm}</time></div>`;
+}
+const thread = () => allMsgs().filter(m => (m.from === S.uid && m.to === S.chat) || (m.from === S.chat && m.to === S.uid));
+function pageChat() {
+  return `<div id="chatroot" class="chat ${S.chat ? 'has-peer' : ''}" style="height:100%">
+   <section class="clist"><header><h1>Mensagens</h1><button class="btn sm secondary" data-act="newchat">${ic('square-pen', 's14')}Nova</button></header><div class="cl-items" id="cl-items">${chatListHTML()}</div></section>
+   <section class="cthread" id="cthread">${S.chat ? threadShell() : `<div class="empty" style="margin:auto"><span class="eic">${ic('messages-square', 's24')}</span><b>Escolha uma conversa</b><p>Ou comece uma nova para combinar uma mesa.</p></div>`}</section></div>`;
+}
+function threadShell() {
+  const u = S.chat; const fs = friendState(u);
+  return `<header><button class="iconbtn" data-act="chatback" aria-label="Voltar">${ic('chevron-left')}</button>${avatar(u, 40)}<div class="sp person"><div><b>${esc(nameOf(u))}</b><span class="small muted">${fs === 'friends' ? 'Amigo' : ''}</span></div></div>${fs === 'friends' || fs === 'sent' ? '' : `<button class="btn sm secondary" data-act="friend" data-u="${esc(u)}">${ic('user-plus', 's14')}Adicionar</button>`}<button class="btn sm secondary" data-act="invite" data-u="${esc(u)}">${ic('send', 's14')}Convidar</button></header>
+  <div id="msgs">${thread().map(bubbleHTML).join('') || `<p class="muted small" style="margin:auto">Diga oi e combine o jogo.</p>`}</div>
+  <form class="composer" id="composer"><textarea id="mtext" rows="1" maxlength="1000" placeholder="Escreva uma mensagem" aria-label="Mensagem"></textarea><button class="btn primary" type="submit" aria-label="Enviar">${ic('send')}</button></form>`;
+}
+function refreshChat() {
+  const r = $('#chatroot'); if (!r) return; $('#cl-items').innerHTML = chatListHTML();
+  if (S.chat) { const box = $('#msgs'); if (box) { const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80; box.innerHTML = thread().map(bubbleHTML).join('') || `<p class="muted small" style="margin:auto">Diga oi e combine o jogo.</p>`; if (near) box.scrollTop = box.scrollHeight; } }
+  afterChat();
+}
+function afterChat() { if (S.chat && S.view === 'chat') markRead(S.chat); }
+function openChat(u) {
+  S.chat = u; readGuard = 0;
+  if (S.view !== 'chat') go('chat');
+  else { $('#chatroot').classList.add('has-peer'); $('#cthread').innerHTML = threadShell(); $('#cl-items').innerHTML = chatListHTML(); }
+  const b = $('#msgs'); if (b) b.scrollTop = b.scrollHeight;
+  const ta = $('#mtext'); if (ta && !mobile()) ta.focus();
+  markRead(u);
+}
+function newChatDlg() {
+  const ppl = Object.keys(S.profiles).filter(u => u !== S.uid).sort((a, b) => (isFriend(b) - isFriend(a)) || nameOf(a).localeCompare(nameOf(b), 'pt'));
+  openModal(`<h2>Nova conversa</h2><div class="stack" style="gap:8px">${ppl.length ? ppl.map(u => `<button class="cl" style="border:1px solid var(--line);border-radius:12px" data-act="openchat" data-u="${esc(u)}">${avatar(u, 40)}<div><b>${esc(nameOf(u))}</b><span class="pv">${isFriend(u) ? 'Amigo' : [(S.profiles[u].roles || {}).n ? 'Narrador' : '', (S.profiles[u].roles || {}).p ? 'Jogador' : ''].filter(Boolean).join(' e ')}</span></div></button>`).join('') : `<p class="muted">Ainda não há outras pessoas na Bússola.</p>`}</div><div class="mfoot"><button class="btn secondary" data-act="mclose">Fechar</button></div>`);
+}
+
+/* ---- eu ---- */
+function ensurePd() { if (!S.pd) { S.pd = clone(me()); delete S.pd.id; } const d = S.pd; d.roles = d.roles || {}; d.systems = d.systems || {}; d.styles = d.styles || []; d.avail = d.avail || []; return d; }
+function pageMe() {
+  const p = me() || {}; const mt = allTables().filter(t => t.owner === S.uid).length; const ms = Object.values(S.pedidos).filter(x => x.uid === S.uid).length;
+  const tabs = [['perfil', 'Perfil'], ['mesas', 'Minhas mesas (' + mt + ')'], ['insc', 'Minhas inscrições (' + ms + ')']];
+  return `<div class="pw" id="meroot">${pageHead(esc(p.name || 'Meu perfil'), esc(S.user && S.user.email ? 'Conectado como ' + S.user.email : 'Seu perfil, suas mesas e os pedidos de vaga.'), `<button class="btn primary" data-act="newT">${ic('plus')}Inscrever mesa</button>`)}
+  <div class="ptabs" id="metabs">${tabs.map(t => `<button class="tab" role="tab" aria-selected="${S.tab === t[0]}" data-act="metab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div><div id="mebody">${meBody()}</div></div>`;
+}
+const meBody = () => S.tab === 'perfil' ? profileForm() : S.tab === 'mesas' ? myTablesHTML() : mySignupsHTML();
+function profileForm() {
+  const d = ensurePd(), r = d.roles; const sysOpts = SYSTEMS.filter(s => s !== 'Outro' && !d.systems[s]);
+  return `<form id="pform" class="stack" style="gap:24px;max-width:720px" autocomplete="off">
+  <section class="card stack"><div class="field"><label for="pf-name">Nome de jogador</label><input class="inp" id="pf-name" maxlength="40" value="${esc(d.name)}"></div>
+   <div class="row wrap"><button type="button" class="btn secondary sm" data-act="gps">${ic('navigation', 's14')}Usar a localização do celular</button><button type="button" class="btn secondary sm" data-act="pickme">${ic('crosshair', 's14')}${d.lat != null ? 'Ajustar no mapa' : 'Marcar no mapa'}</button></div>
+   <span class="small muted">${d.lat != null ? 'Posição definida. ' : ''}Sua posição é guardada de forma aproximada (cerca de 1 km) e serve só para calcular a distância até as mesas.</span>
+   <div class="field"><label for="pf-bio">Sobre você</label><textarea class="inp" id="pf-bio" maxlength="240" placeholder="Seu jeito de jogar, o que busca numa mesa...">${esc(d.bio)}</textarea></div></section>
+  <section class="stack"><span class="lbl">Como você participa</span><div class="grid2"><button type="button" class="opt" data-act="role" data-r="n" aria-pressed="${!!r.n}">${ic('scroll-text')}<span><b>Narrador</b><span>Inscreve mesas e recebe pedidos de vaga.</span></span></button><button type="button" class="opt" data-act="role" data-r="p" aria-pressed="${!!r.p}">${ic('dices')}<span><b>Jogador</b><span>Procura mesa e pode ser convidado.</span></span></button></div></section>
+  ${r.p ? `<section class="card stack"><div><b style="font-size:16px">Perfil de jogador</b><p class="muted small">Isto aparece para os narradores na aba Jogadores.</p></div>
+   <button type="button" class="switch" data-act="looking" aria-pressed="${d.lookingForGame !== false}"><span class="tr"></span><span><b>Aceito ser chamado por narradores</b><br><span class="small muted">Desligue para sumir da lista de jogadores.</span></span></button>
+   <div class="field"><span class="lbl">Sistemas que sabe jogar</span><div class="stack" style="gap:8px">${Object.keys(d.systems).map(s => `<div class="req"><b class="sp">${esc(s)}</b><div class="seg">${[1, 2, 3].map(l => `<button type="button" data-act="syslv" data-s="${esc(s)}" data-l="${l}" aria-pressed="${d.systems[s] === l}">${LEVELS[l]}</button>`).join('')}</div><button type="button" class="iconbtn" data-act="sysrm" data-s="${esc(s)}" aria-label="Remover ${esc(s)}">${ic('x')}</button></div>`).join('') || '<p class="muted small">Nenhum sistema ainda.</p>'}</div>
+    ${sysOpts.length ? `<div class="row"><select class="inp" id="pf-addsys" aria-label="Adicionar sistema">${sysOpts.map(s => `<option>${esc(s)}</option>`).join('')}</select><button type="button" class="btn secondary" data-act="sysadd">${ic('plus', 's14')}Adicionar</button></div>` : ''}</div>
+   <div class="field"><span class="lbl">Estilo de jogo que prefere</span><div class="tags">${STYLES.map(s => `<button type="button" class="chip" aria-pressed="${d.styles.includes(s)}" data-act="pstyle" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>
+   <div class="field"><span class="lbl">Dias e horários disponíveis</span><div class="availgrid"><span></span>${DAYS.map(x => `<span style="text-align:center">${x}</span>`).join('')}${PERIODS.map(pe => `<span>${pe[1]}</span>${DAYS.map((x, i) => `<button type="button" data-act="avail" data-c="${i}-${pe[0]}" aria-pressed="${d.avail.includes(i + '-' + pe[0])}" aria-label="${DAYS_LONG[i]}, ${pe[1]}"></button>`).join('')}`).join('')}</div></div></section>` : ''}
+  <div class="row wrap"><button type="submit" class="btn primary">Salvar perfil</button><span class="sp"></span><button type="button" class="btn ghost" data-act="signout">${ic('log-out', 's14')}Sair da conta</button></div></form>`;
+}
+function readPf() { const d = ensurePd(); const g = id => { const e = $('#' + id); return e ? e.value : null; }; let v; if ((v = g('pf-name')) != null) d.name = v; if ((v = g('pf-bio')) != null) d.bio = v; }
+function rerenderPf() { readPf(); const y = $('#page').scrollTop; $('#mebody').innerHTML = profileForm(); $('#page').scrollTop = y; }
+function saveProfile() {
+  readPf(); const d = ensurePd(); const name = d.name.trim();
+  if (name.length < 2) { toast('Escolha um nome com pelo menos 2 letras.', 'bad'); return; }
+  if (!d.roles.n && !d.roles.p) { toast('Escolha ser narrador, jogador ou os dois.', 'bad'); return; }
+  const out = clone(d); out.name = name; out.updatedAt = Date.now(); if (out.lat != null) { out.lat = round2(out.lat); out.lng = round2(out.lng); }
+  put('profiles', S.uid, out).then(ok => { if (ok) { toast('Perfil salvo.'); S.pd = null; $('#page').querySelector('h1').textContent = name; } });
+}
+function myTablesHTML() {
+  const l = allTables().filter(t => t.owner === S.uid).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  if (!l.length) return `<div class="empty card"><span class="eic">${ic('scroll-text', 's24')}</span><b>Você ainda não inscreveu mesas</b><p>Marque uma mesa no mapa para os jogadores da sua região encontrarem. Você pode ter quantas quiser.</p><button class="btn primary" data-act="newT">${ic('plus')}Inscrever mesa</button></div>`;
+  return `<div class="stack">${l.map(t => { const r = roster(t), left = seatsLeft(t); return `<article class="card stack" style="gap:14px"><div class="row wrap"><div class="sp"><b style="font-size:17px">${esc(t.title)}</b><div class="muted small">${esc(t.system)} · ${esc(whenText(t))} · ${modLabel[t.modality]}${!isActive(t) ? ' · já aconteceu' : ''}</div></div>${t.open === false ? '<span class="pill bad">Inscrições fechadas</span>' : `<span class="pill ${left ? 'ok' : 'warn'}">${left ? left + (left === 1 ? ' vaga' : ' vagas') : 'Lotada'}</span>`}</div>
+   ${r.pending.length ? `<div class="sect"><h3>Aguardando resposta (${r.pending.length})</h3>${r.pending.map(u => `<div class="req">${avatar(u, 34)}<div class="sp person"><div><b>${esc(nameOf(u))}</b><span class="small muted">${playerBrief(u)}</span></div></div><button class="btn sm primary" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="1" ${left ? '' : 'disabled'}>Aceitar</button><button class="btn sm ghost" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="0">Recusar</button><button class="iconbtn" data-act="msg" data-u="${esc(u)}" aria-label="Mensagem">${ic('message-circle')}</button></div>`).join('')}</div>` : ''}
+   <div class="sect"><h3>Na mesa (${r.ok.length}/${t.slots})</h3>${r.ok.length ? `<div class="row wrap">${r.ok.map(u => `<span class="row req" style="padding:6px 8px 6px 6px;gap:8px">${avatar(u, 28)}<span>${esc(nameOf(u))}</span><button class="iconbtn" style="width:28px;height:28px" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="0" aria-label="Remover ${esc(nameOf(u))}">${ic('x', 's14')}</button></span>`).join('')}</div>` : `<p class="muted small">Ninguém confirmado ainda.</p>`}</div>
+   <div class="row wrap"><button class="btn sm secondary" data-act="sel" data-k="${esc(t.id)}">${ic('map-pin', 's14')}Ver no mapa</button><button class="btn sm secondary" data-act="editT" data-k="${esc(t.id)}">${ic('pencil', 's14')}Editar</button><button class="btn sm secondary" data-act="toggleOpen" data-k="${esc(t.id)}">${t.open === false ? 'Reabrir inscrições' : 'Fechar inscrições'}</button><span class="sp"></span><button class="btn sm danger" data-act="delT" data-k="${esc(t.id)}">${ic('trash-2', 's14')}Excluir</button></div></article>`; }).join('')}</div>`;
+}
+function mySignupsHTML() {
+  const l = allTables().filter(t => myStatus(t));
+  if (!l.length) return `<div class="empty card"><span class="eic">${ic('hand', 's24')}</span><b>Você ainda não pediu vaga em nenhuma mesa</b><p>Abra o mapa, escolha uma mesa e peça sua vaga.</p><button class="btn primary" data-act="nav" data-v="map">Abrir o mapa</button></div>`;
+  const lab = { in: ['ok', 'Confirmado'], pending: ['warn', 'Aguardando'], no: ['bad', 'Não aceito'] };
+  return `<div class="stack">${l.map(t => { const s = myStatus(t); return `<article class="card row wrap"><div class="sp"><b style="font-size:16px">${esc(t.title)}</b><div class="muted small">${esc(t.system)} · ${esc(whenText(t))} · narra ${esc(nameOf(t.owner))}</div></div><span class="pill ${lab[s][0]}">${lab[s][1]}</span><button class="btn sm secondary" data-act="sel" data-k="${esc(t.id)}">Ver mesa</button>${s !== 'no' ? `<button class="btn sm ghost" data-act="withdraw" data-k="${esc(t.id)}">${s === 'in' ? 'Sair' : 'Cancelar'}</button>` : ''}</article>`; }).join('')}</div>`;
+}
+
+/* ---- boas-vindas ---- */
+const ob = { name: '', n: false, p: true };
+function onboarding() {
+  openModal(`<div class="row" style="gap:14px"><img src="../../favicon.png" alt="" width="52" height="52" style="border-radius:12px"><div><h2>Bem-vindo à Bússola de Jogo</h2><p class="muted">Encontre mesas perto de você, ou monte a sua.</p></div></div>
+   <div class="field"><label for="ob-name">Como quer ser chamado?</label><input class="inp" id="ob-name" maxlength="40" value="${esc(ob.name)}" placeholder="Seu nome de jogador" autofocus></div>
+   <div class="field"><span class="lbl">Você é</span><div class="grid2"><button type="button" class="opt" data-act="obrole" data-r="n" aria-pressed="${ob.n}">${ic('scroll-text')}<span><b>Narrador</b><span>Quero inscrever mesas.</span></span></button><button type="button" class="opt" data-act="obrole" data-r="p" aria-pressed="${ob.p}">${ic('dices')}<span><b>Jogador</b><span>Quero achar mesa.</span></span></button></div><span class="small muted">Dá para ser os dois, e mudar depois. Vamos pedir a localização do celular para mostrar as mesas mais perto de você.</span></div>
+   <div class="mfoot"><button class="btn primary block" data-act="obsave">Entrar na Bússola</button></div>`, { lock: true, keepScroll: true });
+}
+function saveOnboarding() {
+  ob.name = ($('#ob-name') || {}).value || '';
+  if (ob.name.trim().length < 2) { toast('Escolha um nome com pelo menos 2 letras.', 'bad'); return; }
+  if (!ob.n && !ob.p) { toast('Escolha ser narrador, jogador ou os dois.', 'bad'); return; }
+  const prof = { name: ob.name.trim(), roles: { n: ob.n, p: ob.p }, bio: '', lookingForGame: true, systems: {}, styles: [], avail: [], createdAt: Date.now() };
+  put('profiles', S.uid, prof).then(ok => { if (!ok) return; modalLock = false; closeModalSilently(); toast('Perfil criado. Boa jornada!'); useMyLocation(); if (ob.p) setTimeout(() => toast('Complete seus sistemas e horários em Eu › Perfil.'), 2200); });
+}
+
+/* ================= eventos ================= */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act, d = b.dataset;
+  switch (a) {
+    case 'nav': go(d.v); break;
+    case 'sel': if (!M.hidden) closeModalSilently(); selectTable(d.k); break;
+    case 'back': S.sel = null; renderList(); syncMarkers(); if (mobile()) applySheet(); break;
+    case 'sheet': S.sheet = S.sheet === 'peek' ? 'open' : 'peek'; applySheet(); break;
+    case 'zin': map.zoomIn(); break; case 'zout': map.zoomOut(); break;
+    case 'locate': { const l = myLoc(); if (l) focusOn(l.lat, l.lng, Math.max(map.getZoom(), 13)); else setPos(); break; }
+    case 'setpos': setPos(); break;
+    case 'cancelpick': cancelPick(); break;
+    case 'ptab': S.ptab = d.v; S.sel = null; renderList(); syncMarkers(); break;
+    case 'f': S.f[d.f] = !S.f[d.f]; renderChips(); renderList(); syncMarkers(); break;
+    case 'clearf': S.f = { q: '', sys: '', open: false, friends: false, novice: false }; { const q = $('#q'); if (q) q.value = ''; } renderChips(); renderList(); syncMarkers(); break;
+    case 'newT': if (!me()) break; if (!M.hidden) closeModalSilently(); S.draft = null; openTableForm(); break;
+    case 'editT': { const t = getT(d.k); if (t && t.owner === S.uid) openTableForm(t); break; }
+    case 'delT': { const t = getT(d.k); if (t) deleteTable(t); break; }
+    case 'toggleOpen': { const t = getT(d.k); if (t) toggleOpen(t); break; }
+    case 'request': { const t = getT(d.k); if (t) request(t); break; }
+    case 'withdraw': { const t = getT(d.k); if (t) withdraw(t); break; }
+    case 'decide': { const t = getT(d.k); if (t) decide(t, d.u, d.y === '1'); break; }
+    case 'mclose': closeModal(); break;
+    case 'dseg': readDraft(); S.draft[d.n] = d.v; renderTableForm(true); break;
+    case 'dstyle': { readDraft(); const s = S.draft.styles, i = s.indexOf(d.v); i < 0 ? s.push(d.v) : s.splice(i, 1); renderTableForm(true); break; }
+    case 'ddow': { readDraft(); const x = S.draft.dows, i = x.indexOf(+d.v); i < 0 ? x.push(+d.v) : x.splice(i, 1); renderTableForm(true); break; }
+    case 'dnovice': readDraft(); S.draft.novice = !S.draft.novice; renderTableForm(true); break;
+    case 'geo': doGeocode(); break;
+    case 'geopick': pickGeo(+d.i); break;
+    case 'gpsT': geoLocate().then(g => { if (!g) { toast('Não consegui acessar a localização do celular. Digite o endereço ou toque no mapa.', 'bad'); return; } const dr = S.draft; dr.lat = g.lat; dr.lng = g.lng; dr.addrLabel = ''; if (S.miniSet) S.miniSet(g.lat, g.lng, 17); $('#astat').innerHTML = astatText(); }); break;
+    case 'saveT': saveDraft(); break;
+    case 'forcesave': saveDraft(true); break;
+    case 'backform': renderTableForm(); break;
+    case 'friend': addFriend(d.u); break;
+    case 'unfriend': removeFriend(d.u); break;
+    case 'ignorereq': ignoreReq(d.u); break;
+    case 'msg': case 'openchat': if (!M.hidden) closeModalSilently(); openChat(d.u); break;
+    case 'chatback': S.chat = null; $('#chatroot').classList.remove('has-peer'); $('#cl-items').innerHTML = chatListHTML(); $('#cthread').innerHTML = `<div class="empty" style="margin:auto"><span class="eic">${ic('messages-square', 's24')}</span><b>Escolha uma conversa</b></div>`; break;
+    case 'newchat': newChatDlg(); break;
+    case 'invite': inviteDlg(d.u); break;
+    case 'sendinv': { const t = getT(d.k); if (!t) break; closeModalSilently(); sendMsg(d.u, 'Oi! Queria te chamar para a mesa “' + t.title + '”. Dá uma olhada e me diz se rola.', { id: t.id, title: t.title }).then(ok => { if (ok) { toast('Convite enviado.'); openChat(d.u); } }); break; }
+    case 'clearpf': S.pf = { sys: '', style: '', day: '', lvl: '' }; renderPage(false); break;
+    case 'metab': S.tab = d.v; $('#metabs').querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', String(x.dataset.v === d.v))); $('#mebody').innerHTML = meBody(); break;
+    case 'role': { const x = ensurePd(); readPf(); x.roles[d.r] = !x.roles[d.r]; rerenderPf(); break; }
+    case 'looking': { const x = ensurePd(); readPf(); x.lookingForGame = x.lookingForGame === false; rerenderPf(); break; }
+    case 'syslv': { const x = ensurePd(); readPf(); x.systems[d.s] = +d.l; rerenderPf(); break; }
+    case 'sysrm': { const x = ensurePd(); readPf(); delete x.systems[d.s]; rerenderPf(); break; }
+    case 'sysadd': { const x = ensurePd(); readPf(); const s = $('#pf-addsys'); if (s && s.value) { x.systems[s.value] = 1; rerenderPf(); } break; }
+    case 'pstyle': { const x = ensurePd(); readPf(); const i = x.styles.indexOf(d.v); i < 0 ? x.styles.push(d.v) : x.styles.splice(i, 1); rerenderPf(); break; }
+    case 'avail': { const x = ensurePd(); readPf(); const i = x.avail.indexOf(d.c); i < 0 ? x.avail.push(d.c) : x.avail.splice(i, 1); rerenderPf(); break; }
+    case 'gps': useMyLocation().then(ok => { if (ok) { toast('Posição atualizada.'); if (S.pd) { S.pd.lat = me().lat; S.pd.lng = me().lng; } } else toast('Não consegui acessar a localização. Marque no mapa.', 'bad'); }); break;
+    case 'pickme': { readPf(); const x = ensurePd(); startPick('Toque no mapa para marcar sua posição', (la, lo) => { x.lat = round2(la); x.lng = round2(lo); go('me'); S.tab = 'perfil'; $('#mebody').innerHTML = profileForm(); toast('Posição marcada. Salve o perfil para confirmar.'); }, () => go('me')); break; }
+    case 'signout': B.signOut().then(() => location.reload()); break;
+    case 'obrole': ob.name = ($('#ob-name') || {}).value || ''; ob[d.r] = !ob[d.r]; onboarding(); break;
+    case 'obsave': saveOnboarding(); break;
+    case 'login': doLogin(); break;
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'pf-sys') S.pf.sys = t.value; else if (t.id === 'pf-lvl') S.pf.lvl = t.value; else if (t.id === 'pf-style') S.pf.style = t.value; else if (t.id === 'pf-day') S.pf.day = t.value; else return;
+  renderPage(false);
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'fsearch') { S.fq = e.target.value; $('#fres').innerHTML = friendsResults(); }
+  if (e.target.id === 'mtext') { e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id === 'pform') saveProfile();
+  if (e.target.id === 'composer') { const ta = $('#mtext'); const tx = ta.value; if (!tx.trim()) return; ta.value = ''; ta.style.height = 'auto'; sendMsg(S.chat, tx).then(() => { const b = $('#msgs'); if (b) b.scrollTop = b.scrollHeight; }); }
+});
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'mtext' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); }
+  if (e.target.id === 'tf-addr' && e.key === 'Enter') { e.preventDefault(); doGeocode(); }
+});
+matchMedia('(max-width:860px)').addEventListener('change', () => { applySheet(); setTimeout(() => map && map.invalidateSize(), 60); });
+
+/* ================= início, login e dados ================= */
+function gate(html) { let g = $('#gate'); if (!g) { g = document.createElement('div'); g.id = 'gate'; g.className = 'gate'; document.body.append(g); } g.innerHTML = `<div class="box">${html}</div>`; $('#boot') && $('#boot').remove(); }
+function hideGate() { const g = $('#gate'); if (g) g.remove(); }
+const GOOGLE_G = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const loginHTML = (extra) => `<img src="../../favicon.png" alt="">
+  <div><h1>Bússola de Jogo</h1><p style="margin:8px auto 0">Descubra mesas de RPG perto de você, ou inscreva a sua e chame jogadores.</p></div>
+  <div class="feat"><div>${ic('map-pin')}<span><b>Mesas no mapa</b><br><span class="small muted">Veja onde tem jogo rolando, com sistema, horário e vagas.</span></span></div><div>${ic('dices')}<span><b>Narradores e jogadores</b><br><span class="small muted">Seja um, o outro ou os dois, e combine tudo por mensagem.</span></span></div><div>${ic('users')}<span><b>Amigos</b><br><span class="small muted">Veja o que sua turma está jogando e quem está na mesa.</span></span></div></div>
+  <button class="gbtn" id="gbtn" data-act="login">${GOOGLE_G}Entrar com Google</button>${extra || ''}
+  <a class="back" href="../../">${ic('chevron-left', 's14')}Voltar ao site</a>`;
+let sbc = null;
+async function doLogin() {
+  const btn = $('#gbtn'); if (btn) btn.disabled = true;
+  try {
+    const { error } = await sbc.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { access_type: 'offline', prompt: 'consent' } } });
+    if (error) throw error;
+  } catch (e) { if (btn) btn.disabled = false; console.error(e); toast('Não foi possível entrar agora. Tente de novo.', 'bad'); }
+}
+function onData(coll, rows) {
+  if (coll === 'profiles') { S.profiles = {}; rows.forEach(r => { S.profiles[r.id] = r; }); }
+  else if (coll === 'mesas') { S.mesas = {}; rows.forEach(r => { S.mesas[r.id] = r; }); }
+  else if (coll === 'pedidos') { S.pedidos = {}; rows.forEach(r => { S.pedidos[r.id] = r; }); }
+  else if (coll === 'amizades') S.amizades = rows;
+  else if (coll === 'mensagens') S.mensagens = rows;
+  else if (coll === 'leitura') S.leitura = rows[0] || {};
+  const first = !S.got[coll]; S.got[coll] = true;
+  if (!S.boot) { if (coll === 'profiles' && first) checkProfile(); refresh(); }
+  else if (Object.keys(S.got).length >= 6) finishBoot();
+}
+function finishBoot() {
+  if (!S.boot) return; S.boot = false; clearTimeout(S.slowT); S.slow = Object.keys(S.got).length < 6;
+  const bt = $('#boot'); if (bt) bt.remove(); hideGate();
+  renderNav(); initPanelHead(); renderChips();
+  if (!S.centered) { const l = myLoc(); if (l) { S.centered = true; setTimeout(() => focusOn(l.lat, l.lng, 12), 50); } }
+  go('map'); checkProfile(); refresh();
+}
+function checkProfile() { if (!me() && M.hidden && !S.pick) { ob.name = (S.user && S.user.displayName) || ''; onboarding(); } }
+function begin() {
+  if (!map) initMap();
+  S.slowT = setTimeout(() => { S.slow = true; if (S.boot) finishBoot(); else renderBanner(); }, 10000);
+  const on = n => B.watch(n, rows => onData(n, rows), () => toast('Perdi a conexão com os dados.', 'bad'));
+  ['profiles', 'mesas', 'pedidos', 'amizades', 'mensagens', 'leitura'].forEach(on);
+}
+async function start() {
+  const demo = new URLSearchParams(location.search).has('demo');
+  if (demo) { S.demo = true; S.uid = 'demo-me'; B = memoryBackend(S.uid); seedDemo(B); begin(); return; }
+  if (!supabaseConfig || !supabaseConfig.url || !supabaseConfig.anonKey) {
+    gate(`<img src="../../favicon.png" alt=""><div><h1>Bússola de Jogo</h1><p style="margin:8px auto 0">A Bússola ainda não foi conectada ao Supabase, que guarda as contas e as mesas.</p></div>
+      <div class="feat"><div>${ic('scroll-text')}<span>O passo a passo está em <b>docs/BUSSOLA.md</b> no repositório do site. Leva uns 10 minutos.</span></div></div>
+      <a class="btn secondary" href="?demo=1">Ver com dados de exemplo</a><a class="back" href="../../">${ic('chevron-left', 's14')}Voltar ao site</a>`);
+    return;
+  }
+  try {
+    const { createClient } = await import(SB_CDN);
+    sbc = createClient(supabaseConfig.url, supabaseConfig.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
+    sbc.auth.onAuthStateChange((ev, session) => {
+      if (!session) { if (!S.uid) gate(loginHTML()); return; }
+      if (S.uid) return;
+      const u = session.user, md = u.user_metadata || {};
+      S.uid = u.id; S.user = { email: u.email, displayName: md.full_name || md.name || '' };
+      B = supabaseBackend(sbc, u.id); const bm = $('#bootMsg'); if (bm) bm.textContent = 'Carregando mesas...'; begin();
+    });
+  } catch (e) { console.error(e); gate(`<img src="../../favicon.png" alt=""><div><h1>Sem conexão</h1><p style="margin:8px auto 0">Não consegui carregar o serviço de login. Verifique a internet e tente de novo.</p></div><button class="btn primary" onclick="location.reload()">Tentar de novo</button>`); }
+}
+start();
