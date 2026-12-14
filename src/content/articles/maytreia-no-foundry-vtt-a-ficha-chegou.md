@@ -1,7 +1,8 @@
 ---
 title: "Maytréia no Foundry VTT: a ficha chegou"
 description: "Maytreia no Foundry VTT"
-date: 2026-12-08
+date: 2026-12-14
+updated: 2026-12-14
 author: "Thiago Rodrigues"
 category: "Material"
 tags: ["Maytreia","Foundry"]
