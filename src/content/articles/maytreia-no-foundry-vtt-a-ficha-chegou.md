@@ -1,13 +1,13 @@
 ---
 title: "Maytréia no Foundry VTT: a ficha chegou"
-description: "Maytreia no Foundry VTT"
+description: "Maytréia no Foundry VTT"
 date: 2026-12-14
 updated: 2026-12-14
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia","Foundry"]
+tags: ["Maytréia","Foundry"]
 cover: "../../assets/posts/maytreia-no-foundry-vtt-a-ficha-chegou-nc8id.png"
-coverAlt: "capa"
+coverAlt: "Capa de Maytréia no Foundry VTT: a ficha chegou"
 format: "html"
 ---
 

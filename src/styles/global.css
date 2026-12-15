@@ -262,3 +262,98 @@ a.tag:hover { background: var(--bronze); color: #fff; }
 .books.is-list .book-info { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s5); }
 .books.is-list .book-meta { margin: 0; }
 @media (max-width: 520px) { .books { --gap: 18px; grid-template-columns: repeat(2, 1fr); } .books.is-list .book-info { flex-direction: column; align-items: flex-start; } }
+
+/* ===== Refinamentos desktop + mobile (revisão da vitrine) ===== */
+
+/* Identidade dourada/pergaminho em doses pequenas nas internas */
+:root { --ink-soft: #4f4f4f; }
+.eyebrow { font-size: .85rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--bronze-ink); margin: 0 0 var(--s3); }
+.page-head { border-bottom: 2px solid var(--bronze-tint); margin-bottom: var(--s6); }
+.sec-head { border-bottom: 2px solid var(--bronze-tint); }
+.sec-head a { display: inline-flex; align-items: center; min-height: 44px; padding-block: var(--s2); }
+.support { background: linear-gradient(160deg, var(--bronze-tint), var(--bg-soft) 70%); border-color: #e3d7c3; }
+.game { border-top: 3px solid var(--bronze-tint); }
+.site-footer { border-top: 2px solid var(--bronze-tint); }
+.section-note { margin-top: var(--s5); color: var(--ink-soft); }
+.btn-lg { min-height: 48px; padding-inline: var(--s6); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+
+/* Home: banner mais baixo e proposta + CTAs na primeira tela */
+.cover { display: grid; place-items: center; padding-top: var(--s4); }
+.cover img { width: min(920px, 100%); }
+.hero { padding-block: var(--s6) var(--s5); }
+.hero-title { font-size: clamp(2rem, 4.5vw, 3rem); margin-bottom: var(--s3); }
+.hero .lead { margin-bottom: 0; }
+
+/* Cabeçalho: Apoie em destaque; menu tocável e sem corte em telas estreitas */
+.nav .btn.nav-support { border: 1px solid var(--ink); min-height: 44px; }
+.menu-toggle { min-height: 44px; }
+.brand { min-width: 0; }
+.brand-name { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1080px) {
+  .nav a { display: flex; align-items: center; min-height: 48px; }
+  .nav .btn.nav-support { justify-content: center; }
+}
+@media (max-width: 560px) {
+  .wrap { width: calc(100% - 2 * var(--s4)); }
+  .site-header .wrap { gap: var(--s2); min-height: 60px; }
+  .brand { gap: var(--s2); }
+  .brand-mark { width: 32px; height: 32px; }
+  .brand-name { font-size: 1.08rem; }
+  .menu-toggle { padding: var(--s2) var(--s3); flex: none; }
+}
+@media (max-width: 400px) {
+  .brand-mark { width: 28px; height: 28px; }
+  .brand-name { font-size: .98rem; }
+  .menu-toggle { padding-inline: 10px; }
+}
+
+/* Cards: capas padronizadas, sem meia tela de imagem; fallback com identidade */
+.game-art { aspect-ratio: 4 / 3; }
+.game-art-fallback { background: radial-gradient(circle at 50% 38%, #4a3322, #1a0f08 78%); color: #e8d9b8; gap: var(--s3); padding: var(--s5); text-align: center; }
+.fallback-badge { display: grid; place-items: center; width: 84px; height: 84px; border: 1.5px solid rgba(232, 217, 184, .55); border-radius: 50%; }
+.fallback-name { font-family: var(--serif); font-size: 1.2rem; }
+@media (max-width: 700px) {
+  .game-art { aspect-ratio: 16 / 10; max-height: 240px; }
+}
+
+/* Alvos de toque e legibilidade */
+.tag { display: inline-flex; align-items: center; min-height: 36px; font-size: .88rem; }
+.btn.sm { min-height: 44px; padding: var(--s2) var(--s4); font-size: .92rem; }
+.chip { min-height: 44px; }
+.seg button { min-height: 44px; }
+.meta { font-size: .94rem; }
+.book-meta { font-size: .9rem; }
+.footer-grid ul { gap: 0; }
+.footer-grid li a { display: inline-flex; align-items: center; min-height: 44px; padding-block: var(--s1); }
+.prose a { padding-block: 2px; }
+
+/* Artigos no celular: miniatura menor ao lado do texto, lista mais curta */
+@media (max-width: 620px) {
+  .post-row { grid-template-columns: 118px 1fr; gap: var(--s4); }
+  .post-row .thumb { aspect-ratio: 4 / 3; }
+  .post-row h3 { font-size: 1.18rem; }
+  .post-row .muted { font-size: .95rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .post-list { gap: var(--s5); }
+}
+
+/* Biblioteca: filtros recolhíveis no celular, grade cheia e fonte sem zoom no iOS */
+.filters-toggle { display: none; justify-self: start; }
+.filters-body { display: grid; gap: var(--s4); }
+.filters-body[hidden] { display: none !important; }
+.field input, .field select { font-size: 1rem; width: 100%; }
+@media (max-width: 700px) {
+  .filters-toggle { display: inline-flex; }
+  .filter-row { display: grid; grid-template-columns: 1fr 1fr; }
+  .field.grow { grid-column: 1 / -1; }
+  .filter-meta { flex-wrap: wrap; }
+}
+
+/* Artigo e comentários: capa com proporção reservada, embed sem estouro */
+.article-cover img { aspect-ratio: 4 / 3; object-fit: cover; background: var(--bg-soft); }
+.comments, #disqus_thread, #commentbox, #cusdis_thread { max-width: 100%; overflow-x: hidden; }
+.comments iframe { max-width: 100% !important; }
+
+/* Âncoras sob o cabeçalho fixo */
+section[id], h2[id], h3[id] { scroll-margin-top: 84px; }
+html, body { overflow-x: hidden; }

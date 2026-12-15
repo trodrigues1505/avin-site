@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rolador de dados — Aventuras Inacabadas</title>
+<style>
+  :root { --ink:#262626; --soft:#5f5f5f; --line:#e8e8e5; --bronze:#7a5f3e; --tint:#f3ede4; --bg:#faf9f6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:400 1.0625rem/1.6 system-ui,-apple-system,'Segoe UI',sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:640px; margin:0 auto; padding:32px 24px 64px; }
+  h1 { font-family:Georgia,serif; font-weight:500; font-size:2rem; margin:0 0 8px; }
+  p.lead { color:var(--soft); margin:0 0 24px; }
+  .dice { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+  .dice button, .roll, .clear { font:inherit; font-weight:500; min-height:44px; padding:10px 18px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; }
+  .dice button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .row { display:flex; flex-wrap:wrap; gap:16px; align-items:end; margin-bottom:24px; }
+  label { display:grid; gap:4px; font-size:.9rem; color:var(--soft); }
+  input { font:inherit; font-size:1rem; min-height:44px; width:110px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+  .roll { background:var(--ink); border-color:var(--ink); color:#fff; padding-inline:28px; }
+  .result { background:linear-gradient(160deg,#2b1d12,#17100a); color:#f3ede4; border-radius:16px; padding:28px; text-align:center; margin-bottom:28px; }
+  .result .total { font-family:Georgia,serif; font-size:3.2rem; line-height:1.1; }
+  .result .detail { color:#d8c9ae; min-height:1.6em; }
+  h2 { font-family:Georgia,serif; font-weight:500; font-size:1.3rem; margin:0 0 12px; }
+  ul.history { list-style:none; margin:0 0 16px; padding:0; display:grid; gap:8px; }
+  ul.history li { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 16px; display:flex; justify-content:space-between; gap:16px; }
+  .empty { color:var(--soft); }
+  :focus-visible { outline:3px solid #1f4fd8; outline-offset:3px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rolador de dados</h1>
+  <p class="lead">Escolha o dado, ajuste quantidade e modificador e role. O histórico fica guardado neste navegador.</p>
+
+  <div class="dice" role="group" aria-label="Tipo de dado" id="dice"></div>
+
+  <div class="row">
+    <label>Quantidade<input type="number" id="qty" min="1" max="50" value="1" inputmode="numeric" /></label>
+    <label>Modificador<input type="number" id="mod" min="-100" max="100" value="0" inputmode="numeric" /></label>
+    <button type="button" class="roll" id="roll">Rolar</button>
+  </div>
+
+  <div class="result" aria-live="polite">
+    <div class="total" id="total">—</div>
+    <div class="detail" id="detail">Nenhuma rolagem ainda.</div>
+  </div>
+
+  <h2>Histórico</h2>
+  <ul class="history" id="history"></ul>
+  <p class="empty" id="empty">As suas rolagens aparecem aqui.</p>
+  <button type="button" class="clear" id="clear">Limpar histórico</button>
+</main>
+<script>
+  var FACES = [4, 6, 8, 10, 12, 20, 100];
+  var faces = 20;
+  var KEY = 'avin-rolador-historico';
+  var diceEl = document.getElementById('dice');
+  var totalEl = document.getElementById('total');
+  var detailEl = document.getElementById('detail');
+  var historyEl = document.getElementById('history');
+  var emptyEl = document.getElementById('empty');
+
+  FACES.forEach(function (f) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'd' + f;
+    b.setAttribute('aria-pressed', String(f === faces));
+    b.addEventListener('click', function () {
+      faces = f;
+      diceEl.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    });
+    diceEl.appendChild(b);
+  });
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
+  }
+  function save(list) {
+    try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 30))); } catch (e) {}
+  }
+  function render(list) {
+    historyEl.innerHTML = '';
+    emptyEl.hidden = list.length > 0;
+    list.forEach(function (item) {
+      var li = document.createElement('li');
+      var left = document.createElement('span'); left.textContent = item.label;
+      var right = document.createElement('strong'); right.textContent = item.total;
+      li.append(left, right);
+      historyEl.appendChild(li);
+    });
+  }
+
+  var history = load();
+  render(history);
+
+  document.getElementById('roll').addEventListener('click', function () {
+    var qty = Math.min(50, Math.max(1, parseInt(document.getElementById('qty').value, 10) || 1));
+    var mod = Math.min(100, Math.max(-100, parseInt(document.getElementById('mod').value, 10) || 0));
+    var rolls = [];
+    for (var i = 0; i < qty; i++) rolls.push(1 + Math.floor(Math.random() * faces));
+    var sum = rolls.reduce(function (a, b) { return a + b; }, 0);
+    var total = sum + mod;
+    var label = qty + 'd' + faces + (mod ? (mod > 0 ? ' +' + mod : ' ' + mod) : '');
+    totalEl.textContent = total;
+    detailEl.textContent = label + ': ' + rolls.join(' + ') + (mod ? ' (modificador ' + (mod > 0 ? '+' : '') + mod + ')' : '');
+    history.unshift({ label: label + ' — ' + rolls.join(', '), total: total });
+    history = history.slice(0, 30);
+    save(history);
+    render(history);
+  });
+
+  document.getElementById('clear').addEventListener('click', function () {
+    history = [];
+    save(history);
+    render(history);
+  });
+</script>
+</body>
+</html>

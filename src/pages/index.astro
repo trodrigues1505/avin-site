@@ -4,58 +4,70 @@ import { Image } from 'astro:assets';
 import capa from '../assets/capa.png';
 import ArticleRow from '../components/ArticleRow.astro';
 import ToolCard from '../components/ToolCard.astro';
+import GameCard from '../components/GameCard.astro';
 import SupportBlock from '../components/SupportBlock.astro';
-import EmptyState from '../components/EmptyState.astro';
-import { getArticles, getTools, getAdventureCards } from '../lib/content';
+import { getArticles, getTools, getAdventureCards, getGames } from '../lib/content';
 import { url } from '../lib/url';
 
 const articles = (await getArticles()).slice(0, 3);
 const tools = (await getTools()).filter((t) => t.data.featured).slice(0, 3);
 const adventures = (await getAdventureCards()).slice(0, 3);
+const games = (await getGames()).slice(0, 1);
 ---
 <Base>
   <section class="cover wrap">
-    <h1 class="sr-only">Aventuras Inacabadas</h1>
-    <Image src={capa} alt="Aventuras Inacabadas: histórias, sistemas e ferramentas de RPG. Um mapa antigo com bússola, dados poliédricos e um livro de couro." widths={[640, 960, 1280, 1600, 2000]} sizes="(max-width: 1168px) 100vw, 1120px" loading="eager" fetchpriority="high" />
+    <Image src={capa} alt="Aventuras Inacabadas: histórias, sistemas e ferramentas de RPG. Um mapa antigo com bússola, dados poliédricos e um livro de couro." widths={[640, 960, 1280, 1600, 2000]} sizes="(max-width: 1168px) 100vw, 920px" loading="eager" fetchpriority="high" />
   </section>
 
   <section class="hero">
     <div class="wrap">
-      <h2 class="hero-title">Material de RPG de mesa pronto para jogar</h2>
-      <p class="lead">Dicas de RPG de mesa, criação de personagens, campanhas e guias para iniciantes. Menos promessa, mais material na mesa.</p>
+      <p class="eyebrow">Histórias, sistemas e ferramentas de RPG</p>
+      <h1 class="hero-title">Material de RPG de mesa pronto para jogar</h1>
+      <p class="lead">Aventuras completas, personagens prontos e ferramentas para mestres e jogadores sem tempo de preparar tudo do zero. Menos promessa, mais material na mesa.</p>
       <div class="actions">
-        <a class="btn primary" href={url('artigos/')}>Ler os artigos</a>
+        <a class="btn primary" href={url('biblioteca/')}>Baixar material gratuito</a>
         <a class="btn" href={url('ferramentas/')}>Ver ferramentas</a>
+        <a class="btn ghost" href={url('artigos/')}>Ler os artigos</a>
       </div>
     </div>
   </section>
 
-  <section class="section">
-    <div class="wrap">
-      <div class="sec-head"><h2>Artigos recentes</h2><a href={url('artigos/')}>Todos os artigos</a></div>
-      {articles.length
-        ? <ul class="post-list">{articles.map((a) => <ArticleRow entry={a} />)}</ul>
-        : <EmptyState icon="scroll" title="Nenhum artigo ainda">Os primeiros textos aparecem aqui assim que forem publicados.</EmptyState>}
-    </div>
-  </section>
+  {adventures.length > 0 && (
+    <section class="section">
+      <div class="wrap">
+        <div class="sec-head"><h2>Aventuras e materiais</h2><a href={url('aventuras/')}>Ver aventuras</a></div>
+        <ul class="post-list">{adventures.map((a) => <li class="post-row"><div style="grid-column:1/-1"><div class="meta">{a.system && <span>{a.system}</span>}</div><h3><a href={a.href}>{a.title}</a></h3><p class="muted">{a.description}</p></div></li>)}</ul>
+        <p class="section-note">Procurando PDFs para baixar — livros, fichas e personagens prontos? Eles ficam reunidos na <a href={url('biblioteca/')}>Biblioteca</a>.</p>
+      </div>
+    </section>
+  )}
 
-  <section class="section">
-    <div class="wrap">
-      <div class="sec-head"><h2>Ferramentas em destaque</h2><a href={url('ferramentas/')}>Todas as ferramentas</a></div>
-      {tools.length
-        ? <div class="game-grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
-        : <EmptyState icon="dice" title="Ferramentas a caminho">Os aplicativos de RPG do projeto serão listados aqui.</EmptyState>}
-    </div>
-  </section>
+  {tools.length > 0 && (
+    <section class="section">
+      <div class="wrap">
+        <div class="sec-head"><h2>Ferramentas em destaque</h2><a href={url('ferramentas/')}>Todas as ferramentas</a></div>
+        <div class="game-grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
+      </div>
+    </section>
+  )}
 
-  <section class="section">
-    <div class="wrap">
-      <div class="sec-head"><h2>Aventuras e materiais</h2><a href={url('aventuras/')}>Ver aventuras</a></div>
-      {adventures.length
-        ? <ul class="post-list">{adventures.map((a) => <li class="post-row"><div style="grid-column:1/-1"><div class="meta">{a.system && <span>{a.system}</span>}</div><h3><a href={a.href}>{a.title}</a></h3><p class="muted">{a.description}</p></div></li>)}</ul>
-        : <EmptyState icon="map" title="Aventuras em preparo">Aventuras completas, personagens prontos e cenários serão publicados nesta área.</EmptyState>}
-    </div>
-  </section>
+  {articles.length > 0 && (
+    <section class="section">
+      <div class="wrap">
+        <div class="sec-head"><h2>Artigos recentes</h2><a href={url('artigos/')}>Todos os artigos</a></div>
+        <ul class="post-list">{articles.map((a) => <ArticleRow entry={a} />)}</ul>
+      </div>
+    </section>
+  )}
+
+  {games.length > 0 && (
+    <section class="section">
+      <div class="wrap">
+        <div class="sec-head"><h2>Para jogar no navegador</h2><a href={url('jogos/')}>Ver jogos</a></div>
+        <div class="game-grid">{games.map((g) => <GameCard game={g} />)}</div>
+      </div>
+    </section>
+  )}
 
   <section class="section"><div class="wrap"><SupportBlock /></div></section>
 </Base>

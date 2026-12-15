@@ -4,34 +4,50 @@ import Icon from '../components/Icon.astro';
 import { SITE } from '../config/site';
 import { url } from '../lib/url';
 ---
-<Base title="Apoie o projeto" description="Apoie o Aventuras Inacabadas no Apoia-se e receba aventuras prontas, materiais exclusivos e ferramentas avançadas.">
+<Base title="Apoie o projeto" description="Apoie o Aventuras Inacabadas no Apoia-se: material de RPG pronto para jogar, com aventuras, personagens prontos e ferramentas. Eu preparo tudo. Você joga.">
   <div class="wrap">
     <div class="page-head">
-      <h1>Apoie o Aventuras Inacabadas</h1>
-      <p>Se você gosta de RPG, mas não tem tempo pra preparar sessões, esse projeto é pra você.</p>
+      <p class="eyebrow">Apoie o projeto</p>
+      <h1>Eu preparo tudo. Você joga.</h1>
+      <p>Se você gosta de RPG, mas não tem tempo para preparar sessões, esse projeto é para você: material pronto para abrir e usar na sua mesa.</p>
+      <div class="actions" style="margin-top:24px">
+        <a class="btn primary btn-lg" href={SITE.supportUrl} rel="noopener"><Icon name="heart" size={18} /> Apoiar no Apoia-se</a>
+        <a class="btn btn-lg" href={url('biblioteca/')}>Baixar material gratuito</a>
+      </div>
+      <p class="muted small" style="margin-top:12px">Os níveis e valores de apoio ficam na página do Apoia-se — é lá que você escolhe quanto apoiar e vê as recompensas de cada nível.</p>
     </div>
+
     <div class="prose" style="margin-inline:0">
-      <p>O <strong>Aventuras Inacabadas</strong> existe com um objetivo simples: te entregar material pronto pra jogar.</p>
-      <h2>O que você encontra aqui</h2>
+      <h2>O que o seu apoio mantém</h2>
+      <p>Criar material de RPG leva tempo: escrever, testar, equilibrar, diagramar e organizar. O apoio é o que me permite continuar fazendo isso com consistência — e manter o conteúdo base gratuito para todo mundo.</p>
+      <p>Na prática, quem apoia ajuda a manter e recebe:</p>
       <ul>
-        <li>aventuras completas</li><li>personagens prontos</li><li>NPCs e criaturas</li>
-        <li>sistemas e mecânicas</li><li>ferramentas (geradores, apps, etc.)</li>
+        <li><strong>Aventuras prontas para jogar</strong>, completas em PDF, para mestrar sem preparar tudo do zero;</li>
+        <li><strong>Personagens prontos, NPCs e criaturas</strong> para entrar na mesa na hora;</li>
+        <li><strong>Materiais exclusivos e conteúdos antecipados</strong> para apoiadores;</li>
+        <li><strong>Ferramentas</strong> — geradores e aplicativos que funcionam no navegador, no computador ou no celular.</li>
       </ul>
-      <p>Tudo pensado pra você abrir e usar na sua mesa.</p>
-      <h2>Por que apoiar?</h2>
-      <p>Criar conteúdo de RPG leva tempo:</p>
-      <ul><li>escrever</li><li>testar</li><li>equilibrar</li><li>organizar</li></ul>
-      <p>O seu apoio permite que eu:</p>
-      <ul><li>produza mais conteúdo</li><li>melhore a qualidade</li><li>crie ferramentas mais úteis</li><li>mantenha consistência nas entregas</li></ul>
-      <h2>O que você recebe</h2>
-      <p>Ao apoiar no Apoia.se você ganha acesso a:</p>
-      <ul><li>aventuras prontas pra jogar</li><li>materiais exclusivos</li><li>conteúdos antecipados</li><li>ferramentas e recursos avançados</li></ul>
+
+      <h2>Veja o que já foi entregue</h2>
+      <p>Antes de apoiar, confira o material que já está no ar e gratuito:</p>
+      <ul>
+        <li><a href={url('artigos/a-vigilia-aventura-para-maytreia-baixe-o-pdf/')}><em>A Vigília</em></a> — aventura completa para Maytréia, para 4 a 8 Iniciados em 5 a 6 sessões, com PDF para baixar;</li>
+        <li><a href={url('biblioteca/')}>A Biblioteca</a> — a edição de homenagem de <em>Maytréia</em> em PDF, os oito Iniciados da Loja Aurora com fichas prontas e outros materiais;</li>
+        <li><a href={url('ferramentas/')}>As ferramentas</a> — gerador de fichas de Maytréia com as regras conferidas na hora, rolador de dados e a Bússola de Jogo.</li>
+      </ul>
+      <p>É esse tipo de material que o seu apoio ajuda a produzir mais — e melhor.</p>
+
       <h2>Simples assim</h2>
       <p>Eu preparo tudo. Você joga.</p>
     </div>
-    <p style="margin-top:32px"><a class="btn primary" href={SITE.supportUrl} rel="noopener"><Icon name="heart" size={18} /> Apoiar o Aventuras Inacabadas</a></p>
+
+    <div class="actions" style="margin-top:32px">
+      <a class="btn primary btn-lg" href={SITE.supportUrl} rel="noopener"><Icon name="heart" size={18} /> Apoiar o Aventuras Inacabadas</a>
+      <a class="btn btn-lg" href={`mailto:${SITE.contactEmail}`}>Falar com o autor</a>
+    </div>
+
     <h2 style="margin-top:72px">Quer testar antes?</h2>
-    <p class="muted" style="max-width:56ch">Você pode conferir conteúdos gratuitos no site e ver como o material funciona na prática.</p>
+    <p class="muted" style="max-width:56ch">Baixe um material gratuito ou leia os artigos e veja como o trabalho funciona na prática. Se fizer sentido para a sua mesa, aí você apoia.</p>
     <p><a class="btn" href={url('artigos/')}>Ler os artigos gratuitos</a></p>
   </div>
 </Base>

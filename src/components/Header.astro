@@ -7,6 +7,8 @@ import emblema from '../assets/emblema.png';
 const path = Astro.url.pathname;
 const isActive = (href: string) => {
   const full = url(href);
+  // Biblioteca faz parte de Aventuras no menu enxuto.
+  if (href === 'aventuras/') return path.startsWith(full) || path.startsWith(url('biblioteca/'));
   return href === '' ? path === full : path.startsWith(full);
 };
 ---
@@ -15,12 +17,12 @@ const isActive = (href: string) => {
     <a class="brand" href={url()} aria-label={`${SITE.name}, página inicial`}>
       <Image class="brand-mark" src={emblema} alt="" width={80} height={80} loading="eager" /><span class="brand-name">{SITE.name}</span>
     </a>
-    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir ou fechar o menu">
       <Icon name="menu" size={20} /> Menu
     </button>
     <nav id="site-nav" class="nav" aria-label="Principal">
       {NAV.map((i) => <a href={url(i.href)} aria-current={isActive(i.href) ? 'page' : undefined}>{i.label}</a>)}
-      <a class="btn" href={url('apoie/')} aria-current={isActive('apoie/') ? 'page' : undefined}>Apoie o projeto</a>
+      <a class="btn primary nav-support" href={url('apoie/')} aria-current={isActive('apoie/') ? 'page' : undefined}>Apoie o projeto</a>
     </nav>
   </div>
 </header>

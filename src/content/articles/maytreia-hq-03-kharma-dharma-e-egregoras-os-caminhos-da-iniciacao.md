@@ -5,9 +5,9 @@ date: "2026-11-13T09:50:00-03:00"
 updated: 2026-11-26
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia HQ","Maytreia","HQ"]
+tags: ["Maytréia HQ","Maytréia","HQ"]
 cover: "../../assets/posts/maytreia-hq-03-kharma-dharma-e-egregoras-os-caminhos-da-iniciacao-x5jbl.jpg"
-coverAlt: "capa"
+coverAlt: "Capa de Maytréia HQ #03 — Kharma, Dharma e Egrégoras: os caminhos da Iniciação"
 format: "html"
 ---
 

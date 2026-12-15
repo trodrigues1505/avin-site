@@ -1,13 +1,13 @@
 ---
 title: "Os oito Iniciados da Loja Aurora: personagens prontos para Maytréia"
-description: "fichas de personagens prontos para Maytreia"
+description: "fichas de personagens prontos para Maytréia"
 date: 2026-12-06
 updated: 2026-12-06
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia","Personagem Pronto","PDF"]
+tags: ["Maytréia","Personagem Pronto","PDF"]
 cover: "../../assets/posts/os-oito-iniciados-da-loja-aurora-personagens-prontos-para-maytreia-3xa05.png"
-coverAlt: "capa"
+coverAlt: "Capa de Os oito Iniciados da Loja Aurora: personagens prontos para Maytréia"
 format: "html"
 ---
 

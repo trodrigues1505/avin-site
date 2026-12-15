@@ -5,9 +5,9 @@ date: 2026-11-27
 updated: 2026-11-26
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia","Livro","PDF","Download"]
+tags: ["Maytréia","Livro","PDF","Download"]
 cover: "../../assets/posts/maytreia-edicao-de-homenagem-baixe-o-livro-em-pdf-wdmen.png"
-coverAlt: "capa"
+coverAlt: "Capa de Maytréia — Edição de Homenagem: baixe o livro em PDF"
 format: "html"
 ---
 

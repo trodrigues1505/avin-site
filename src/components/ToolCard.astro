@@ -5,15 +5,15 @@ import { url } from '../lib/url';
 const { tool } = Astro.props;
 const d = tool.data;
 const href = url(`ferramentas/${tool.id}/`);
-// Mesmo card de Jogos e Aventuras. Selo: "Demonstração", o sistema (ex.: Maytréia) ou a categoria.
-const kind = d.demo ? 'Demonstração' : (d.system || d.category);
+// Mesmo card de Jogos e Aventuras. Selo: o sistema (ex.: Maytréia) ou a categoria.
+const kind = d.system || d.category;
 const meta = [d.system ? d.category : ''].filter(Boolean);
 ---
 <article class="game tool-card">
   <div class="game-art">
     {d.cover
       ? <Image src={d.cover} alt={d.coverAlt ?? ''} widths={[360, 540, 720]} sizes="(max-width: 600px) 100vw, 360px" loading="lazy" />
-      : <div class="game-art-fallback"><Icon name={d.icon} size={44} /></div>}
+      : <div class="game-art-fallback"><span class="fallback-badge"><Icon name={d.icon} size={40} /></span><span class="fallback-name">{d.name}</span></div>}
     <span class="game-kind">{kind}</span>
   </div>
   <div class="game-body">

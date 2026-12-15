@@ -5,9 +5,9 @@ date: 2026-11-23
 updated: 2026-11-26
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia HQ","HQ","Maytreia"]
+tags: ["Maytréia HQ","HQ","Maytréia"]
 cover: "../../assets/posts/maytreia-hq-08-o-preco-de-um-shiddi-a-verdadeira-vitoria-q3xep.png"
-coverAlt: "capa"
+coverAlt: "Capa de Maytréia HQ #08 — O Preço de um Shiddi: a verdadeira vitória"
 format: "html"
 ---
 

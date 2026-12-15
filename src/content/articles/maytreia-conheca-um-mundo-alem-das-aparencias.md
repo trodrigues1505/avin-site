@@ -5,9 +5,9 @@ date: 2026-11-04
 updated: 2026-11-04
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia","Maytreia HQ"]
+tags: ["Maytréia","Maytréia HQ"]
 cover: "../../assets/posts/maytreia-conheca-um-mundo-alem-das-aparencias-ei24i.png"
-coverAlt: "capa"
+coverAlt: "Capa de Maytréia: conheça um mundo além das aparências"
 format: "html"
 ---
 

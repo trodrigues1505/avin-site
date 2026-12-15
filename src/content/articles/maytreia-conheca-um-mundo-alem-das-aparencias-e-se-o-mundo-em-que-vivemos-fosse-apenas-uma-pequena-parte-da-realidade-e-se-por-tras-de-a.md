@@ -5,9 +5,9 @@ date: 2026-11-11
 updated: 2026-11-11
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia","Maytreia HQ","HQ"]
+tags: ["Maytréia","Maytréia HQ","HQ"]
 cover: "../../assets/posts/maytreia-conheca-um-mundo-alem-das-aparencias-e-se-o-mundo-em-que-vivemos-fosse-apenas-uma-pequena-parte-da-realidade-e-se-por-tras-de-a-qlo30.png"
-coverAlt: "capa"
+coverAlt: "Capa de Maytréia HQ  #02 — Além das Aparências"
 format: "html"
 ---
 

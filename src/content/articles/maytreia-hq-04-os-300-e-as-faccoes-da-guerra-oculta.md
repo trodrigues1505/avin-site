@@ -5,9 +5,9 @@ date: 2026-11-15
 updated: 2026-11-11
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia HQ","HQ","Maytreia"]
+tags: ["Maytréia HQ","HQ","Maytréia"]
 cover: "../../assets/posts/maytreia-hq-04-os-300-e-as-faccoes-da-guerra-oculta-3cw3u.jpg"
-coverAlt: "capa"
+coverAlt: "Capa de Maytréia HQ #04 — Os 300 e as Facções da Guerra Oculta"
 format: "html"
 ---
 

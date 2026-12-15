@@ -1,24 +1,30 @@
 ---
 import Base from '../layouts/Base.astro';
 import SupportBlock from '../components/SupportBlock.astro';
+import { SITE } from '../config/site';
+import { url } from '../lib/url';
 ---
-<Base title="Sobre" description="Conheça o Aventuras Inacabadas: conteúdo sobre RPG para iniciantes e jogadores experientes.">
+<Base title="Sobre" description="Eu sou Thiago Rodrigues e faço o Aventuras Inacabadas: material de RPG de mesa pronto para jogar, com aventuras, personagens prontos e ferramentas.">
   <div class="wrap">
-    <div class="page-head"><h1>Bem-vindo ao Aventuras Inacabadas!</h1></div>
+    <div class="page-head">
+      <p class="eyebrow">Sobre o projeto</p>
+      <h1>Eu preparo o material. Você joga.</h1>
+      <p>Sou <strong>Thiago Rodrigues</strong>, autor de RPG, e faço o Aventuras Inacabadas sozinho: escrevo, diagramo, testo e publico material pronto para levar à mesa.</p>
+    </div>
     <div class="prose" style="margin-inline:0">
-      <p>Este blog foi criado com o objetivo de compartilhar conteúdos sobre RPG, com foco em ajudar tanto iniciantes quanto jogadores mais experientes.</p>
-      <p>Aqui você vai encontrar:</p>
+      <p>A ideia é simples. Quem mestra e joga nem sempre tem horas livres para preparar uma sessão inteira do zero — então eu preparo antes: aventuras completas em PDF, personagens prontos, fichas e ferramentas que funcionam direto no navegador. Você abre, lê o essencial e joga.</p>
+      <h2>O que já tem aqui</h2>
       <ul>
-        <li>Dicas de RPG de mesa</li>
-        <li>Criação de personagens</li>
-        <li>Ideias para mestres e campanhas</li>
-        <li>Conteúdos para melhorar sua experiência de jogo</li>
+        <li><a href={url('aventuras/')}>Aventuras prontas</a>, como <em>A Vigília</em>, aventura para Maytréia pensada para várias sessões;</li>
+        <li>a <a href={url('biblioteca/')}>Biblioteca</a>, com os PDFs para baixar — incluindo a edição de homenagem de <em>Maytréia</em>, cuja diagramação nova eu fiz, e os personagens prontos da Loja Aurora;</li>
+        <li><a href={url('ferramentas/')}>Ferramentas</a> para usar na mesa, como o gerador de fichas de Maytréia e o rolador de dados;</li>
+        <li><a href={url('artigos/')}>Artigos</a> sobre sistemas, projetos e ideias de jogo, com espaço para RPGs nacionais e sistemas menos explorados.</li>
       </ul>
-      <p>Nosso objetivo é tornar o RPG mais acessível, divertido e criativo para todos.</p>
-      <p>Se você gosta de RPG ou quer começar a jogar, este é o lugar certo!</p>
-      <h2>Sobre o autor</h2>
-      <p><strong>Thiago Rodrigues</strong></p>
-      <p>Sou apaixonado por RPG e criei este blog para compartilhar conhecimento, ideias e experiências com outros jogadores.</p>
+      <h2>Como eu trabalho</h2>
+      <p>Não prometo um calendário que não consigo cumprir: publico quando o material está pronto para a mesa, não quando o relógio manda. É o sentido do nome — as aventuras estão sempre em andamento, mas o que chega até você chega jogável. Menos promessa, mais material na mesa.</p>
+      <p>Maytréia é o sistema que mais aparece por aqui hoje, mas o projeto não é só dele: a proposta é reunir material útil para diferentes mesas, principalmente de quem joga em português e nem sempre encontra apoio pronto para o seu sistema.</p>
+      <h2>Fale comigo</h2>
+      <p>Dúvidas, sugestões de conteúdo ou parcerias: escreva para <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a> ou passe pela página de <a href={url('contato/')}>contato</a>. Se o material te ajudar na mesa, considere <a href={url('apoie/')}>apoiar o projeto</a> — é isso que mantém o trabalho andando.</p>
     </div>
     <div style="margin-top:72px"><SupportBlock compact /></div>
   </div>

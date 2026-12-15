@@ -1,11 +1,11 @@
 {
   "name": "Rolador de dados",
-  "description": "Aplicativo de demonstração da arquitetura: rola dados de 4 a 100 faces, soma modificadores e guarda o histórico no seu navegador.",
+  "description": "Role qualquer dado, de d4 a d100, some o modificador e confira o histórico das rolagens — direto no navegador, sem instalar nada.",
   "category": "Utilitário",
   "icon": "dice",
   "folder": "rolador-de-dados",
   "featured": true,
-  "demo": true,
+  "demo": false,
   "needsBackend": false,
   "order": 1
 }

@@ -5,9 +5,9 @@ date: 2026-11-25
 updated: 2026-11-26
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia HQ","HQ","Maytreia"]
+tags: ["Maytréia HQ","HQ","Maytréia"]
 cover: "../../assets/posts/maytreia-hq-09-o-limiar-da-iniciacao-oito-caminhos-uma-decisao-msmse.png"
-coverAlt: "capa"
+coverAlt: "Capa de Maytréia HQ #09 — O Limiar da Iniciação: oito caminhos, uma decisão"
 format: "html"
 ---
 

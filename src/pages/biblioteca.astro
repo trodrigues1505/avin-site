@@ -18,6 +18,8 @@ const years = [...new Set(items.filter((i) => i.date).map((i) => String(new Intl
     {items.length
       ? <div data-library>
           <div class="filters">
+            <button type="button" class="btn filters-toggle" id="lib-filters-toggle" aria-expanded="true" aria-controls="lib-filters-body">Filtros</button>
+            <div class="filters-body" id="lib-filters-body">
             <div class="chips" role="group" aria-label="Tipo de material">
               <button type="button" class="chip" data-kind="" aria-pressed="true">Tudo <span class="n">{items.length}</span></button>
               {shelves.map((s) => <button type="button" class="chip" data-kind={s.kind.key} aria-pressed="false">{s.kind.plural} <span class="n">{s.items.length}</span></button>)}
@@ -34,6 +36,7 @@ const years = [...new Set(items.filter((i) => i.date).map((i) => String(new Intl
                 <button type="button" data-view="shelf" aria-pressed="true">Estantes</button>
                 <button type="button" data-view="list" aria-pressed="false">Lista</button>
               </div>
+            </div>
             </div>
           </div>
 
@@ -62,6 +65,11 @@ const years = [...new Set(items.filter((i) => i.date).map((i) => String(new Intl
     const chips = [...root.querySelectorAll<HTMLButtonElement>('.chip')];
     const q = $<HTMLInputElement>('#lib-q'), sys = root.querySelector<HTMLSelectElement>('#lib-system'), yr = root.querySelector<HTMLSelectElement>('#lib-year'), sort = $<HTMLSelectElement>('#lib-sort');
     const st = { kind: '', view: 'shelf' };
+    const filtersBody = root.querySelector<HTMLElement>('#lib-filters-body');
+    const filtersToggle = root.querySelector<HTMLButtonElement>('#lib-filters-toggle');
+    const setFilters = (open: boolean) => { if (filtersBody) filtersBody.hidden = !open; filtersToggle?.setAttribute('aria-expanded', String(open)); };
+    if (window.matchMedia('(max-width: 700px)').matches) setFilters(false);
+    filtersToggle?.addEventListener('click', () => setFilters(filtersBody?.hidden ?? false));
     const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
     const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
 

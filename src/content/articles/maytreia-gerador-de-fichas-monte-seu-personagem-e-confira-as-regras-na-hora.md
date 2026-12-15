@@ -4,7 +4,7 @@ description: "Uma ferramenta no navegador para criar personagens de Maytréia: e
 date: 2026-12-04
 author: "Thiago Rodrigues"
 category: "Ferramentas"
-tags: ["Maytreia", "Ferramentas", "Gerador de fichas"]
+tags: ["Maytréia", "Ferramentas", "Gerador de fichas"]
 cover: "../../assets/posts/maytreia-edicao-de-homenagem-baixe-o-livro-em-pdf-wdmen.png"
 coverAlt: "Um homem de casaco parado numa calçada cheia de pedestres ao pôr do sol, com uma espiral de luz dourada girando ao redor de sua mão aberta."
 ---
