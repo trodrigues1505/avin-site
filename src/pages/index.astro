@@ -4,15 +4,20 @@ import { Image } from 'astro:assets';
 import capa from '../assets/capa.png';
 import ArticleRow from '../components/ArticleRow.astro';
 import ToolRow from '../components/ToolRow.astro';
-import GameCard from '../components/GameCard.astro';
+import CategoryCarousel from '../components/CategoryCarousel.astro';
+import Icon from '../components/Icon.astro';
 import SupportBlock from '../components/SupportBlock.astro';
-import { getArticles, getTools, getAdventureCards, getGames } from '../lib/content';
+import { getArticles, getTools, getAdventureCards, getGames, getLibraryItems } from '../lib/content';
 import { url } from '../lib/url';
 
 const articles = (await getArticles()).slice(0, 6);
-const tools = (await getTools()).filter((t) => t.data.featured).slice(0, 3);
+const allTools = await getTools();
+const tools = allTools.filter((t) => t.data.section === 'ferramentas');
+const bussola = allTools.find((t) => t.data.section === 'jogos');
 const adventures = (await getAdventureCards()).slice(0, 3);
-const games = (await getGames()).slice(0, 1);
+const games = await getGames();
+const library = await getLibraryItems();
+const libraryCover = library.find((i) => i.cover)?.cover;
 ---
 <Base>
   <section class="cover wrap">
@@ -27,10 +32,17 @@ const games = (await getGames()).slice(0, 1);
       <div class="actions">
         <a class="btn primary" href={url('artigos/')}>Ler os artigos</a>
         <a class="btn" href={url('biblioteca/')}>Baixar material gratuito</a>
-        <a class="btn ghost" href={url('jogos/')}>Jogar no navegador</a>
+        <a class="btn ghost" href={url('na-mesa/#jogos')}>Jogar no navegador</a>
       </div>
     </div>
   </section>
+
+  <CategoryCarousel
+    articleCover={articles[0]?.data.cover}
+    libraryCover={libraryCover}
+    toolCover={tools[0]?.data.cover}
+    gamesCover={capa}
+  />
 
   {articles.length > 0 && (
     <section class="section">
@@ -51,24 +63,46 @@ const games = (await getGames()).slice(0, 1);
     </section>
   )}
 
-  {games.length > 0 && (
-    <section class="section">
-      <div class="wrap">
-        <div class="sec-head"><h2>Para jogar no navegador</h2><a href={url('jogos/')}>Ver jogos</a></div>
-        <div class="game-grid">{games.map((g) => <GameCard game={g} />)}</div>
+  <section class="section">
+    <div class="wrap">
+      <div class="sec-head"><h2>Na mesa</h2><a href={url('na-mesa/')}>Ferramentas e jogos</a></div>
+      <div class="na-mesa-grid">
+        <div>
+          <h3 class="na-mesa-sub"><a href={url('na-mesa/#ferramentas')}>Ferramentas</a></h3>
+          <p class="muted">Pro narrador e pro jogador, na hora da mesa.</p>
+          <ul class="tool-list">{tools.map((t) => <ToolRow tool={t} />)}</ul>
+        </div>
+        <div>
+          <h3 class="na-mesa-sub"><a href={url('na-mesa/#jogos')}>Jogos</a></h3>
+          <p class="muted">Tá de bobeira ou sem grupo? Algo de RPG pra jogar.</p>
+          {bussola && (
+            <article class="bussola-band is-compact">
+              <span class="bussola-icon"><Icon name={bussola.data.icon} size={32} /></span>
+              <div>
+                <h3>{bussola.data.name}</h3>
+                <p>{bussola.data.description}</p>
+                <a class="btn bussola-cta" href={url(`ferramentas/${bussola.id}/`)}>Abrir a Bússola</a>
+              </div>
+            </article>
+          )}
+          <ul class="tool-list">
+            {games.map((g) => (
+              <li class="tool-row">
+                <a href={g.data.folder ? url(`jogos/${g.data.folder}/`) : g.data.externalUrl}>
+                  <span class="tool-row-icon"><Icon name={g.data.icon} size={26} /></span>
+                  <span class="tool-row-text">
+                    <strong>{g.data.name}</strong>
+                    <span class="muted">{g.data.kind} · {g.data.players}{g.data.duration ? ` · ${g.data.duration}` : ''} — {g.data.description}</span>
+                  </span>
+                  <span class="tool-row-arrow" aria-hidden="true">→</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
-    </section>
-  )}
-
-  {tools.length > 0 && (
-    <section class="section">
-      <div class="wrap">
-        <div class="sec-head"><h2>Ferramentas</h2><a href={url('ferramentas/')}>Todas as ferramentas</a></div>
-        <p class="section-intro">Utilitários que construí para usar na mesa, direto no navegador — sem instalar nada.</p>
-        <ul class="tool-list">{tools.map((t) => <ToolRow tool={t} />)}</ul>
-      </div>
-    </section>
-  )}
+    </div>
+  </section>
 
   <section class="section"><div class="wrap"><SupportBlock /></div></section>
 </Base>

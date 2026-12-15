@@ -30,13 +30,14 @@ export const SITE = {
 export const COMMENTS_ON =
   COMMENTS_PROVIDER === 'disqus' ? !!SITE.disqusShortname : COMMENTS_PROVIDER === 'cusdis' ? !!SITE.cusdisAppId : !!SITE.commentboxId;
 
-// Menu principal: Artigos abre (é onde o site vive), Jogos tem entrada
-// própria e Biblioteca vive dentro de Aventuras. A página /biblioteca/
-// continua existindo e é ligada da home, de Aventuras e do rodapé.
+// Menu principal pelas categorias do site, cada uma um verbo: Artigos
+// (pra ler), Biblioteca (pra baixar) e Na mesa (pra usar e pra jogar —
+// Ferramentas e Jogos moram juntos lá, cada um com seu nome e sua seção).
+// Aventuras sai do menu, mas a página continua existindo e é ligada da
+// home, da Biblioteca e do rodapé.
 export const NAV = [
   { label: 'Artigos', href: 'artigos/' },
-  { label: 'Aventuras', href: 'aventuras/' },
-  { label: 'Jogos', href: 'jogos/' },
-  { label: 'Ferramentas', href: 'ferramentas/' },
+  { label: 'Biblioteca', href: 'biblioteca/' },
+  { label: 'Na mesa', href: 'na-mesa/' },
   { label: 'Sobre', href: 'sobre/' },
 ];

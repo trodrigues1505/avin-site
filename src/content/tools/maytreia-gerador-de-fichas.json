@@ -2,6 +2,7 @@
   "name": "Maytréia · Gerador de Fichas",
   "description": "Monte seu personagem de Maytréia com as contas feitas e as regras do livro conferidas na hora. Exporta a ficha em PDF, PNG ou JSON.",
   "category": "Gerador",
+  "section": "ferramentas",
   "system": "Maytréia",
   "cover": "../../assets/ferramentas/maytreia-gerador-de-fichas.png",
   "coverAlt": "Capa de Maytréia, Edição de Homenagem: uma figura de braços abertos com um feixe de luz dourada no lugar da cabeça, sobre fundo escuro.",

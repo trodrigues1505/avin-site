@@ -14,7 +14,7 @@ const appUrl = d.folder ? url(`apps/${d.folder}/`) : d.externalUrl;
 <Base title={d.name} description={d.description}>
   <div class="wrap">
     <div class="page-head">
-      <p class="small"><a href={url('ferramentas/')}>Ferramentas</a></p>
+      <p class="small"><a href={url(`na-mesa/#${d.section}`)}>Na mesa · {d.section === 'jogos' ? 'Jogos' : 'Ferramentas'}</a></p>
       <h1>{d.name}</h1>
       <p>{d.description}</p>
       {d.needsBackend && <p class="notice">Este aplicativo depende de um serviço externo para funcionar.</p>}

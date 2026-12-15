@@ -1,0 +1,50 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import ToolCard from '../components/ToolCard.astro';
+import GameCard from '../components/GameCard.astro';
+import SupportBlock from '../components/SupportBlock.astro';
+import { getTools, getGames } from '../lib/content';
+import { url } from '../lib/url';
+
+// Ferramentas e Jogos moram juntos aqui, cada um com seu nome e sua seção:
+// Ferramentas é pro narrador/jogador usar na mesa; Jogos é pra quem está de
+// bobeira ou sem grupo e quer algo de RPG pra jogar. Item novo entra sozinho:
+// ferramenta com "section": "ferramentas" (padrão) ou "jogos" no JSON dela,
+// jogo novo na coleção de jogos.
+const tools = (await getTools()).filter((t) => t.data.section === 'ferramentas');
+const playTools = (await getTools()).filter((t) => t.data.section === 'jogos');
+const games = await getGames();
+---
+<Base title="Na mesa" description="Ferramentas pro narrador e pro jogador usarem na mesa e jogos pra jogar no navegador ou achar uma mesa com a Bússola de Jogo.">
+  <div class="wrap">
+    <div class="page-head">
+      <h1>Na mesa</h1>
+      <p>Ferramentas para usar na hora do jogo e jogos para quando você estiver de bobeira ou sem grupo — tudo direto no navegador, sem instalar nada.</p>
+    </div>
+
+    <section id="ferramentas" class="na-mesa-section" aria-labelledby="ferramentas-title">
+      <div class="sec-head"><h2 id="ferramentas-title">Ferramentas</h2></div>
+      <p class="section-intro">Pro narrador e pro jogador, na hora da mesa.</p>
+      <div class="game-grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
+    </section>
+
+    <section id="jogos" class="na-mesa-section" aria-labelledby="jogos-title">
+      <div class="sec-head"><h2 id="jogos-title">Jogos</h2></div>
+      <p class="section-intro">Tá de bobeira ou sem grupo? Algo de RPG pra jogar.</p>
+      {playTools.map((t) => (
+        <article class="bussola-band">
+          <span class="bussola-icon"><Icon name={t.data.icon} size={40} /></span>
+          <div>
+            <h3>{t.data.name}</h3>
+            <p>{t.data.description}</p>
+            <a class="btn bussola-cta" href={url(`ferramentas/${t.id}/`)}>Abrir a Bússola</a>
+          </div>
+        </article>
+      ))}
+      <div class="game-grid">{games.map((g) => <GameCard game={g} />)}</div>
+    </section>
+
+    <div style="margin-top:72px"><SupportBlock compact /></div>
+  </div>
+</Base>

@@ -13,5 +13,11 @@ export default defineConfig({
   base,
   trailingSlash: 'always',
   build: { format: 'directory' },
-  integrations: [sitemap()],
+  integrations: [
+    sitemap({
+      // As rotas antigas /ferramentas/ e /jogos/ são só redirect para
+      // /na-mesa/; fora do sitemap (as páginas individuais ficam).
+      filter: (page) => !/\/(ferramentas|jogos)\/$/.test(page),
+    }),
+  ],
 });

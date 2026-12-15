@@ -7,8 +7,10 @@ import emblema from '../assets/emblema.png';
 const path = Astro.url.pathname;
 const isActive = (href: string) => {
   const full = url(href);
-  // Biblioteca faz parte de Aventuras no menu enxuto.
-  if (href === 'aventuras/') return path.startsWith(full) || path.startsWith(url('biblioteca/'));
+  // Aventuras vive junto da Biblioteca; as páginas individuais de
+  // ferramentas/jogos acendem o item Na mesa.
+  if (href === 'biblioteca/') return path.startsWith(full) || path.startsWith(url('aventuras/'));
+  if (href === 'na-mesa/') return path.startsWith(full) || path.startsWith(url('ferramentas/')) || path.startsWith(url('jogos/'));
   return href === '' ? path === full : path.startsWith(full);
 };
 ---

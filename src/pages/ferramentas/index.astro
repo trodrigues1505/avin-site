@@ -1,36 +1,19 @@
 ---
-import Base from '../../layouts/Base.astro';
-import ToolRow from '../../components/ToolRow.astro';
-import EmptyState from '../../components/EmptyState.astro';
-import SupportBlock from '../../components/SupportBlock.astro';
-import { getTools } from '../../lib/content';
-const tools = await getTools();
-// Agrupadas pelo uso, não pela tecnologia: cada grupo diz pra que aquilo serve.
-const GROUPS = [
-  { title: 'Para Maytréia', ids: ['maytreia-gerador-de-fichas'] },
-  { title: 'Na mesa', ids: ['rolador-de-dados'] },
-  { title: 'Comunidade', ids: ['bussola-de-jogo'] },
-];
-const grouped = GROUPS
-  .map((g) => ({ title: g.title, items: tools.filter((t) => g.ids.includes(t.id)) }))
-  .filter((g) => g.items.length > 0);
-const ungrouped = tools.filter((t) => !GROUPS.some((g) => g.ids.includes(t.id)));
-if (ungrouped.length > 0) grouped.push({ title: 'Outros utilitários', items: ungrouped });
+import { url } from '../../lib/url';
+// Ferramentas e Jogos se juntaram na página Na mesa; esta rota antiga
+// redireciona para a seção certa, para nenhum link antigo quebrar.
+const target = url('na-mesa/#ferramentas');
 ---
-<Base title="Ferramentas" description="Utilitários de RPG de mesa que construí para usar na mesa, direto no navegador — sem instalar nada.">
-  <div class="wrap">
-    <div class="page-head">
-      <h1>Ferramentas</h1>
-      <p>Utilitários que construí para usar na mesa, direto no navegador — sem instalar nada.</p>
-    </div>
-    {tools.length
-      ? grouped.map((g) => (
-          <section class="tool-group">
-            <h2>{g.title}</h2>
-            <ul class="tool-list">{g.items.map((t) => <ToolRow tool={t} />)}</ul>
-          </section>
-        ))
-      : <EmptyState icon="dice" title="Nenhuma ferramenta ainda">Os aplicativos serão listados aqui.</EmptyState>}
-    <div style="margin-top:72px"><SupportBlock compact /></div>
-  </div>
-</Base>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ferramentas · Aventuras Inacabadas</title>
+    <meta http-equiv="refresh" content={`0; url=${target}`} />
+    <link rel="canonical" href={target} />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <p>As ferramentas agora moram na página <a href={target}>Na mesa</a>.</p>
+  </body>
+</html>

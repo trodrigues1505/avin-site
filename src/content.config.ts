@@ -38,6 +38,9 @@ const tools = defineCollection({
     name: z.string(),
     description: z.string(),
     category: z.string(),
+    // Em qual seção da página Na mesa o item mora: Ferramentas (pro
+    // narrador/jogador) ou Jogos (pra jogar / achar grupo).
+    section: z.enum(['ferramentas', 'jogos']).default('ferramentas'),
     system: z.string().optional(), // ex.: Maytréia; aparece no selo do card (se faltar, usa a categoria)
     cover: image().optional(),
     coverAlt: z.string().optional(),

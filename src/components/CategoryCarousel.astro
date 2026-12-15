@@ -1,0 +1,124 @@
+---
+import { Image } from 'astro:assets';
+import { url } from '../lib/url';
+
+// Banner que gira pelas quatro categorias do site, cada uma um verbo:
+// Artigos (pra ler), Biblioteca (pra baixar), Ferramentas (pra usar) e
+// Jogos (pra jogar). As abinhas embaixo levam direto a cada categoria.
+// Gira sozinho, pausa em hover/foco/toque e não gira para quem prefere
+// movimento reduzido.
+const { articleCover, libraryCover, toolCover, gamesCover } = Astro.props;
+const slides = [
+  {
+    id: 'artigos', tab: 'Artigos', verb: 'pra ler',
+    kicker: 'Artigos · pra ler',
+    title: 'Textos de RPG de mesa, sem enrolação',
+    text: 'Material, projetos e ideias para usar na sua mesa — o artigo mais novo sempre em destaque na home.',
+    cta: 'Ler os artigos', href: url('artigos/'), cover: articleCover,
+    alt: 'Capa do artigo mais recente do Aventuras Inacabadas.',
+  },
+  {
+    id: 'biblioteca', tab: 'Biblioteca', verb: 'pra baixar',
+    kicker: 'Biblioteca · pra baixar',
+    title: 'PDFs prontos para baixar e jogar',
+    text: 'Livros, aventuras, fichas e personagens prontos reunidos num lugar só, de graça.',
+    cta: 'Abrir a Biblioteca', href: url('biblioteca/'), cover: libraryCover,
+    alt: 'Capa de Maytréia, Edição de Homenagem, disponível na Biblioteca.',
+  },
+  {
+    id: 'ferramentas', tab: 'Ferramentas', verb: 'pra usar',
+    kicker: 'Ferramentas · pra usar',
+    title: 'Ferramentas pro narrador e pro jogador',
+    text: 'Utilitários que funcionam direto no navegador, como o gerador de fichas de Maytréia com as regras conferidas na hora.',
+    cta: 'Ver as ferramentas', href: url('na-mesa/#ferramentas'), cover: toolCover,
+    alt: 'Capa de Maytréia, Edição de Homenagem, do gerador de fichas.',
+  },
+  {
+    id: 'jogos', tab: 'Jogos', verb: 'pra jogar',
+    kicker: 'Jogos · pra jogar',
+    title: 'Procurando uma mesa de RPG?',
+    text: 'A Bússola de Jogo mostra mesas perto de você: peça uma vaga e combine o jogo por mensagem. E tem jogo solo no navegador pra quando estiver de bobeira.',
+    cta: 'Ver jogos e a Bússola', href: url('na-mesa/#jogos'), cover: gamesCover,
+    alt: 'Mapa antigo com bússola, dados poliédricos e um livro de couro.',
+  },
+];
+---
+<section class="cat-carousel wrap" aria-roledescription="carrossel" aria-label="Categorias do site" data-carousel>
+  <div class="cat-slides">
+    {slides.map((s, i) => (
+      <article class:list={['cat-slide', { 'is-active': i === 0 }]} data-slide aria-hidden={i === 0 ? undefined : 'true'}>
+        {s.cover && <div class="cat-slide-art"><Image src={s.cover} alt={s.alt} widths={[480, 800]} sizes="(max-width: 700px) 100vw, 420px" loading={i === 0 ? 'eager' : 'lazy'} /></div>}
+        <div class="cat-slide-body">
+          <p class="eyebrow">{s.kicker}</p>
+          <h2>{s.title}</h2>
+          <p class="muted">{s.text}</p>
+          <a class="btn primary" href={s.href} tabindex={i === 0 ? undefined : -1}>{s.cta}</a>
+        </div>
+      </article>
+    ))}
+  </div>
+  <div class="cat-tabs" role="tablist" aria-label="Escolher categoria">
+    {slides.map((s, i) => (
+      <button type="button" role="tab" data-tab aria-selected={i === 0 ? 'true' : 'false'} class:list={{ 'is-active': i === 0 }}>
+        {s.tab}<small>{s.verb}</small>
+      </button>
+    ))}
+  </div>
+</section>
+<script>
+  const root = document.querySelector('[data-carousel]');
+  if (root) {
+    const slides = [...root.querySelectorAll('[data-slide]')];
+    const tabs = [...root.querySelectorAll('[data-tab]')];
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let current = 0;
+    let timer = null;
+    let paused = false;
+
+    const show = (i) => {
+      current = (i + slides.length) % slides.length;
+      slides.forEach((slide, j) => {
+        const active = j === current;
+        slide.classList.toggle('is-active', active);
+        if (active) slide.removeAttribute('aria-hidden');
+        else slide.setAttribute('aria-hidden', 'true');
+        slide.querySelectorAll('a').forEach((a) => {
+          if (active) a.removeAttribute('tabindex');
+          else a.setAttribute('tabindex', '-1');
+        });
+      });
+      tabs.forEach((tab, j) => {
+        tab.classList.toggle('is-active', j === current);
+        tab.setAttribute('aria-selected', j === current ? 'true' : 'false');
+      });
+    };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+    const start = () => {
+      stop();
+      if (paused || reduced.matches || document.hidden) return;
+      timer = setInterval(() => show(current + 1), 6000);
+    };
+    const pause = () => { paused = true; stop(); };
+    const resume = () => { paused = false; start(); };
+
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => { show(i); start(); });
+      tab.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        const next = (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        show(next);
+        tabs[next].focus();
+        start();
+      });
+    });
+    root.addEventListener('mouseenter', pause);
+    root.addEventListener('mouseleave', resume);
+    root.addEventListener('focusin', pause);
+    root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget)) resume(); });
+    root.addEventListener('pointerdown', pause);
+    document.addEventListener('visibilitychange', start);
+    reduced.addEventListener?.('change', start);
+    start();
+  }
+</script>
