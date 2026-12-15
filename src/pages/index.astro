@@ -17,7 +17,11 @@ const bussola = allTools.find((t) => t.data.section === 'jogos');
 const adventures = (await getAdventureCards()).slice(0, 3);
 const games = await getGames();
 const library = await getLibraryItems();
-const libraryCover = library.find((i) => i.cover)?.cover;
+const libraryItem = library.find((i) => i.cover);
+const libraryCover = libraryItem?.cover;
+const libraryAlt = libraryItem
+  ? (libraryItem.coverAlt && libraryItem.coverAlt !== 'capa' ? libraryItem.coverAlt : `Capa de ${libraryItem.title}, disponível na Biblioteca.`)
+  : undefined;
 ---
 <Base>
   <section class="cover wrap">
@@ -39,8 +43,11 @@ const libraryCover = library.find((i) => i.cover)?.cover;
 
   <CategoryCarousel
     articleCover={articles[0]?.data.cover}
+    articleAlt={articles[0]?.data.coverAlt}
     libraryCover={libraryCover}
+    libraryAlt={libraryAlt}
     toolCover={tools[0]?.data.cover}
+    toolAlt={tools[0]?.data.coverAlt}
     gamesCover={capa}
   />
 

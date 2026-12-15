@@ -7,7 +7,7 @@ import { url } from '../lib/url';
 // Jogos (pra jogar). As abinhas embaixo levam direto a cada categoria.
 // Gira sozinho, pausa em hover/foco/toque e não gira para quem prefere
 // movimento reduzido.
-const { articleCover, libraryCover, toolCover, gamesCover } = Astro.props;
+const { articleCover, articleAlt, libraryCover, libraryAlt, toolCover, toolAlt, gamesCover } = Astro.props;
 const slides = [
   {
     id: 'artigos', tab: 'Artigos', verb: 'pra ler',
@@ -15,7 +15,7 @@ const slides = [
     title: 'Textos de RPG de mesa, sem enrolação',
     text: 'Material, projetos e ideias para usar na sua mesa — o artigo mais novo sempre em destaque na home.',
     cta: 'Ler os artigos', href: url('artigos/'), cover: articleCover,
-    alt: 'Capa do artigo mais recente do Aventuras Inacabadas.',
+    alt: articleAlt || 'Capa do artigo mais recente do Aventuras Inacabadas.',
   },
   {
     id: 'biblioteca', tab: 'Biblioteca', verb: 'pra baixar',
@@ -23,7 +23,7 @@ const slides = [
     title: 'PDFs prontos para baixar e jogar',
     text: 'Livros, aventuras, fichas e personagens prontos reunidos num lugar só, de graça.',
     cta: 'Abrir a Biblioteca', href: url('biblioteca/'), cover: libraryCover,
-    alt: 'Capa de Maytréia, Edição de Homenagem, disponível na Biblioteca.',
+    alt: libraryAlt || 'Capa de material disponível na Biblioteca.',
   },
   {
     id: 'ferramentas', tab: 'Ferramentas', verb: 'pra usar',
@@ -31,7 +31,7 @@ const slides = [
     title: 'Ferramentas pro narrador e pro jogador',
     text: 'Utilitários que funcionam direto no navegador, como o gerador de fichas de Maytréia com as regras conferidas na hora.',
     cta: 'Ver as ferramentas', href: url('na-mesa/#ferramentas'), cover: toolCover,
-    alt: 'Capa de Maytréia, Edição de Homenagem, do gerador de fichas.',
+    alt: toolAlt || 'Capa de Maytréia, Edição de Homenagem, do gerador de fichas.',
   },
   {
     id: 'jogos', tab: 'Jogos', verb: 'pra jogar',
