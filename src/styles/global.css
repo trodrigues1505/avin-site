@@ -284,9 +284,21 @@ a.tag:hover { background: var(--bronze); color: #fff; }
 .hero { padding-block: var(--s6) var(--s5); }
 .hero-title { font-size: clamp(2rem, 4.5vw, 3rem); margin-bottom: var(--s3); }
 .hero .lead { margin-bottom: 0; }
+@media (min-width: 701px) {
+  /* Janelas desktop mais baixas (~850px): banner e respiros um pouco
+     menores para os CTAs da home caberem na primeira tela. */
+  .cover img { width: min(800px, 100%); }
+  .hero { padding-top: var(--s5); }
+  .hero .actions { margin-top: var(--s4); }
+}
 
 /* Cabeçalho: Apoie em destaque; menu tocável e sem corte em telas estreitas */
 .nav .btn.nav-support { border: 1px solid var(--ink); min-height: 44px; }
+/* Botão primário do menu: a regra .nav a[aria-current] (página atual) tem
+   especificidade maior que .btn.primary e pintava o texto de escuro sobre
+   fundo escuro na página /apoie/. Manter o texto branco no estado ativo. */
+.nav a.btn.primary:hover,
+.nav a.btn.primary[aria-current='page'] { color: #fff; border-bottom-color: var(--ink); }
 .menu-toggle { min-height: 44px; }
 .brand { min-width: 0; }
 .brand-name { overflow: hidden; text-overflow: ellipsis; }
