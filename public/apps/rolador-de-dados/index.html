@@ -91,8 +91,8 @@
     });
   }
 
-  var history = load();
-  render(history);
+  var rollHistory = load();
+  render(rollHistory);
 
   document.getElementById('roll').addEventListener('click', function () {
     var qty = Math.min(50, Math.max(1, parseInt(document.getElementById('qty').value, 10) || 1));
@@ -104,16 +104,16 @@
     var label = qty + 'd' + faces + (mod ? (mod > 0 ? ' +' + mod : ' ' + mod) : '');
     totalEl.textContent = total;
     detailEl.textContent = label + ': ' + rolls.join(' + ') + (mod ? ' (modificador ' + (mod > 0 ? '+' : '') + mod + ')' : '');
-    history.unshift({ label: label + ' — ' + rolls.join(', '), total: total });
-    history = history.slice(0, 30);
-    save(history);
-    render(history);
+    rollHistory.unshift({ label: label + ' — ' + rolls.join(', '), total: total });
+    rollHistory = rollHistory.slice(0, 30);
+    save(rollHistory);
+    render(rollHistory);
   });
 
   document.getElementById('clear').addEventListener('click', function () {
-    history = [];
-    save(history);
-    render(history);
+    rollHistory = [];
+    save(rollHistory);
+    render(rollHistory);
   });
 </script>
 </body>
