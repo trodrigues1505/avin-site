@@ -3,13 +3,13 @@ import Base from '../layouts/Base.astro';
 import { Image } from 'astro:assets';
 import capa from '../assets/capa.png';
 import ArticleRow from '../components/ArticleRow.astro';
-import ToolCard from '../components/ToolCard.astro';
+import ToolRow from '../components/ToolRow.astro';
 import GameCard from '../components/GameCard.astro';
 import SupportBlock from '../components/SupportBlock.astro';
 import { getArticles, getTools, getAdventureCards, getGames } from '../lib/content';
 import { url } from '../lib/url';
 
-const articles = (await getArticles()).slice(0, 3);
+const articles = (await getArticles()).slice(0, 6);
 const tools = (await getTools()).filter((t) => t.data.featured).slice(0, 3);
 const adventures = (await getAdventureCards()).slice(0, 3);
 const games = (await getGames()).slice(0, 1);
@@ -25,12 +25,21 @@ const games = (await getGames()).slice(0, 1);
       <h1 class="hero-title">Material de RPG de mesa pronto para jogar</h1>
       <p class="lead">Aventuras completas, personagens prontos e ferramentas para mestres e jogadores sem tempo de preparar tudo do zero. Menos promessa, mais material na mesa.</p>
       <div class="actions">
-        <a class="btn primary" href={url('biblioteca/')}>Baixar material gratuito</a>
-        <a class="btn" href={url('ferramentas/')}>Ver ferramentas</a>
-        <a class="btn ghost" href={url('artigos/')}>Ler os artigos</a>
+        <a class="btn primary" href={url('artigos/')}>Ler os artigos</a>
+        <a class="btn" href={url('biblioteca/')}>Baixar material gratuito</a>
+        <a class="btn ghost" href={url('jogos/')}>Jogar no navegador</a>
       </div>
     </div>
   </section>
+
+  {articles.length > 0 && (
+    <section class="section">
+      <div class="wrap">
+        <div class="sec-head"><h2>Artigos recentes</h2><a href={url('artigos/')}>Todos os artigos</a></div>
+        <ul class="post-list">{articles.map((a, i) => <ArticleRow entry={a} featured={i === 0} />)}</ul>
+      </div>
+    </section>
+  )}
 
   {adventures.length > 0 && (
     <section class="section">
@@ -42,29 +51,21 @@ const games = (await getGames()).slice(0, 1);
     </section>
   )}
 
-  {tools.length > 0 && (
-    <section class="section">
-      <div class="wrap">
-        <div class="sec-head"><h2>Ferramentas em destaque</h2><a href={url('ferramentas/')}>Todas as ferramentas</a></div>
-        <div class="game-grid">{tools.map((t) => <ToolCard tool={t} />)}</div>
-      </div>
-    </section>
-  )}
-
-  {articles.length > 0 && (
-    <section class="section">
-      <div class="wrap">
-        <div class="sec-head"><h2>Artigos recentes</h2><a href={url('artigos/')}>Todos os artigos</a></div>
-        <ul class="post-list">{articles.map((a) => <ArticleRow entry={a} />)}</ul>
-      </div>
-    </section>
-  )}
-
   {games.length > 0 && (
     <section class="section">
       <div class="wrap">
         <div class="sec-head"><h2>Para jogar no navegador</h2><a href={url('jogos/')}>Ver jogos</a></div>
         <div class="game-grid">{games.map((g) => <GameCard game={g} />)}</div>
+      </div>
+    </section>
+  )}
+
+  {tools.length > 0 && (
+    <section class="section">
+      <div class="wrap">
+        <div class="sec-head"><h2>Ferramentas</h2><a href={url('ferramentas/')}>Todas as ferramentas</a></div>
+        <p class="section-intro">Utilitários que construí para usar na mesa, direto no navegador — sem instalar nada.</p>
+        <ul class="tool-list">{tools.map((t) => <ToolRow tool={t} />)}</ul>
       </div>
     </section>
   )}

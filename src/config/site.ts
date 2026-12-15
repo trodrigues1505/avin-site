@@ -30,11 +30,13 @@ export const SITE = {
 export const COMMENTS_ON =
   COMMENTS_PROVIDER === 'disqus' ? !!SITE.disqusShortname : COMMENTS_PROVIDER === 'cusdis' ? !!SITE.cusdisAppId : !!SITE.commentboxId;
 
-// Menu principal enxuto: Biblioteca vive dentro de Aventuras e Jogos é destaque
-// na home/rodapé. As páginas /biblioteca/ e /jogos/ continuam existindo.
+// Menu principal: Artigos abre (é onde o site vive), Jogos tem entrada
+// própria e Biblioteca vive dentro de Aventuras. A página /biblioteca/
+// continua existindo e é ligada da home, de Aventuras e do rodapé.
 export const NAV = [
-  { label: 'Aventuras', href: 'aventuras/' },
-  { label: 'Ferramentas', href: 'ferramentas/' },
   { label: 'Artigos', href: 'artigos/' },
+  { label: 'Aventuras', href: 'aventuras/' },
+  { label: 'Jogos', href: 'jogos/' },
+  { label: 'Ferramentas', href: 'ferramentas/' },
   { label: 'Sobre', href: 'sobre/' },
 ];
