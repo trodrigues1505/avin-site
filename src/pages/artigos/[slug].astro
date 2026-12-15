@@ -31,7 +31,6 @@ const related = all
           <time datetime={d.date.toISOString()}>{fmtDate(d.date)}</time>
           <span>{readingTime(entry.body ?? '')} min de leitura</span>
           <span>{d.category}</span>
-          {SITE.goatcounter && <span id="gc-views" hidden></span>}
         </div>
         {d.tags.length > 0 && <ul class="tags">{d.tags.map((t: string) => <li><a class="tag" href={url(`etiquetas/${slugify(t)}/`)}>{t}</a></li>)}</ul>}
       </div>

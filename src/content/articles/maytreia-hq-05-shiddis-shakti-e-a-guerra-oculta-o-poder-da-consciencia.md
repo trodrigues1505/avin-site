@@ -4,9 +4,9 @@ description: "E se o verdadeiro poder não estivesse na capacidade de transforma
 date: 2026-11-17
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia HQ","HQ","Maytreia"]
+tags: ["Maytréia HQ","HQ","Maytréia"]
 cover: "../../assets/posts/maytreia-hq-05-shiddis-shakti-e-a-guerra-oculta-o-poder-da-consciencia-kh6tn.jpg"
-coverAlt: "capa"
+coverAlt: "Capa de Maytréia HQ #05 — Shiddis, Shakti e a Guerra Oculta: o poder da consciência"
 format: "html"
 ---
 

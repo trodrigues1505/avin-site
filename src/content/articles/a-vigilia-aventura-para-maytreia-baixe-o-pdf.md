@@ -4,9 +4,9 @@ description: "Um bairro em paz, uma menina pintada num muro e uma pergunta difí
 date: 2026-11-29
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia","Aventura","PDF","Download"]
+tags: ["Maytréia","Aventura","PDF","Download"]
 cover: "../../assets/posts/a-vigilia-aventura-para-maytreia-baixe-o-pdf-jq37f.png"
-coverAlt: "capa"
+coverAlt: "Capa de A Vigília — Aventura para Maytréia: baixe o PDF"
 format: "html"
 ---
 

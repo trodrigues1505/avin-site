@@ -17,7 +17,6 @@ const appUrl = d.folder ? url(`apps/${d.folder}/`) : d.externalUrl;
       <p class="small"><a href={url('ferramentas/')}>Ferramentas</a></p>
       <h1>{d.name}</h1>
       <p>{d.description}</p>
-      {d.demo && <p class="notice">Este é um aplicativo de demonstração, criado para provar que a arquitetura de ferramentas funciona. Não é um dos aplicativos do projeto.</p>}
       {d.needsBackend && <p class="notice">Este aplicativo depende de um serviço externo para funcionar.</p>}
     </div>
     {d.folder && d.fullscreen

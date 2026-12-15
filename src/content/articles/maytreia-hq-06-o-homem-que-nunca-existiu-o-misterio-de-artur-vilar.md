@@ -4,9 +4,9 @@ description: "Imagine descobrir que uma pessoa desapareceu. Agora imagine algo a
 date: 2026-11-19
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Maytreia HQ","HQ","Maytreia"]
+tags: ["Maytréia HQ","HQ","Maytréia"]
 cover: "../../assets/posts/maytreia-hq-06-o-homem-que-nunca-existiu-o-misterio-de-artur-vilar-8slno.jpg"
-coverAlt: "capa"
+coverAlt: "Capa de Maytréia HQ #06 — O Homem que Nunca Existiu: o mistério de Artur Vilar"
 format: "html"
 ---
 

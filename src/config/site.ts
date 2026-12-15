@@ -13,7 +13,7 @@ export const SITE = {
   name: 'Aventuras Inacabadas',
   shortName: 'AVIN',
   description:
-    'Dicas de RPG de mesa, criação de personagens, campanhas e guias para iniciantes.',
+    'Material de RPG de mesa pronto para jogar: aventuras completas, personagens prontos, fichas e ferramentas para a sua mesa.',
   author: 'Thiago Rodrigues',
   lang: 'pt-BR',
   locale: 'pt_BR',
@@ -30,12 +30,11 @@ export const SITE = {
 export const COMMENTS_ON =
   COMMENTS_PROVIDER === 'disqus' ? !!SITE.disqusShortname : COMMENTS_PROVIDER === 'cusdis' ? !!SITE.cusdisAppId : !!SITE.commentboxId;
 
+// Menu principal enxuto: Biblioteca vive dentro de Aventuras e Jogos é destaque
+// na home/rodapé. As páginas /biblioteca/ e /jogos/ continuam existindo.
 export const NAV = [
-  { label: 'Início', href: '' },
-  { label: 'Artigos', href: 'artigos/' },
-  { label: 'Ferramentas', href: 'ferramentas/' },
-  { label: 'Jogos', href: 'jogos/' },
   { label: 'Aventuras', href: 'aventuras/' },
-  { label: 'Biblioteca', href: 'biblioteca/' },
+  { label: 'Ferramentas', href: 'ferramentas/' },
+  { label: 'Artigos', href: 'artigos/' },
   { label: 'Sobre', href: 'sobre/' },
 ];

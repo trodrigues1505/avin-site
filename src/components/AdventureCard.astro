@@ -8,7 +8,7 @@ const year = a.date ? new Intl.DateTimeFormat('pt-BR', { month: 'short', year: '
   <div class="game-art">
     {a.cover
       ? <Image src={a.cover} alt={a.coverAlt} widths={[360, 540, 720]} sizes="(max-width: 600px) 100vw, 360px" loading="lazy" />
-      : <div class="game-art-fallback"><Icon name="map" size={44} /></div>}
+      : <div class="game-art-fallback"><span class="fallback-badge"><Icon name="map" size={40} /></span></div>}
     <span class="game-kind">{a.system || 'Aventura'}</span>
   </div>
   <div class="game-body">

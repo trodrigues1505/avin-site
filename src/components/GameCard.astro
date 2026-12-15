@@ -12,7 +12,7 @@ const meta = [d.players, d.duration].filter(Boolean);
   <div class="game-art">
     {d.cover
       ? <Image src={d.cover} alt={d.coverAlt ?? ''} widths={[360, 540, 720]} sizes="(max-width: 600px) 100vw, 360px" loading="lazy" />
-      : <div class="game-art-fallback"><Icon name={d.icon} size={44} /></div>}
+      : <div class="game-art-fallback"><span class="fallback-badge"><Icon name={d.icon} size={40} /></span></div>}
     <span class="game-kind">{d.kind}</span>
   </div>
   <div class="game-body">

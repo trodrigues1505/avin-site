@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import EmptyState from '../components/EmptyState.astro';
 import AdventureCard from '../components/AdventureCard.astro';
 import { getAdventureCards } from '../lib/content';
+import { url } from '../lib/url';
 const items = await getAdventureCards();
 const systems = [...new Set(items.map((i) => i.system).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 const count = (s: string) => items.filter((i) => i.system === s).length;
@@ -14,6 +15,7 @@ const noSystem = items.filter((i) => !i.system).length;
       <h1>Aventuras</h1>
       <p>Aventuras completas para levar à mesa. Escolha o sistema para ver só as do seu jogo.</p>
     </div>
+    <p class="notice" style="margin-bottom:32px">Procurando o PDF direto — livro, fichas ou personagens prontos? Tudo o que dá para baixar fica reunido na <a href={url('biblioteca/')}>Biblioteca</a>.</p>
     {items.length
       ? <div data-adventures>
           {(systems.length > 0) && (
