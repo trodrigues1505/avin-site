@@ -1,19 +1,19 @@
 ---
-import Base from '../../layouts/Base.astro';
-import GameCard from '../../components/GameCard.astro';
-import SupportBlock from '../../components/SupportBlock.astro';
-import { getGames } from '../../lib/content';
-const games = await getGames();
+import { url } from '../../lib/url';
+// Ferramentas e Jogos se juntaram na página Na mesa; esta rota antiga
+// redireciona para a seção certa, para nenhum link antigo quebrar.
+const target = url('na-mesa/#jogos');
 ---
-<Base title="Jogos" description="Versões digitais de jogos de tabuleiro, aventuras-solo e outros jogos para jogar direto no navegador, no computador ou no celular.">
-  <div class="wrap">
-    <div class="page-head">
-      <h1>Jogos</h1>
-      <p>Versões digitais de jogos de tabuleiro, aventuras-solo e outros jogos, para jogar direto no navegador, no computador ou no celular.</p>
-    </div>
-    <div class="game-grid">
-      {games.map((g) => <GameCard game={g} />)}
-    </div>
-    <div style="margin-top:72px"><SupportBlock compact /></div>
-  </div>
-</Base>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jogos · Aventuras Inacabadas</title>
+    <meta http-equiv="refresh" content={`0; url=${target}`} />
+    <link rel="canonical" href={target} />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <p>Os jogos agora moram na página <a href={target}>Na mesa</a>.</p>
+  </body>
+</html>
