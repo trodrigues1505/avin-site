@@ -285,11 +285,25 @@ a.tag:hover { background: var(--bronze); color: #fff; }
 .hero-title { font-size: clamp(2rem, 4.5vw, 3rem); margin-bottom: var(--s3); }
 .hero .lead { margin-bottom: 0; }
 @media (min-width: 701px) {
-  /* Janelas desktop mais baixas (~850px): banner e respiros um pouco
-     menores para os CTAs da home caberem na primeira tela. */
+  /* Desktop: banner e respiros um pouco menores para os CTAs da home
+     caberem na primeira tela. */
   .cover img { width: min(800px, 100%); }
   .hero { padding-top: var(--s5); }
   .hero .actions { margin-top: var(--s4); }
+}
+@media (min-width: 701px) and (max-height: 900px) {
+  /* Janelas desktop baixas (~850px de altura): encolhe só o hero para os
+     três CTAs caberem inteiros, com folga, na primeira tela. Em telas
+     altas vale a regra acima; no mobile nada muda. Economia estimada:
+     banner 800→720px de largura (267→240px de altura) e respiros
+     menores somam ~57px a menos até o fim dos botões. */
+  .cover { padding-top: var(--s3); }
+  .cover img { width: min(720px, 100%); }
+  .hero { padding-top: var(--s4); }
+  .hero .eyebrow { margin-bottom: var(--s2); }
+  .hero-title { margin-bottom: var(--s2); }
+  .hero .lead { line-height: 1.55; }
+  .hero .actions { margin-top: var(--s3); }
 }
 
 /* Cabeçalho: Apoie em destaque; menu tocável e sem corte em telas estreitas */
