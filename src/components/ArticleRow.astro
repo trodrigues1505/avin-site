@@ -1,11 +1,11 @@
 ---
 import { Image } from 'astro:assets';
 import { url, fmtDate, readingTime, slugify } from '../lib/url';
-const { entry } = Astro.props;
+const { entry, featured = false } = Astro.props;
 const d = entry.data;
 const href = url(`artigos/${entry.id}/`);
 ---
-<li class="post-row">
+<li class:list={["post-row", { "is-featured": featured }]}>
   {d.cover && (
     <a class="thumb" href={href} tabindex="-1" aria-hidden="true">
       <Image src={d.cover} alt="" width={480} loading="lazy" />

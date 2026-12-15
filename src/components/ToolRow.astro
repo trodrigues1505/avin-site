@@ -1,0 +1,17 @@
+---
+import Icon from './Icon.astro';
+import { url } from '../lib/url';
+const { tool } = Astro.props;
+const d = tool.data;
+const href = url(`ferramentas/${tool.id}/`);
+---
+<li class="tool-row">
+  <a href={href}>
+    <span class="tool-row-icon"><Icon name={d.icon} size={26} /></span>
+    <span class="tool-row-text">
+      <strong>{d.name}</strong>
+      <span class="muted">{d.description}</span>
+    </span>
+    <span class="tool-row-arrow" aria-hidden="true">→</span>
+  </a>
+</li>
