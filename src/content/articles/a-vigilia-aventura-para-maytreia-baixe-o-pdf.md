@@ -22,7 +22,7 @@ format: "html"
 
 <h3 dir="ltr" aria-level="4">O que vem no PDF</h3>
 
-<p dir="ltr">São <strong>85 páginas em A4</strong>, organizadas para o Mestre:</p>
+<p dir="ltr">São <strong>103 páginas em A4</strong>, organizadas para o Mestre:</p>
 
 <ul dir="ltr">
 <li><strong>Verdade por trás de tudo:</strong> o Mestre lê a história completa antes de começar, e os jogadores a descobrem aos poucos.</li>
@@ -39,7 +39,7 @@ format: "html"
 <li><strong>Número de jogadores:</strong> 4 a 8 Iniciados de uma mesma Loja.</li>
 <li><strong>Duração:</strong> 5 a 6 sessões, passadas em cerca de duas semanas dentro do jogo.</li>
 <li><strong>Pré-requisito:</strong> o livro de Maytréia. Os testes usam as regras do sistema, e é importante conhecer os shiddis e a ideia de que uma Egrégora não se combate.</li>
-<li><strong>Personagens:</strong> a aventura parte de personagens que já existem. Em breve publico personagens prontos para quem quiser jogar sem montar fichas.</li>
+<li><strong>Personagens:</strong> feita para personagens recém-criados. Quem quiser jogar sem montar fichas pode usar os personagens prontos da Loja Aurora, na Biblioteca.</li>
 </ul>
 
 <h3 dir="ltr" aria-level="4">Um aviso importante</h3>
