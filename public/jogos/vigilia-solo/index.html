@@ -303,6 +303,15 @@ p,.narr,.say{max-width:68ch}
 .pin.lock{opacity:.88;filter:grayscale(.45)}
 .pin{max-width:46vw}
 @media (min-width:901px){#choice{left:auto;right:24px;transform:none;width:min(880px,calc(100% - 280px))}}
+/* retrato NPC centralizado no palco (veto thiago 16/12): a caixa .ch tem 34% e
+   o retrato é mais estreito (44vh), então left:33% deixava o centro em ~45%.
+   translateX(17vw - 50%) recentra no mesmo centro da caixa, em qualquer slot. */
+.ch.npcpic{transform:translate(calc(17vw - 50%),24px);transition:left .5s,opacity .45s,filter .35s,transform .45s,bottom .45s,width .45s}
+.ch.npcpic.in{transform:translateX(calc(17vw - 50%))}
+#app:has(#choice.on) .ch.npcpic{width:min(30%,36vh);bottom:34%}
+.opt .meta{align-items:center}
+#place{transform:none}
+.chip.byicon{width:32px;height:32px;border-radius:50%;padding:0;background-size:cover;background-position:center;border:2px solid var(--c);display:inline-block;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.55)}
 @media (max-width:900px){
   p,.narr,.say{max-width:100%}
   #place{top:118px;left:16px;font-size:1.12em;letter-spacing:.06em}
@@ -316,6 +325,11 @@ p,.narr,.say{max-width:68ch}
   #title h1 small{text-shadow:0 2px 10px #000,0 0 18px rgba(0,0,0,.9)}
   .pin .nm{overflow:hidden;text-overflow:ellipsis}
   #foes{top:178px}
+  /* mobile: retrato já centralizado; desce no diálogo, sobe/encolhe na escolha */
+  .ch.npcpic{top:21%}
+  #app:has(#choice.on) .ch.npcpic{width:min(58%,32vh);top:15%}
+  .chip.byicon{width:28px;height:28px}
+  #place{max-width:calc(100vw - 32px)}
 }
 
 </style><link rel="stylesheet" href="fonts.css"></head>
@@ -2445,7 +2459,10 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
       $.pickCb = done;
       view.forEach(function (o, i) {
         var meta = h('div', { class: 'meta' });
-        if (o.by) { var c = PCOLOR(o.by); var ch = h('span', { class: 'chip by', text: VG.PCS[o.by].short }); ch.style.setProperty('--c', c); meta.appendChild(ch); }
+        if (o.by) { var c = PCOLOR(o.by); var face = VG.IMG && VG.IMG[o.by] && VG.IMG[o.by].face;
+          var ch = face ? h('span', { class: 'chip by byicon', title: VG.PCS[o.by].name, role: 'img', 'aria-label': VG.PCS[o.by].name })
+                        : h('span', { class: 'chip by', text: VG.PCS[o.by].short, title: VG.PCS[o.by].name });
+          ch.style.setProperty('--c', c); if (face) ch.style.backgroundImage = 'url(' + face + ')'; meta.appendChild(ch); }
         if (o.test && VG.settings.probs !== false && !o.test.hidden) {
           try {
             var pv = VG.preview(o.test.spec, o.test.who);
@@ -2459,6 +2476,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
         } else if (o.test) meta.appendChild(h('span', { class: 'chip', text: 'teste' }));
         var b = h('button', { class: 'opt' + (o.lock ? ' lock' : ''), title: o.lock ? (o.why || '') : '', onclick: function () { if (!o.lock) done(i); } }, [
           h('span', { class: 'k', text: String(i + 1) }), h('span', { text: o.t }), meta.childNodes.length ? meta : null]);
+        if (o.by) b.setAttribute('aria-label', o.t + ' — ' + VG.PCS[o.by].name);
         if (o.lock && o.why) b.appendChild(h('div', { class: 'meta' }, [h('span', { class: 'chip', text: '🔒 ' + o.why })]));
         opts.appendChild(b);
       });
