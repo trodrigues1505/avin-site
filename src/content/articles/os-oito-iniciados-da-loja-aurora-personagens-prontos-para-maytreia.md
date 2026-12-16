@@ -37,7 +37,7 @@ format: "html"
 
 <p><strong>Como jogar.</strong> Deixe-a liderar o que é físico e preciso, e use o Medo como motor de cena. O melhor momento dela na mesa é aceitar uma situação que não dá para controlar.</p>
 
-<p><a href="../../biblioteca/alex-fontes-ficha.pdf">Baixar o PDF</a></p>
+<p><a href="https://drive.google.com/file/d/1NpjFAXhE3TmvCHVqnAe7J_E8s-VxeFRI/view?usp=sharing">Baixar o PDF</a></p>
 
 <h2>Camila Watanabe, 18 anos</h2>
 
@@ -53,7 +53,7 @@ format: "html"
 
 <p><strong>Como jogar.</strong> Dê a ela as cenas de investigação e de percepção, e proteja-a nas de ação. Contato no submundo e Registros rendem boas pistas de bastidor.</p>
 
-<p><a href="../../biblioteca/camila-watanabe-ficha.pdf">Baixar o PDF</a></p>
+<p><a href="https://drive.google.com/file/d/1gU9n8_V9MXzrDtIcoY0bTmCMb4E2b7hG/view?usp=sharing">Baixar o PDF</a></p>
 
 <h2>Eduardo Vilaça, 24 anos</h2>
 
@@ -69,7 +69,7 @@ format: "html"
 
 <p><strong>Como jogar.</strong> Use Contato na política e Classe média alta para abrir portas, e deixe o Dom empurrá-lo para agir sem calcular. O melhor drama dele é perceber que a lei e a justiça nem sempre coincidem.</p>
 
-<p><a href="../../biblioteca/eduardo-vilaca-ficha.pdf">Baixar o PDF</a></p>
+<p><a href="https://drive.google.com/file/d/1qMVD87tfjm_aLsEW9fA39uFJZwHrnR4U/view?usp=sharing">Baixar o PDF</a></p>
 
 <h2>Irmão Rafael, 27 anos</h2>
 
@@ -85,7 +85,7 @@ format: "html"
 
 <p><strong>Como jogar.</strong> É o personagem que mais ganha com ritual e preparo. Dê tempo de cena para a oração, e use o Tutor renomado como porta para a Loja.</p>
 
-<p><a href="../../biblioteca/irmao-rafael-ficha.pdf">Baixar o PDF</a></p>
+<p><a href="https://drive.google.com/file/d/1XIzYR7y6W5ipxhbCPv4GilWde4GdYuLG/view?usp=sharing">Baixar o PDF</a></p>
 
 <h2>Theo Marins, 19 anos</h2>
 
@@ -101,7 +101,7 @@ format: "html"
 
 <p><strong>Como jogar.</strong> É o Iniciado que aprende na marra quando parar. Dê a ele cenas de perseguição e de risco, e deixe o descontrole dos shiddis ser o preço visível da coragem.</p>
 
-<p><a href="../../biblioteca/theo-marins-ficha.pdf">Baixar o PDF</a></p>
+<p><a href="https://drive.google.com/file/d/1tgmwNrp6cshxM7Vs3PAHyBBLQlVmFBr3/view?usp=sharing">Baixar o PDF</a></p>
 
 <h2>Igor Bakassa, 26 anos</h2>
 
@@ -117,7 +117,7 @@ format: "html"
 
 <p><strong>Como jogar.</strong> Dê a ele um espaço que ele possa tornar seu, e deixe o Eco aparecer quando ele ultrapassa o limite. A cena da HQ em que ele cai com dor de cabeça é exatamente a mecânica funcionando.</p>
 
-<p><a href="../../biblioteca/igor-bakassa-ficha.pdf">Baixar o PDF</a></p>
+<p><a href="https://drive.google.com/file/d/17Oc_x6hqMhj7zWS020bVsqbUGc66newW/view?usp=sharing">Baixar o PDF</a></p>
 
 <h2>Yasmin Toledo, 21 anos</h2>
 
@@ -133,7 +133,7 @@ format: "html"
 
 <p><strong>Como jogar.</strong> Dê a ela as cenas de escuta e de pressentimento. Ela divide a Escola de Artes com o Igor, e um palco serve de santuário para os dois.</p>
 
-<p><a href="../../biblioteca/yasmin-toledo-ficha.pdf">Baixar o PDF</a></p>
+<p><a href="https://drive.google.com/file/d/13p9idFkdVsJ-2XF5UrjYgZdgLKkUf9mo/view?usp=sharing">Baixar o PDF</a></p>
 
 <h2>Daniel Zhou, 23 anos</h2>
 
@@ -147,7 +147,7 @@ format: "html"
 
 <p><strong>Como jogar.</strong> Deixe-o conduzir a investigação e o combate corpo a corpo, e trate os shiddis como último recurso. O melhor conflito dele é descobrir onde a lei e a justiça deixam de coincidir.</p>
 
-<p><a href="../../biblioteca/daniel-zhou-ficha.pdf">Baixar o PDF</a></p>
+<p><a href="https://drive.google.com/file/d/1TQJesfRTvLWGWLxy33VeL5FFHvr4xzOE/view?usp=sharing">Baixar o PDF</a></p>
 
 <h2>O grupo</h2>
 
