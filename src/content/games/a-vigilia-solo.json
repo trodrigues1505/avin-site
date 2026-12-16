@@ -1,0 +1,12 @@
+{
+  "name": "A Vigília — aventura solo",
+  "description": "Um bairro em paz, uma menina pintada num muro e uma pergunta difícil: o que essa paz custou? Conduza os oito Iniciados da Loja Aurora sozinho, com escolhas, testes e quatro saídas.",
+  "kind": "Aventura-solo",
+  "players": "1 jogador",
+  "duration": "2–4 h",
+  "credit": "Material de fã/homenagem a Maytréia, sem afiliação com os autores originais.",
+  "cover": "../../assets/posts/a-vigilia-aventura-para-maytreia-baixe-o-pdf-jq37f.png",
+  "coverAlt": "Capa de A Vigília: o mural com o rosto da menina e velas acesas diante dele.",
+  "folder": "vigilia-solo",
+  "order": 2
+}
