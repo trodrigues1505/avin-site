@@ -1,6 +1,6 @@
 ---
 title: "Maytréia — Edição de Homenagem: baixe o livro em PDF"
-description: ": Um jogo de kharma e iluminação, de Danilo Faria, Renato Simões e Alex Genaro, agora com diagramação nova, 229 páginas e download liberado."
+description: ": Um jogo de kharma e iluminação, de Danilo Faria, Renato Simões e Alex Genaro, agora com diagramação nova, 231 páginas e download liberado."
 date: 2026-11-27
 updated: 2026-11-26
 author: "Thiago Rodrigues"
@@ -23,7 +23,7 @@ format: "html"
 
 <h3 dir="ltr" aria-level="4">O que tem no livro</h3>
 
-<p dir="ltr">O livro tem <strong>229 páginas em formato A4</strong>, divididas em três tomos:</p>
+<p dir="ltr">O livro tem <strong>231 páginas em formato A4</strong>, divididas em três tomos:</p>
 
 <ul dir="ltr">
 <li><strong>Tomo 1: A Primeira Onda de Vida.</strong> A História Oculta do Mundo e a natureza da Realidade.</li>
