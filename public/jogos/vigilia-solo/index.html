@@ -312,7 +312,44 @@ p,.narr,.say{max-width:68ch}
 .opt .meta{align-items:center}
 #place{transform:none}
 .chip.byicon{width:32px;height:32px;border-radius:50%;padding:0;background-size:cover;background-position:center;border:2px solid var(--c);display:inline-block;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.55)}
+/* ensino: Como jogar, legenda do esquadrão, dica de escolha */
+.howto-body{text-align:left;line-height:1.55}
+.howto-body h3{font-family:'Cormorant Garamond',Georgia,serif;color:#e8cf9a;font-size:1.35em;margin:18px 0 6px;letter-spacing:.04em}
+.howto-body ul{margin:0;padding-left:20px}
+.howto-body li{margin:5px 0}
+.howto-lead{font-size:1.05em}
+.howto-foot{opacity:.85;font-style:italic;margin-top:16px}
+.howto-legend{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;background:rgba(21,18,13,.55);border:1px solid rgba(176,140,76,.4);border-radius:14px;padding:14px 16px;margin:8px 0}
+.howto-card{display:flex;align-items:center;gap:8px;background:rgba(14,10,24,.85);border:1px solid #e8a33d;border-radius:30px 10px 10px 30px;padding:4px 14px 4px 4px;flex:none}
+.howto-card .av{width:46px;height:46px;border-radius:50%;background-size:cover;background-position:center;border:2px solid var(--c)}
+.howto-card .nm{font-family:'Inter',system-ui,sans-serif;font-weight:700;font-size:.85em}
+.howto-card .bars{display:flex;gap:3px;margin-top:3px;align-items:center}
+.howto-card .b{display:block;width:30px;height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.howto-card .b i{display:block;height:100%}
+.howto-card .pips{display:flex;gap:2px;margin-left:3px}
+.howto-card .pips i{width:7px;height:7px;border-radius:50%;border:1px solid var(--ribbonL);display:block}
+.howto-card .pips i.on{background:var(--ribbon);box-shadow:0 0 6px var(--ribbon)}
+.howto-keys{flex:1;min-width:260px;margin:0;padding-left:18px}
+.sw{display:inline-block;width:22px;height:7px;border-radius:4px;margin-right:7px;vertical-align:middle;background:rgba(255,255,255,.18);position:relative;overflow:hidden}
+.sw::after{content:'';position:absolute;inset:0;width:75%}
+.sw.cf::after{background:#e66}.sw.cp::after{background:#6ac}.sw.sh::after{background:var(--candle)}
+.howto-pips{display:inline-flex;gap:3px;margin-right:7px;vertical-align:middle}
+.howto-pips i{width:9px;height:9px;border-radius:50%;border:1px solid var(--ribbonL);display:block}
+.howto-pips i.on{background:var(--ribbon);box-shadow:0 0 6px var(--ribbon)}
+.party-legend{display:flex;align-items:center;gap:5px;background:rgba(14,10,24,.82);border:1px solid rgba(181,140,255,.35);color:#d9cdf2;border-radius:20px;padding:4px 10px;font-family:'Inter',system-ui,sans-serif;font-size:.66em;cursor:pointer;min-height:28px}
+.party-legend .sw{width:14px;margin-right:1px}
+.party-legend .howto-pips{margin-right:1px}
+.party-legend b{color:#e8cf9a}
+.dbox{max-height:92vh;overflow-y:auto}
+.toast{max-width:min(92vw,560px)}
+@media (max-width:900px){.tree .nd{flex-direction:column}.tree .alts{position:static;margin-top:4px}}
+.choice-hint{text-align:center;font-family:'Inter',system-ui,sans-serif;font-size:.82em;color:#e8cf9a;background:rgba(21,18,13,.85);border:1px solid rgba(176,140,76,.5);border-radius:20px;padding:6px 14px;margin:0 auto 10px;max-width:640px;text-shadow:none}
 @media (max-width:900px){
+  .party-legend{font-size:.6em;padding:3px 8px;flex:none;align-self:center}
+  #topinfo{max-width:56vw}
+  #party{top:104px}
+  .howto-legend{gap:10px;padding:10px 12px}
+  .howto-keys{min-width:0}
   p,.narr,.say{max-width:100%}
   #place{top:118px;left:16px;font-size:1.12em;letter-spacing:.06em}
   #title h1{font-size:clamp(44px,15vw,72px)}
@@ -2324,8 +2361,9 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
     if (modalOpen) { if (k === 'Escape') U.closePanel(); return; }
     if ($.title.classList.contains('on')) return;
     if (choiceOpen) {
-      if (k >= '1' && k <= '4') { var b = $.choice.querySelectorAll('.opt')[+k - 1]; if (b && !b.classList.contains('lock')) b.click(); }
-      else if (k === '0' || k === 'Escape') { if (!$.noSilence) $.pickCb && $.pickCb(-1); else if (k === 'Escape') U.panel('menu'); }
+      if (k >= '1' && k <= '9') { var b = $.choice.querySelectorAll('.opt')[+k - 1]; if (b && !b.classList.contains('lock')) b.click(); }
+      else if (k === '0') { if (!$.noSilence) $.pickCb && $.pickCb(-1); }
+      else if (k === 'Escape') U.panel('menu');
       return;
     }
     if (k === ' ' || k === 'Enter' || k === 'ArrowRight') { e.preventDefault(); advance(); }
@@ -2423,7 +2461,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
       tx.textContent = '';
       var finishTyping = function () { done = true; tx.textContent = full; typing = null; };
       var step = Math.max(8, 22 / spd());
-      if (kind === 'sys') { tx.textContent = text; done = true; typing = null; setTimeout(function () { resolve(); }, 1100 / spd()); return; }
+      if (kind === 'sys') { tx.textContent = text; done = true; typing = null; if (VG.settings.text === 'auto') setTimeout(function () { resolve(); }, (1400 + text.length * 45) / spd()); else waiter = function () { resolve(); }; return; }
       if (quick() || o.instant) { finishTyping(); }
       else {
         typing = { finish: finishTyping };
@@ -2449,7 +2487,9 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
       qEl.textContent = cfg.q || ''; qEl.style.display = cfg.q ? '' : 'none';
       opts.innerHTML = '';
       $.noSilence = !!cfg.noSilence; sil.style.display = cfg.noSilence ? 'none' : '';
-      var finished = false, tId = 0, bar = tm.firstChild;
+      var finished = false, tId = 0, bar = tm.firstChild, deadline = 0, remain = 0;
+      U.timerPause = function () { if (timed && tId) { remain = Math.max(0, deadline - Date.now()); clearTimeout(tId); tId = 0; var cs = getComputedStyle(bar).transform; bar.style.transition = 'none'; bar.style.transform = cs; } };
+      U.timerResume = function () { if (timed && !finished && remain > 0 && !tId) { deadline = Date.now() + remain; void bar.offsetWidth; bar.style.transition = 'transform ' + (remain / 1000) + 's linear'; bar.style.transform = 'scaleX(0)'; tId = setTimeout(function () { done(-1); }, remain); remain = 0; } };
       function done(i) {
         if (finished) return; finished = true; clearTimeout(tId); choiceOpen = false; $.pickCb = null;
         bar.style.transition = 'none'; $.choice.classList.remove('on');
@@ -2471,7 +2511,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
             var dd = sp.d ? ' · ' + R.DIFF_LABEL[sp.d] : '';
             var txt = (o.test.who === 'ask' ? 'à escolha' : '') ;
             meta.appendChild(h('span', { class: 'chip', text: lab[sp.pool] + ' · ' + m + dd + (sp.need > 1 ? ' · ' + sp.need + ' suc.' : '') }));
-            meta.appendChild(h('span', { class: 'chip pr', text: Math.round(pv.prob * 100) + '%' }));
+            meta.appendChild(h('span', { class: 'chip pr', text: Math.round(pv.prob * 100) + '% de sucesso' }));
           } catch (e) { }
         } else if (o.test) meta.appendChild(h('span', { class: 'chip', text: 'teste' }));
         var b = h('button', { class: 'opt' + (o.lock ? ' lock' : ''), title: o.lock ? (o.why || '') : '', onclick: function () { if (!o.lock) done(i); } }, [
@@ -2481,9 +2521,9 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
         opts.appendChild(b);
       });
       choiceOpen = true; $.choice.classList.add('on');
-      if (timed) { tm.classList.remove('off'); bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)'; void bar.offsetWidth; bar.style.transition = 'transform ' + secs + 's linear'; bar.style.transform = 'scaleX(0)'; tId = setTimeout(function () { done(-1); }, secs * 1000); }
+      if (timed) { tm.classList.remove('off'); bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)'; void bar.offsetWidth; bar.style.transition = 'transform ' + secs + 's linear'; bar.style.transform = 'scaleX(0)'; deadline = Date.now() + secs * 1000; tId = setTimeout(function () { done(-1); }, secs * 1000); }
       else tm.classList.add('off');
-      var f = opts.querySelector('.opt'); if (f && !timed) f.focus({ preventScroll: true });
+      var f = opts.querySelector('.opt'); if (f) f.focus({ preventScroll: true });
     });
   };
 
@@ -2615,7 +2655,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
         var b = h('button', { class: 'opt', style: 'padding-left:56px', onclick: function () { $.dice.classList.remove('on'); resolve(p.pcId); } }, [
           h('span', { class: 'pcface', style: 'position:absolute;left:10px;top:50%;transform:translateY(-50%);width:36px;height:36px;--c:' + pc.cor + ';background-image:url(' + (VG.IMG[p.pcId] ? VG.IMG[p.pcId].face : '') + ')' }),
           h('span', { text: pc.name + ' — ' + pc.conceito }),
-          h('div', { class: 'meta' }, [h('span', { class: 'chip', text: lab[spec.pool] + ' ' + p.pool + 'd10 · margem ' + p.margem }), h('span', { class: 'chip pr', text: Math.round(p.prob * 100) + '%' }), p.helpers.length ? h('span', { class: 'chip', text: '+' + p.helpers.length + ' ajuda' }) : null])]);
+          h('div', { class: 'meta' }, [h('span', { class: 'chip', text: lab[spec.pool] + ' ' + p.pool + 'd10 · margem ' + p.margem }), h('span', { class: 'chip pr', text: Math.round(p.prob * 100) + '% de sucesso' }), p.helpers.length ? h('span', { class: 'chip', text: '+' + p.helpers.length + ' ajuda' }) : null])]);
         list.appendChild(b);
       });
       box.appendChild(list); $.dice.innerHTML = ''; $.dice.appendChild(box); $.dice.classList.add('on'); $.dice.onclick = null;
@@ -2660,7 +2700,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
     if (!S) { $.top.innerHTML = '<b>A VIGÍLIA</b>'; $.party.innerHTML = ''; return; }
     var day = S.day, dn = VG.dayName(day), per = VG.periodName(S.period);
     var epn = ['', 'Fio Puxado', 'Três Trilhas', 'A Noite do Quatorze', 'O Café com Damião', 'As Quatro Saídas'][S.ep] || '';
-    $.top.innerHTML = '<b>EP ' + S.ep + ' · ' + esc(epn) + '</b><br>' + (day <= 0 ? 'véspera' : 'Dia ' + day) + ' · ' + dn + ' · ' + per + (VG.acTotal() ? '<br><span class="ac">Acolhimento do grupo: ' + VG.acMax() + ' (máx.)</span>' : '');
+    $.top.innerHTML = '<b>EP ' + S.ep + ' · ' + esc(epn) + '</b><br>' + (day <= 0 ? 'véspera' : 'Dia ' + day) + ' · ' + dn + ' · ' + per + (VG.acTotal() ? '<br><span class="ac">Acolhimento mais alto: ' + VG.acMax() + ' bolinhas</span>' : '');
     $.party.innerHTML = '';
     VG.PC_IDS.forEach(function (id) {
       var pc = VG.PCS[id], st = S.pcs[id];
@@ -5053,6 +5093,286 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
   };
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
 
+/* ==== ensino / usabilidade (pente fino 17/12/2026, pedido de thiago) ====
+   "que parada são essas barrinhas aí? e as 3 bolinhas? não falta uma parada
+   que ensina como jogar?" — Como jogar visual + legenda do esquadrão +
+   primeira explicação de cada sistema, sem virar manual. */
+(function (root) {
+  'use strict';
+  var VG = root.VG, U = VG.ui, doc = root.document;
+  if (!doc || !U) return;
+  var h = U.h, esc = U.esc;
+
+  function seen(k) { try { return !!VG.store.get('ensino_' + k); } catch (e) { return false; } }
+  function mark(k) { try { VG.store.set('ensino_' + k, 1); } catch (e) {} }
+
+  /* ---------- legenda do esquadrão (card de exemplo) ---------- */
+  function legendHTML() {
+    var face = (VG.IMG && VG.IMG.rafael && VG.IMG.rafael.face) || '';
+    return '<div class="howto-legend">' +
+      '<div class="howto-card"><div class="av" style="--c:#e8a33d;background-image:url(' + face + ')"></div>' +
+      '<div class="pi"><div class="nm" style="color:#e8a33d">Rafael</div>' +
+      '<div class="bars"><span class="b cf"><i style="width:82%"></i></span><span class="b cp"><i style="width:64%"></i></span>' +
+      '<span class="b sh"><i style="width:70%"></i></span><span class="pips"><i class="on"></i><i class="on"></i><i></i></span></div></div></div>' +
+      '<ul class="howto-keys">' +
+      '<li><span class="sw cf"></span><b>Vermelha — corpo (CF).</b> Fôlego físico. Zerou, a pessoa cai e sai da cena.</li>' +
+      '<li><span class="sw cp"></span><b>Azul — mente (CP).</b> Fôlego psíquico, o que segura medo, pressão e ataque mental.</li>' +
+      '<li><span class="sw sh"></span><b>Âmbar — shakti.</b> A energia dos poderes (shiddis) e dos rituais. Recarrega descansando — no bairro, recarrega fácil demais, e isso tem preço.</li>' +
+      '<li><span class="howto-pips"><i class="on"></i><i class="on"></i><i></i></span><b>Bolinhas roxas — Acolhimento.</b> Quanto o bairro já “abraçou” aquela pessoa. Cada bolinha acesa é −1 nos testes contra a Vigília (máx. −3). Não decide por ninguém: só pesa.</li>' +
+      '<li><b>Borda dourada</b> = quem conduz a cena (fala e testa primeiro). Toque num card para abrir a ficha no Dossiê; lá dá para trocar quem conduz.</li>' +
+      '</ul></div>';
+  }
+
+  function howtoHTML() {
+    return '<p class="howto-lead">Você comanda <b>oito pessoas</b> — os Iniciados da Loja Lumiar — por uma semana no Jardim Aurora. Não precisa conhecer Maytréia: o jogo mostra as contas, você decide o que fazer e arca com o que isso significa.</p>' +
+      '<h3>O básico</h3><ul>' +
+      '<li><b>Leia e avance</b> com clique, toque, Espaço ou Enter.</li>' +
+      '<li><b>Escolhas têm relógio</b> (a barra roxa em cima das opções). Se o tempo acabar, o grupo fica em silêncio — e silêncio também é resposta, mas nunca vale como “sim”. Dá para desligar o relógio em Configurações.</li>' +
+      '<li><b>O ícone redondo</b> numa opção é quem vai falar/agir naquela escolha.</li>' +
+      '<li><b>Salva sozinho</b> no começo de cada cena. “Continuar” retoma de onde parou; os botões de episódio recomeçam aquele episódio com as suas escolhas anteriores.</li></ul>' +
+      '<h3>As barrinhas e as bolinhas</h3>' + legendHTML() +
+      '<h3>Testes e a porcentagem</h3><ul>' +
+      '<li>Quando uma opção pode dar errado, ela mostra <b>quem testa, com o quê</b> e a <b>chance em %</b> — é a probabilidade real de conseguir os sucessos pedidos.</li>' +
+      '<li>O teste rola dados de 10 lados: dado menor ou igual à <b>margem</b> é sucesso; <b>1</b> sempre acerta e rola um dado extra; <b>10</b> sempre falha. Mais 10s que sucessos é <b>falha fatídica</b> — e ela pode voltar depois, como Eco.</li>' +
+      '<li>Quem tem a melhor margem testa; colegas que sabem do assunto ajudam (+1 cada). Trocar quem conduz a cena muda quem fala primeiro.</li></ul>' +
+      '<h3>As palavras estranhas</h3><ul>' +
+      '<li><b>Shiddi</b> = poder. <b>Leitura</b> = usar poder para perceber o que não se vê (custa shakti; no bairro, ler fundo demais marca Acolhimento).</li>' +
+      '<li><b>Acolhimento</b> = as bolinhas roxas. O bairro acolhe, alimenta, consola — e quem foi acolhido tem mais dificuldade de agir contra ele.</li>' +
+      '<li><b>Kharma</b> ☯ = o peso do que se faz aos outros, cobrado pelo teste do livro no fim da cena — nunca é preço fixo, e o risco é anunciado antes. <b>Dharma</b> é o contrário: agir conforme a própria natureza.</li>' +
+      '<li><b>Ritual</b> = todo mundo rola junto, rodada a rodada, somando sucessos até a meta. <b>Marcadores</b> são o trabalho feito antes (base, consentimento, preparo): sem eles, o ritual não fecha.</li></ul>' +
+      '<h3>Os botões de cima</h3><ul>' +
+      '<li><b>Decisões</b> — o mapa do que você escolheu e do que ficou de fora.</li>' +
+      '<li><b>Dossiê</b> — documentos, pistas, pessoas conhecidas e as fichas do esquadrão.</li>' +
+      '<li><b>Menu</b> — pausa, salvar, configurações (relógio, tamanho do texto, chances) e este Como jogar.</li>' +
+      '<li>No <b>mapa do bairro</b>, cada alfinete é um lugar; ✓ é onde já foi, cadeado é onde agora não dá (o motivo aparece ao tocar).</li></ul>' +
+      '<p class="howto-foot">Quase nada aqui é prova de moral. As pessoas só se lembram do que você fez. Teclas: 1–4 escolhe · 0 silêncio · D dossiê · T decisões · M menu.</p>';
+  }
+
+  var onDone = null;
+  function openHowto(done) {
+    onDone = done || null;
+    var m = U._.modal; m.innerHTML = '';
+    var box = h('div', { class: 'mbox howto', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Como jogar' }, [
+      h('button', { class: 'mx', 'aria-label': 'Fechar o Como jogar', text: '✕', onclick: closeHowto }),
+      h('h2', { text: 'Como jogar' }),
+      h('div', { class: 'sub', text: 'Dois minutos e você sabe ler a tela inteira.' }),
+      h('div', { class: 'note howto-body', html: howtoHTML() }),
+      h('div', { class: 'row', style: 'margin-top:16px;justify-content:center' }, [
+        h('button', { class: 'btn', text: onDone ? 'Entendi, vamos jogar' : 'Voltar ao jogo', onclick: closeHowto })])]);
+    m.appendChild(box); m.classList.add('on'); m.scrollTop = 0;
+    U.setModal(1); U.timerPause && U.timerPause();
+    var b = box.querySelector('.btn'); if (b) b.focus({ preventScroll: true });
+  }
+  function closeHowto() {
+    mark('howto');
+    U._.modal.classList.remove('on'); U._.modal.innerHTML = ''; U.setModal(0);
+    U.timerResume && U.timerResume();
+    if (onDone) { var f = onDone; onDone = null; f(); }
+  }
+  U.howto = openHowto;
+
+  /* painel 'help' vira o Como jogar; menu ganha o botão com esse nome */
+  var _panel = U.panel;
+  U.panel = function (kind, tab) {
+    if (kind === 'help') { openHowto(null); return; }
+    _panel(kind, tab);
+    if (kind === 'menu') {
+      var btns = U._.modal.querySelectorAll('button');
+      btns.forEach(function (b) { if (/Regras usadas e ajuda/.test(b.textContent)) b.textContent = '❓ Como jogar'; });
+    }
+  };
+
+  /* primeira partida: aviso de conteúdo → Como jogar → jogo (uma vez só) */
+  var _notice = U.notice;
+  U.notice = function (cb) {
+    if (seen('howto')) { _notice(cb); return; }
+    _notice(function () { openHowto(cb); });
+  };
+
+  /* ---------- legenda viva no esquadrão + acessibilidade dos cards ---------- */
+  var _hud = U.hud;
+  U.hud = function () {
+    _hud();
+    var party = U._.party; if (!party || !VG.S) return;
+    party.querySelectorAll('.pc').forEach(function (e) {
+      e.setAttribute('role', 'button'); e.setAttribute('tabindex', '0');
+      e.setAttribute('aria-label', (e.getAttribute('title') || '').replace(/\n/g, '. ') + '. Abrir ficha no Dossiê.');
+      e.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); e.click(); } };
+      var bars = e.querySelectorAll('.bars .b');
+      var names = ['Corpo (CF): fôlego físico', 'Mente (CP): fôlego psíquico', 'Shakti: energia dos poderes e rituais'];
+      bars.forEach(function (b, i) { b.title = names[i] || ''; });
+      var pips = e.querySelector('.pips');
+      if (pips) pips.title = 'Acolhimento: cada bolinha acesa é −1 nos testes contra a Vigília (máx. −3)';
+    });
+    if (!party.querySelector('.party-legend')) {
+      var lg = h('button', { class: 'party-legend', title: 'O que são as barrinhas e as bolinhas?',
+        'aria-label': 'Legenda do esquadrão: o que são as barrinhas e as bolinhas',
+        html: '<span class="sw cf"></span>corpo <span class="sw cp"></span>mente <span class="sw sh"></span>shakti <span class="howto-pips"><i class="on"></i></span>acolhimento <b>?</b>',
+        onclick: function () { openHowto(null); } });
+      if (root.innerWidth <= 900) party.insertBefore(lg, party.firstChild); else party.appendChild(lg);
+    }
+  };
+
+  /* ---------- primeira explicação de cada sistema, no fluxo ---------- */
+  var FIRST = {
+    ac: 'Primeiro Acolhimento: a bolinha roxa acendeu no card. Cada ponto é −1 nos testes contra a Vigília (máx. −3) — o bairro abraça, e abraçado é mais difícil agir contra ele.',
+    kh: 'Primeiro kharma: é o peso do que se faz aos outros. Não é ponto de maldade — é consequência que volta, cobrada pelo teste do livro.',
+    eco: 'Isso é o Eco: uma falha fatídica guardada. Ela não some — volta mais tarde, cobrada.',
+    shakti: 'Shakti é a barrinha âmbar: a energia dos poderes e rituais. Sem ela, shiddi não sai.',
+    clue: 'Isso foi para o Dossiê (botão de cima): documentos e pistas ficam guardados lá para reler quando quiser.',
+    remember: 'As pessoas se lembram: escolhas mudam como cada um trata o grupo depois. Dá para rever tudo em Decisões.'
+  };
+  var _toast = U.toast;
+  U.toast = function (kind, text, o) {
+    _toast(kind, text, o);
+    if (FIRST[kind] && !seen('first_' + kind)) {
+      mark('first_' + kind);
+      setTimeout(function () { _toast('note', FIRST[kind]); }, 650);
+    }
+  };
+
+  /* ---------- escolhas: relógio, % e ícone explicados na 1ª vez ---------- */
+  var _choice = U.choice;
+  U.choice = function (view, cfg) {
+    var p = _choice(view, cfg);
+    setTimeout(function () {
+      var box = U._.choice; if (!box || !box.classList.contains('on')) return;
+      box.querySelectorAll('.chip.pr').forEach(function (c) { c.title = 'Chance de conseguir os sucessos pedidos neste teste'; });
+      box.querySelectorAll('.chip.byicon').forEach(function (c) { c.title = (c.getAttribute('aria-label') || '') + ' — é quem fala/agir nesta opção'; });
+      var sil = box.querySelector('#silence');
+      if (sil) sil.title = 'Não responder também é uma resposta — mas nunca vale como consentimento';
+      var tm = box.querySelector('#timer');
+      if (tm) tm.title = 'Tempo para decidir; se acabar, o grupo fica em silêncio (dá para desligar em Configurações)';
+      if (!seen('first_choice')) {
+        mark('first_choice');
+        var hint = h('div', { class: 'choice-hint', text: 'A barra roxa é o tempo para decidir. Ficar em silêncio também é resposta. O ícone redondo é quem fala em cada opção.' });
+        box.insertBefore(hint, box.firstChild);
+        setTimeout(function () { hint.remove(); }, 9000);
+      }
+    }, 30);
+    return p;
+  };
+
+  /* ---------- mapa não pode ser atropelado por painel (softlock) ---------- */
+  var _map = U.map;
+  U.map = function (pins, cfg) {
+    var p = _map(pins, cfg);
+    U.setModal(1);
+    return p.then(function (id) { U.setModal(0); return id; });
+  };
+  var _panel2 = U.panel;
+  U.panel = function (kind, tab) {
+    if (U._.modal.querySelector('.mapwrap')) { _toast('note', 'Escolha um lugar no mapa primeiro — o menu volta depois.'); return; }
+    _panel2(kind, tab);
+    if (kind === 'menu') menuExtras();
+    if (kind === 'dossier') dossierLegend();
+  };
+
+  function menuExtras() {
+    var col = U._.modal.querySelector('.col'); if (!col || col.querySelector('.save-io')) return;
+    col.querySelectorAll('button').forEach(function (b) {
+      if (/Salvar agora/.test(b.textContent)) b.onclick = function () {
+        var ok = VG.checkpoint();
+        _toast('note', ok ? 'Partida salva neste ponto (o jogo também salva sozinho a cada cena).'
+                          : 'Não consegui salvar neste navegador — exporte a partida para não perder.');
+      };
+    });
+    var exp = h('button', { class: 'btn ghost save-io', text: '⤓ Exportar partida (arquivo)', onclick: function () {
+      var blob = new Blob([VG.exportSave()], { type: 'application/json' });
+      var a = doc.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'a-vigilia-partida.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    } });
+    var imp = h('button', { class: 'btn ghost save-io', text: '⤒ Importar partida', onclick: function () {
+      var inp = doc.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+      inp.onchange = function () {
+        var f = inp.files[0]; if (!f) return;
+        f.text().then(function (txt) {
+          try {
+            var S = VG.importSave(txt); VG.S = S; VG.checkpoint(); U.closePanel();
+            U._.title.classList.remove('on'); U.hud();
+            VG.play(S.scene).catch(function (e) { _toast('note', 'Erro ao retomar: ' + e.message); });
+            _toast('note', 'Partida importada e retomada.');
+          } catch (e) { _toast('note', 'Arquivo inválido: ' + e.message); }
+        });
+      };
+      inp.click();
+    } });
+    var anchor = col.children[col.children.length - 1];
+    col.insertBefore(exp, anchor); col.insertBefore(imp, anchor);
+  }
+
+  function dossierLegend() {
+    var box = U._.modal.querySelector('.mbox'); if (!box || box.querySelector('.howto-legend')) return;
+    var on = box.querySelector('.tab.on');
+    if (on && /Esquadrão/.test(on.textContent)) {
+      var div = h('div', { html: legendHTML() });
+      var tabs = box.querySelector('.tabs');
+      tabs.parentNode.insertBefore(div, tabs.nextSibling);
+    }
+    box.querySelectorAll('button').forEach(function (b) {
+      if (/^Conduzir$/.test(b.textContent.trim())) {
+        var card = b.closest('.card');
+        if (card && /fora|carregado/.test(card.textContent)) { b.disabled = true; b.textContent = 'Fora de cena'; b.title = 'Quem caiu não conduz até se recuperar'; }
+      }
+    });
+  }
+
+  /* combate e XP: primeira explicação / retorno visível */
+  var _foe = U.foeHud;
+  U.foeHud = function (key, tpl, st) {
+    _foe(key, tpl, st);
+    if (key && !seen('first_combat')) {
+      mark('first_combat');
+      setTimeout(function () { _toast('note', 'Combate: o cartão de cima é o outro lado — barrinha vermelha corpo, azul mente. Dá para bater, conversar ou recuar; “fora” é quem caiu. Ninguém precisa morrer aqui.'); }, 500);
+    }
+  };
+  var _award = VG.awardXP;
+  if (_award) VG.awardXP = function (ep) {
+    var before = VG.S ? VG.PC_IDS.reduce(function (a, id) { return a + (VG.S.xp[id] || 0); }, 0) : 0;
+    var r = _award(ep);
+    var after = VG.S ? VG.PC_IDS.reduce(function (a, id) { return a + (VG.S.xp[id] || 0); }, 0) : 0;
+    if (after > before && VG.S && !VG.S.flags.fim) setTimeout(function () { _toast('note', 'Fim do episódio ' + ep + ': o grupo ganhou experiência (XP) pelo que viveu. Fica registrado nas fichas do Dossiê.'); }, 800);
+    return r;
+  };
+
+  /* opção travada e episódio: feedback em vez de silêncio */
+  doc.addEventListener('click', function (ev) {
+    var lock = ev.target.closest && ev.target.closest('.opt.lock');
+    if (lock) { var why = lock.querySelector('.chip'); _toast('note', why ? why.textContent.replace('🔒 ', '') : 'Agora não dá.'); }
+    var ep = ev.target.closest && ev.target.closest('#title .eps .btn');
+    if (ep && !ep.dataset.sure && VG.hasAuto && VG.hasAuto()) {
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      ep.dataset.sure = '1'; var old = ep.textContent;
+      ep.textContent = 'Recomeçar este episódio? O “Continuar” passa a ser daqui. Clique de novo';
+      setTimeout(function () { delete ep.dataset.sure; ep.textContent = old; }, 5000);
+    }
+  }, true);
+
+  /* ---------- botões de cima e alfinetes com nome de verdade ---------- */
+  function labelChrome() {
+    doc.querySelectorAll('.hbtn').forEach(function (b) {
+      var t = b.textContent;
+      if (/Decisões/.test(t)) { b.title = 'Decisões (T): o que você escolheu e o que ficou de fora'; b.setAttribute('aria-label', b.title); }
+      if (/Dossiê/.test(t)) { b.title = 'Dossiê (D): documentos, pistas, pessoas e fichas do esquadrão'; b.setAttribute('aria-label', b.title); }
+      if (/Menu/.test(t)) { b.title = 'Menu (M): pausa, salvar, configurações e Como jogar'; b.setAttribute('aria-label', b.title); }
+    });
+    doc.querySelectorAll('.pin').forEach(function (p) {
+      var nm = p.querySelector('.nm');
+      if (nm) p.setAttribute('aria-label', 'Ir para ' + nm.textContent.replace(' ✓', '') + (p.classList.contains('lock') ? ' (agora não: ' + (p.title || '') + ')' : ''));
+    });
+    var modal = U._.modal;
+    if (modal && modal.classList.contains('on')) {
+      var box = modal.querySelector('.mbox');
+      if (box && !box.getAttribute('role')) { box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); }
+    }
+  }
+  if (root.MutationObserver) {
+    var mo = new MutationObserver(function () { labelChrome(); });
+    mo.observe(doc.body, { childList: true, subtree: true });
+  }
+  labelChrome();
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* ==== main ==== */
 /* A Vigília — main.js · título, novo jogo, continuar, episódios */
 (function (root) {
@@ -5077,7 +5397,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
         auto ? h('button', { class: 'btn', text: '▶ Continuar — Ep. ' + a.ep + ', dia ' + a.day, onclick: function () { begin(a, a.scene); } }) : null,
         h('button', { class: 'btn' + (auto ? ' ghost' : ''), text: auto ? '✦ Nova partida' : '▶ Começar', onclick: function (ev) { if (auto && !ev.currentTarget.dataset.sure) { var bt = ev.currentTarget; bt.dataset.sure = '1'; bt.textContent = 'Apagar a partida salva e começar? Clique de novo'; setTimeout(function () { delete bt.dataset.sure; bt.textContent = '✦ Nova partida'; }, 5000); return; } try { VG.clearAll(); } catch (e) { console.error(e); } U.notice(function () { begin(VG.newState('rafael'), 'e1_ritual'); }); } }),
         eps.childNodes.length ? h('div', { class: 'note', text: 'Ou retome um episódio:' }) : null, eps.childNodes.length ? eps : null,
-        h('div', { class: 'row' }, [h('button', { class: 'btn ghost sm', text: '⚙ Configurações', onclick: function () { U.panel('settings'); } }), h('button', { class: 'btn ghost sm', text: 'Sobre e direitos', onclick: function () { U.panel('about'); } })])
+        h('div', { class: 'row' }, [h('button', { class: 'btn ghost sm', text: '❓ Como jogar', onclick: function () { U.howto(null); } }), h('button', { class: 'btn ghost sm', text: '⚙ Configurações', onclick: function () { U.panel('settings'); } }), h('button', { class: 'btn ghost sm', text: 'Sobre e direitos', onclick: function () { U.panel('about'); } })])
       ])]));
     T.classList.add('on'); U.music('abertura'); if (VG.audio && VG.audio.scene) VG.audio.scene('praca', 'noite');
   };
