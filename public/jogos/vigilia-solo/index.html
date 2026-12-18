@@ -348,8 +348,8 @@ p,.narr,.say{max-width:68ch}
   .party-legend{font-size:.6em;padding:3px 8px;flex:none;align-self:center}
   #topinfo{max-width:56vw}
   #party{top:104px}
-  .howto-legend{gap:10px;padding:10px 12px}
-  .howto-keys{min-width:0}
+  .howto-legend{gap:10px;padding:10px 12px;flex-direction:column}
+  .howto-keys{min-width:0;width:100%}
   p,.narr,.say{max-width:100%}
   #place{top:118px;left:16px;font-size:1.12em;letter-spacing:.06em}
   #title h1{font-size:clamp(44px,15vw,72px)}
@@ -2799,7 +2799,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
         var pc = VG.PCS[id], st = S.pcs[id];
         g3.appendChild(h('div', { class: 'card', style: 'border-color:' + pc.cor }, [
           h('div', { class: 'row' }, [h('span', { class: 'pcface', style: 'width:46px;height:46px;--c:' + pc.cor + ';background-image:url(' + (VG.IMG[id] ? VG.IMG[id].face : '') + ')' }), h('div', {}, [h('h4', { text: pc.name, style: 'color:' + pc.cor }), h('div', { text: pc.conceito + ' · ' + pc.escola + ' · ' + pc.tend })])]),
-          h('div', { class: 'stat', style: 'margin-top:8px', html: '<b>Parada</b><span>Presença ' + pc.p.presenca + ' · Perícia ' + pc.p.pericia + ' · Vontade ' + pc.p.vontade + '</span><b>Constituição</b><span>Física ' + st.cf + '/' + st.cf0 + ' · Psíquica ' + st.cp + '/' + pc.cp + '</span><b>Shakti</b><span>' + st.shakti + '/' + st.shaktiMax + '</span><b>Kharma</b><span>transitório ' + st.kht + (st.khm ? ' · maduro ' + st.khm : '') + '</span><b>Acolhimento</b><span>' + st.ac + (st.ac > 3 ? ' (agravante limitado a −3)' : '') + (st.ac ? ' — agravante −' + Math.min(3, st.ac) + ' contra a Vigília' : '') + '</span><b>Shiddis</b><span>' + (Object.keys(pc.shiddis).map(function (k) { return R.label[k] + ' ' + pc.shiddis[k]; }).join(', ') || '—') + '</span>' }),
+          h('div', { class: 'stat', style: 'margin-top:8px', html: '<b>Parada</b><span>Presença ' + pc.p.presenca + ' · Perícia ' + pc.p.pericia + ' · Vontade ' + pc.p.vontade + '</span><b>Constituição</b><span>Física (CF) ' + st.cf + '/' + st.cf0 + ' · Psíquica (CP) ' + st.cp + '/' + pc.cp + '</span><b>Shakti</b><span>' + st.shakti + '/' + st.shaktiMax + '</span><b>Kharma</b><span>transitório ' + st.kht + (st.khm ? ' · maduro ' + st.khm : '') + '</span><b>Acolhimento</b><span>' + st.ac + (st.ac > 3 ? ' (agravante limitado a −3)' : '') + (st.ac ? ' — agravante −' + Math.min(3, st.ac) + ' contra a Vigília' : '') + '</span><b>Shiddis</b><span>' + (Object.keys(pc.shiddis).map(function (k) { return R.label[k] + ' ' + pc.shiddis[k]; }).join(', ') || '—') + '</span>' }),
           h('div', { style: 'margin-top:6px' }, [btn(S.lead === id ? 'Conduz a cena' : 'Conduzir', function () { if (!S.pcs[id].out) { S.lead = id; U.hud(); pDossier('equipe'); } }, 'ghost')])]));
       });
       body.appendChild(g3);
@@ -5115,11 +5115,11 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
       '<div class="bars"><span class="b cf"><i style="width:82%"></i></span><span class="b cp"><i style="width:64%"></i></span>' +
       '<span class="b sh"><i style="width:70%"></i></span><span class="pips"><i class="on"></i><i class="on"></i><i></i></span></div></div></div>' +
       '<ul class="howto-keys">' +
-      '<li><span class="sw cf"></span><b>Vermelha — corpo (CF).</b> Fôlego físico. Zerou, a pessoa cai e sai da cena.</li>' +
-      '<li><span class="sw cp"></span><b>Azul — mente (CP).</b> Fôlego psíquico, o que segura medo, pressão e ataque mental.</li>' +
-      '<li><span class="sw sh"></span><b>Âmbar — shakti.</b> A energia dos poderes (shiddis) e dos rituais. Recarrega descansando — no bairro, recarrega fácil demais, e isso tem preço.</li>' +
+      '<li><span class="sw cf"></span><b>Vermelha — Constituição Física (CF).</b> Saúde e condição física; dano físico tira pontos dela. Com 4 ou menos, −2 nas margens; zerou, a pessoa cai e sai da cena.</li>' +
+      '<li><span class="sw cp"></span><b>Azul — Constituição Psíquica (CP).</b> Equilíbrio mental e emocional; dano psíquico tira pontos dela. Com 4 ou menos, −2 nas margens (cumulativo com o da CF); zerou, colapso e sai da cena.</li>' +
+      '<li><span class="sw sh"></span><b>Âmbar — shakti.</b> A energia vital que alimenta os shiddis e os rituais. Recarrega descansando — no bairro, recarrega fácil demais, e isso tem preço.</li>' +
       '<li><span class="howto-pips"><i class="on"></i><i class="on"></i><i></i></span><b>Bolinhas roxas — Acolhimento.</b> Quanto o bairro já “abraçou” aquela pessoa. Cada bolinha acesa é −1 nos testes contra a Vigília (máx. −3). Não decide por ninguém: só pesa.</li>' +
-      '<li><b>Borda dourada</b> = quem conduz a cena (fala e testa primeiro). Toque num card para abrir a ficha no Dossiê; lá dá para trocar quem conduz.</li>' +
+      '<li><b>Borda dourada</b> = quem conduz a cena (nome da interface, não do livro: fala e testa primeiro). Toque num card para abrir a ficha no Dossiê; lá dá para trocar quem conduz. “Esquadrão” também é só o nome da interface para os oito.</li>' +
       '</ul></div>';
   }
 
@@ -5133,19 +5133,19 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
       '<h3>As barrinhas e as bolinhas</h3>' + legendHTML() +
       '<h3>Testes e a porcentagem</h3><ul>' +
       '<li>Quando uma opção pode dar errado, ela mostra <b>quem testa, com o quê</b> e a <b>chance em %</b> — é a probabilidade real de conseguir os sucessos pedidos.</li>' +
-      '<li>O teste rola dados de 10 lados: dado menor ou igual à <b>margem</b> é sucesso; <b>1</b> sempre acerta e rola um dado extra; <b>10</b> sempre falha. Mais 10s que sucessos é <b>falha fatídica</b> — e ela pode voltar depois, como Eco.</li>' +
-      '<li>Quem tem a melhor margem testa; colegas que sabem do assunto ajudam (+1 cada). Trocar quem conduz a cena muda quem fala primeiro.</li></ul>' +
+      '<li>O teste rola uma <b>parada</b> de dados de 10 lados (quantos dados a pessoa tem direito de rolar): dado menor ou igual à <b>margem de sucesso</b> é sucesso; <b>1</b> sempre acerta e rola um dado extra; <b>10</b> sempre falha. Mais 10s que sucessos é <b>falha fatídica</b>; se ela acontece ao usar um shiddi, a consequência que volta depois é o <b>Eco</b>.</li>' +
+      '<li>Quem tem a melhor margem testa; nas <b>ações em conjunto</b>, colegas que sabem do assunto ajudam (+1 cada, até +2). Trocar quem conduz a cena muda quem fala primeiro.</li></ul>' +
       '<h3>As palavras estranhas</h3><ul>' +
-      '<li><b>Shiddi</b> = poder. <b>Leitura</b> = usar poder para perceber o que não se vê (custa shakti; no bairro, ler fundo demais marca Acolhimento).</li>' +
-      '<li><b>Acolhimento</b> = as bolinhas roxas. O bairro acolhe, alimenta, consola — e quem foi acolhido tem mais dificuldade de agir contra ele.</li>' +
-      '<li><b>Kharma</b> ☯ = o peso do que se faz aos outros, cobrado pelo teste do livro no fim da cena — nunca é preço fixo, e o risco é anunciado antes. <b>Dharma</b> é o contrário: agir conforme a própria natureza.</li>' +
-      '<li><b>Ritual</b> = todo mundo rola junto, rodada a rodada, somando sucessos até a meta. <b>Marcadores</b> são o trabalho feito antes (base, consentimento, preparo): sem eles, o ritual não fecha.</li></ul>' +
+      '<li><b>Shiddi</b> = poder místico de um Iniciado. <b>Leitura</b> não é um shiddi novo: é o nome que esta aventura dá a perceber o que não se vê com <b>Compreensão</b> ou <b>Projeção</b> (custa shakti; no bairro, ler fundo demais marca Acolhimento).</li>' +
+      '<li><b>Acolhimento</b> (termo desta aventura, não do livro) = as bolinhas roxas. O bairro acolhe, alimenta, consola — e quem foi acolhido tem mais dificuldade de agir contra ele.</li>' +
+      '<li><b>Kharma</b> ☯ = ação e consequência do que se faz aos outros (transitório vira maduro com o tempo), cobrado pelo teste do livro no fim da cena — nunca é preço fixo, e o risco é anunciado antes. <b>Dharma</b> é a missão/verdade de cada um: agir conforme ela.</li>' +
+      '<li><b>Ritual</b> = todo mundo rola junto, rodada a rodada, somando sucessos até a meta. <b>Marcadores de base</b> (termo desta aventura) são o trabalho feito antes (base, consentimento, preparo): sem eles, o ritual não fecha.</li></ul>' +
       '<h3>Os botões de cima</h3><ul>' +
       '<li><b>Decisões</b> — o mapa do que você escolheu e do que ficou de fora.</li>' +
       '<li><b>Dossiê</b> — documentos, pistas, pessoas conhecidas e as fichas do esquadrão.</li>' +
       '<li><b>Menu</b> — pausa, salvar, configurações (relógio, tamanho do texto, chances) e este Como jogar.</li>' +
       '<li>No <b>mapa do bairro</b>, cada alfinete é um lugar; ✓ é onde já foi, cadeado é onde agora não dá (o motivo aparece ao tocar).</li></ul>' +
-      '<p class="howto-foot">Quase nada aqui é prova de moral. As pessoas só se lembram do que você fez. Teclas: 1–4 escolhe · 0 silêncio · D dossiê · T decisões · M menu.</p>';
+      '<p class="howto-foot">Quase nada aqui é prova de moral. As pessoas só se lembram do que você fez. Teclas: 1–9 escolhe · 0 silêncio · D dossiê · T decisões · M menu.</p>';
   }
 
   var onDone = null;
@@ -5196,10 +5196,11 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
     var party = U._.party; if (!party || !VG.S) return;
     party.querySelectorAll('.pc').forEach(function (e) {
       e.setAttribute('role', 'button'); e.setAttribute('tabindex', '0');
+      if (e.title) e.title = e.title.replace(/\bCF\b/g, 'Constituição Física (CF)').replace(/\bCP\b/g, 'Constituição Psíquica (CP)');
       e.setAttribute('aria-label', (e.getAttribute('title') || '').replace(/\n/g, '. ') + '. Abrir ficha no Dossiê.');
       e.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); e.click(); } };
       var bars = e.querySelectorAll('.bars .b');
-      var names = ['Corpo (CF): fôlego físico', 'Mente (CP): fôlego psíquico', 'Shakti: energia dos poderes e rituais'];
+      var names = ['Constituição Física (CF): saúde e condição física', 'Constituição Psíquica (CP): equilíbrio mental e emocional', 'Shakti: energia vital dos shiddis e rituais'];
       bars.forEach(function (b, i) { b.title = names[i] || ''; });
       var pips = e.querySelector('.pips');
       if (pips) pips.title = 'Acolhimento: cada bolinha acesa é −1 nos testes contra a Vigília (máx. −3)';
@@ -5207,7 +5208,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
     if (!party.querySelector('.party-legend')) {
       var lg = h('button', { class: 'party-legend', title: 'O que são as barrinhas e as bolinhas?',
         'aria-label': 'Legenda do esquadrão: o que são as barrinhas e as bolinhas',
-        html: '<span class="sw cf"></span>corpo <span class="sw cp"></span>mente <span class="sw sh"></span>shakti <span class="howto-pips"><i class="on"></i></span>acolhimento <b>?</b>',
+        html: '<span class="sw cf"></span>CF <span class="sw cp"></span>CP <span class="sw sh"></span>shakti <span class="howto-pips"><i class="on"></i></span>acolhimento <b>?</b>',
         onclick: function () { openHowto(null); } });
       if (root.innerWidth <= 900) party.insertBefore(lg, party.firstChild); else party.appendChild(lg);
     }
@@ -5218,7 +5219,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
     ac: 'Primeiro Acolhimento: a bolinha roxa acendeu no card. Cada ponto é −1 nos testes contra a Vigília (máx. −3) — o bairro abraça, e abraçado é mais difícil agir contra ele.',
     kh: 'Primeiro kharma: é o peso do que se faz aos outros. Não é ponto de maldade — é consequência que volta, cobrada pelo teste do livro.',
     eco: 'Isso é o Eco: uma falha fatídica guardada. Ela não some — volta mais tarde, cobrada.',
-    shakti: 'Shakti é a barrinha âmbar: a energia dos poderes e rituais. Sem ela, shiddi não sai.',
+    shakti: 'Shakti é a barrinha âmbar: a energia vital dos shiddis e rituais. Sem ela, shiddi não sai.',
     clue: 'Isso foi para o Dossiê (botão de cima): documentos e pistas ficam guardados lá para reler quando quiser.',
     remember: 'As pessoas se lembram: escolhas mudam como cada um trata o grupo depois. Dá para rever tudo em Decisões.'
   };
@@ -5321,9 +5322,13 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
   var _foe = U.foeHud;
   U.foeHud = function (key, tpl, st) {
     _foe(key, tpl, st);
+    if (U._.foes) U._.foes.querySelectorAll('.foe').forEach(function (e) {
+      e.title = 'Constituição Física (CF)' + (tpl && tpl.cp ? ' e Constituição Psíquica (CP)' : '') + ' do outro lado';
+      e.setAttribute('aria-label', e.textContent.replace(/\bCF\b/g, 'Constituição Física (CF)').replace(/\bCP\b/g, 'Constituição Psíquica (CP)'));
+    });
     if (key && !seen('first_combat')) {
       mark('first_combat');
-      setTimeout(function () { _toast('note', 'Combate: o cartão de cima é o outro lado — barrinha vermelha corpo, azul mente. Dá para bater, conversar ou recuar; “fora” é quem caiu. Ninguém precisa morrer aqui.'); }, 500);
+      setTimeout(function () { _toast('note', 'Combate: o cartão de cima é o outro lado — barrinha vermelha é Constituição Física (CF), azul é Constituição Psíquica (CP). Dá para bater, conversar ou recuar; “fora” é quem caiu. Ninguém precisa morrer aqui.'); }, 500);
     }
   };
   var _award = VG.awardXP;
