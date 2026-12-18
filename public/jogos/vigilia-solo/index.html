@@ -303,12 +303,24 @@ p,.narr,.say{max-width:68ch}
 .pin.lock{opacity:.88;filter:grayscale(.45)}
 .pin{max-width:46vw}
 @media (min-width:901px){#choice{left:auto;right:24px;transform:none;width:min(880px,calc(100% - 280px))}}
-/* retrato NPC centralizado no palco (veto thiago 16/12): a caixa .ch tem 34% e
-   o retrato é mais estreito (44vh), então left:33% deixava o centro em ~45%.
-   translateX(17vw - 50%) recentra no mesmo centro da caixa, em qualquer slot. */
-.ch.npcpic{transform:translate(calc(17vw - 50%),24px);transition:left .5s,opacity .45s,filter .35s,transform .45s,bottom .45s,width .45s}
-.ch.npcpic.in{transform:translateX(calc(17vw - 50%))}
+/* retrato centralizado no palco (vetos thiago 16 e 18/12): translateX(17vw
+   - 50%) põe o centro do retrato em left+17vw, qualquer que seja a largura;
+   o relayout distribui left simetricamente pela contagem (1: centro 50%;
+   2: 29/71; 3: 15/50/85; 4: 12/37/62/87), slot do roteiro só ordena. */
+.ch{transform:translate(calc(17vw - 50%),24px);transition:left .5s,opacity .45s,filter .35s,transform .45s,bottom .45s,width .45s}
+.ch.in{transform:translateX(calc(17vw - 50%))}
 #app:has(#choice.on) .ch.npcpic{width:min(30%,36vh);bottom:34%}
+#chars[data-n="4"] .ch.npcpic{width:min(24%,34vh)}
+#app:has(#choice.on) #chars[data-n="2"] .ch.npcpic,#app:has(#choice.on) #chars[data-n="3"] .ch.npcpic,#app:has(#choice.on) #chars[data-n="4"] .ch.npcpic{bottom:37%}
+/* mapa: nome sempre visível (inclusive travado), fantasma apagado e nomeado */
+.pin.ring.lock .nm{display:block}
+.pin.ring.above .nm{top:auto;bottom:100%;margin:0 0 5px}
+.pin.ring.edge .nm{left:auto;right:-8px;transform:none}
+.pin.ring.ghost{border:2px dashed rgba(220,205,170,.55);background:rgba(26,16,32,.18);box-shadow:none;opacity:.82;cursor:help}
+.pin.ring.ghost b{background:rgba(60,48,40,.85);color:#d8c9a8}
+.pin.ring.ghost .nm{background:rgba(20,12,28,.78);border-color:rgba(220,205,170,.3);color:#d8c9a8}
+.pin.ring.ghost:hover,.pin.ring.ghost:focus{background:rgba(60,48,80,.55);z-index:3}
+.pin.ring:focus{z-index:3}
 .opt .meta{align-items:center}
 #place{transform:none}
 .chip.byicon{width:32px;height:32px;border-radius:50%;padding:0;background-size:cover;background-position:center;border:2px solid var(--c);display:inline-block;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.55)}
@@ -362,9 +374,24 @@ p,.narr,.say{max-width:68ch}
   #title h1 small{text-shadow:0 2px 10px #000,0 0 18px rgba(0,0,0,.9)}
   .pin .nm{overflow:hidden;text-overflow:ellipsis}
   #foes{top:178px}
-  /* mobile: retrato já centralizado; desce no diálogo, sobe/encolhe na escolha */
+  /* mobile: retrato centralizado; desce no diálogo, sobe/encolhe na escolha.
+     Com 2-4 retratos, distribui (antes todos empilhavam em left:50%). */
   .ch.npcpic{top:21%}
   #app:has(#choice.on) .ch.npcpic{width:min(58%,32vh);top:15%}
+  #chars[data-n="2"] .ch.npcpic{width:min(46%,28vh)}
+  #chars[data-n="2"] .ch.npcpic[data-pos="0"]{left:27%!important}
+  #chars[data-n="2"] .ch.npcpic[data-pos="1"]{left:73%!important}
+  #chars[data-n="3"] .ch.npcpic{width:min(32%,22vh)}
+  #chars[data-n="3"] .ch.npcpic[data-pos="0"]{left:19%!important}
+  #chars[data-n="3"] .ch.npcpic[data-pos="1"]{left:50%!important}
+  #chars[data-n="3"] .ch.npcpic[data-pos="2"]{left:81%!important}
+  #chars[data-n="4"] .ch.npcpic{width:min(24%,18vh)}
+  #chars[data-n="4"] .ch.npcpic[data-pos="0"]{left:15%!important}
+  #chars[data-n="4"] .ch.npcpic[data-pos="1"]{left:38%!important}
+  #chars[data-n="4"] .ch.npcpic[data-pos="2"]{left:62%!important}
+  #chars[data-n="4"] .ch.npcpic[data-pos="3"]{left:85%!important}
+  #app:has(#choice.on) #chars[data-n="2"] .ch.npcpic{width:min(46%,26vh);top:13%}
+  #app:has(#choice.on) #chars[data-n="3"] .ch.npcpic,#app:has(#choice.on) #chars[data-n="4"] .ch.npcpic{top:13%}
   .chip.byicon{width:28px;height:28px}
   #place{max-width:calc(100vw - 32px)}
 }
@@ -2396,10 +2423,11 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
 
   /* ---------- personagens no palco ---------- */
   function relayout() {
-    var auto = chars.filter(function (c) { return !c.slot; }), n = auto.length;
-    var pos = n === 1 ? [33] : (n === 2 ? [12, 54] : (n === 3 ? [-2, 33, 68] : [0, 25, 50, 70]));
-    auto.forEach(function (c, i) { c.el.style.left = (pos[i] != null ? pos[i] : 33) + '%'; });
-    chars.filter(function (c) { return c.slot; }).forEach(function (c) { c.el.style.left = ({ l: '5%', c: '33%', r: '62%', left: '5%', center: '33%', right: '62%' })[c.slot] || '33%'; });
+    var rank = function (c) { return (c.slot === 'l' || c.slot === 'left') ? 0 : ((c.slot === 'r' || c.slot === 'right') ? 2 : 1); };
+    var ordered = chars.slice().sort(function (a, b) { return rank(a) - rank(b) || chars.indexOf(a) - chars.indexOf(b); });
+    var pos = ordered.length === 1 ? [33] : (ordered.length === 2 ? [12, 54] : (ordered.length === 3 ? [-2, 33, 68] : [-5, 20, 45, 70]));
+    if ($.chars) $.chars.dataset.n = ordered.length;
+    ordered.forEach(function (c, i) { c.el.dataset.pos = i; c.el.style.left = (pos[i] != null ? pos[i] : 33) + '%'; });
   }
   function renderChar(c) {
     if (c.pc) { var im = VG.IMG && VG.IMG[c.id]; c.el.innerHTML = im ? '<img alt="" style="width:100%;height:100%;object-fit:contain;object-position:bottom" src="' + (im.full || im.face) + '">' : ''; }
@@ -2908,12 +2936,21 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
     return new Promise(function (resolve) {
       var mimg = VG.BOOK && VG.BOOK.map && VG.BOOK.map.bairro;
       var wrap = mimg ? h('div', { class: 'mapwrap img' }, [h('img', { src: mimg, alt: 'Mapa do Jardim Aurora' })]) : h('div', { class: 'mapwrap', html: mapSvg() });
+      var ABOVE = { padaria: 1, igreja: 1, ginasio: 1, beco: 1, celina: 1 };
+      var GHOST = { mercado: 'O mural continua aí; a visita de agora é outra.', igreja: 'Igreja e praça. Sem visita agora.', atelie: 'O ateliê de Vini. Ainda não é hora de bater lá.', damiao: 'Casa de Damião. A visita a ele tem hora na história.', ginasio: 'Ginásio da escola. Só abre para a audiência.', beco: 'Beco da linha do trem. Ainda não há fio até lá.' };
+      var seen = {};
       pins.forEach(function (p) {
-        var L = LOC[p.id]; if (!L) return;
-        var el = h('button', { class: 'pin' + (mimg ? ' ring' : '') + (p.locked ? ' lock' : '') + (p.isNew ? ' new' : ''), style: 'left:' + L.x + '%;top:' + L.y + '%', title: p.locked ? (p.why || '') : (p.note || ''), onclick: function () { if (p.locked) { U.toast('note', p.why || 'Agora não.'); return; } U.setModal(0); U._.modal.classList.remove('on'); U._.modal.innerHTML = ''; resolve(p.id); } }, [h('b', { text: L.n || '•' }), h('span', { class: 'nm', text: L.name + (p.done ? ' ✓' : '') })]);
+        var L = LOC[p.id]; if (!L) return; seen[p.id] = 1;
+        var el = h('button', { class: 'pin' + (mimg ? ' ring' : '') + (p.locked ? ' lock' : '') + (p.isNew ? ' new' : '') + (ABOVE[p.id] ? ' above' : '') + (L.x > 88 ? ' edge' : ''), style: 'left:' + L.x + '%;top:' + L.y + '%', title: p.locked ? (p.why || '') : (p.note || ''), onclick: function () { if (p.locked) { U.toast('note', p.why || 'Agora não.'); return; } U.setModal(0); U._.modal.classList.remove('on'); U._.modal.innerHTML = ''; resolve(p.id); } }, [h('b', { text: L.n || '•' }), h('span', { class: 'nm', text: L.name + (p.done ? ' ✓' : '') + (p.locked ? ' 🔒' : '') })]);
         wrap.appendChild(el);
       });
-      var box = h('div', {}, [h('div', { class: 'mapscroll' }, [wrap]), h('div', { class: 'note', style: 'margin-top:8px', text: cfg.hint || 'Escolha para onde ir. O tempo passa conforme o bairro se mexe.' })]);
+      Object.keys(LOC).forEach(function (id) {
+        var L = LOC[id]; if (!L.n || seen[id] || id === 'celina' || id === 'santa') return; if (id === 'beco' && seen.celina) return;
+        var why = GHOST[id] || (L.name + '. Sem visita agora — quando for destino, ganha anel dourado.');
+        var el = h('button', { class: 'pin ring ghost' + (ABOVE[id] ? ' above' : '') + (L.x > 88 ? ' edge' : ''), style: 'left:' + L.x + '%;top:' + L.y + '%', title: why, 'aria-label': L.name + ' — sem visita agora. ' + why, onclick: function () { U.toast('note', why); } }, [h('b', { text: L.n }), h('span', { class: 'nm', text: L.name })]);
+        wrap.appendChild(el);
+      });
+      var box = h('div', {}, [h('div', { class: 'mapscroll' }, [wrap]), h('div', { class: 'note', style: 'margin-top:8px', text: (cfg.hint || 'Escolha para onde ir. O tempo passa conforme o bairro se mexe.') + ' Anel dourado = dá para ir; 🔒 = agora não (toque para saber o motivo); número apagado = lugar do bairro, sem visita agora.' })]);
       // mapa é "escolha obrigatória": sem botão fechar
       var m = U._.modal; m.innerHTML = ''; var b = h('div', { class: 'mbox' }, [h('h2', { text: cfg.title || 'Jardim Aurora' }), h('div', { class: 'sub', text: cfg.sub || '' }), box]); m.appendChild(b); m.classList.add('on'); U.setModal(0);
       U._.sub.classList.remove('on');
@@ -3908,7 +3945,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
 (function (root) {
   'use strict';
   var VG = root.VG, D = VG.defScene, T = VG.T, TV = VG.TV, sh = VG.sh;
-  if (VG.ui && VG.ui.LOC) { VG.ui.LOC.celina = { n: 0, x: 30, y: 58, name: 'Casa de Dona Celina' }; VG.ui.LOC.santa = { n: 0, x: 93, y: 52, name: 'Estrada para Santa Hermínia' }; }
+  if (VG.ui && VG.ui.LOC) { VG.ui.LOC.celina = { n: 11, x: 65.9, y: 84.2, name: 'Casa de Dona Celina' }; VG.ui.LOC.santa = { n: '→', x: 94, y: 86, name: 'Estrada para Santa Hermínia' }; }
 
   D('e4_cafe', 4, 'O café com Damião', async function (g) {
     g.time(6, 'manha'); g.music('calma');
@@ -5144,7 +5181,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
       '<li><b>Decisões</b> — o mapa do que você escolheu e do que ficou de fora.</li>' +
       '<li><b>Dossiê</b> — documentos, pistas, pessoas conhecidas e as fichas do esquadrão.</li>' +
       '<li><b>Menu</b> — pausa, salvar, configurações (relógio, tamanho do texto, chances) e este Como jogar.</li>' +
-      '<li>No <b>mapa do bairro</b>, cada alfinete é um lugar; ✓ é onde já foi, cadeado é onde agora não dá (o motivo aparece ao tocar).</li></ul>' +
+      '<li>No <b>mapa do bairro</b>, cada número é um lugar e o nome fica sempre visível: <b>anel dourado</b> = dá para ir agora; ✓ = já foi; 🔒 = agora não dá (toque para saber o motivo); <b>número apagado</b> = lugar do bairro sem visita agora (toque e o jogo explica).</li></ul>' +
       '<p class="howto-foot">Quase nada aqui é prova de moral. As pessoas só se lembram do que você fez. Teclas: 1–9 escolhe · 0 silêncio · D dossiê · T decisões · M menu.</p>';
   }
 
@@ -5361,9 +5398,9 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
       if (/Dossiê/.test(t)) { b.title = 'Dossiê (D): documentos, pistas, pessoas e fichas do esquadrão'; b.setAttribute('aria-label', b.title); }
       if (/Menu/.test(t)) { b.title = 'Menu (M): pausa, salvar, configurações e Como jogar'; b.setAttribute('aria-label', b.title); }
     });
-    doc.querySelectorAll('.pin').forEach(function (p) {
+    doc.querySelectorAll('.pin:not(.ghost)').forEach(function (p) {
       var nm = p.querySelector('.nm');
-      if (nm) p.setAttribute('aria-label', 'Ir para ' + nm.textContent.replace(' ✓', '') + (p.classList.contains('lock') ? ' (agora não: ' + (p.title || '') + ')' : ''));
+      if (nm) p.setAttribute('aria-label', 'Ir para ' + nm.textContent.replace(' ✓', '').replace(' 🔒', '') + (p.classList.contains('lock') ? ' (agora não: ' + (p.title || '') + ')' : ''));
     });
     var modal = U._.modal;
     if (modal && modal.classList.contains('on')) {
