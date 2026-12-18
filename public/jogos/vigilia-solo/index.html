@@ -395,6 +395,55 @@ p,.narr,.say{max-width:68ch}
   .chip.byicon{width:28px;height:28px}
   #place{max-width:calc(100vw - 32px)}
 }
+/* ==== rodada do revisor separado (18/12/2026): sobreposição é classe ====
+   Desktop trio/quarteto: a HUD do esquadrão tem trilho reservado de 262px
+   (medido: pilha de 242px + respiro); os retratos se distribuem simétricos
+   na área livre à direita dela, sem ficar atrás da legenda/cartões.
+   Solo (cx 50%) e dupla (29/71) não mudam. */
+.lg-touch{display:none}
+#toasts{z-index:95}
+@media (min-width:901px){
+  #chars[data-n="3"] .ch.npcpic{width:min(calc((100vw - 262px)/3 - 48px),40vh)}
+  #chars[data-n="3"] .ch[data-pos="0"]{left:calc(262px + (100vw - 262px)/6 - 17vw)!important}
+  #chars[data-n="3"] .ch[data-pos="1"]{left:calc(262px + (100vw - 262px)/2 - 17vw)!important}
+  #chars[data-n="3"] .ch[data-pos="2"]{left:calc(262px + (100vw - 262px)*5/6 - 17vw)!important}
+  #chars[data-n="4"] .ch.npcpic{width:min(calc((100vw - 262px)/4 - 36px),32vh)}
+  #chars[data-n="4"] .ch[data-pos="0"]{left:calc(262px + (100vw - 262px)/8 - 17vw)!important}
+  #chars[data-n="4"] .ch[data-pos="1"]{left:calc(262px + (100vw - 262px)*3/8 - 17vw)!important}
+  #chars[data-n="4"] .ch[data-pos="2"]{left:calc(262px + (100vw - 262px)*5/8 - 17vw)!important}
+  #chars[data-n="4"] .ch[data-pos="3"]{left:calc(262px + (100vw - 262px)*7/8 - 17vw)!important}
+  #app:has(#choice.on) #chars[data-n="3"] .ch.npcpic{width:min(calc((100vw - 262px)/3 - 48px),36vh)}
+  #app:has(#choice.on) #chars[data-n="4"] .ch.npcpic{width:min(calc((100vw - 262px)/4 - 36px),32vh)}
+}
+/* Mobile: pilha sem sobreposição — título da cena (com fundo, legível em
+   qualquer cenário) → esquadrão 4×2 com nome, barrinhas CF/CP/shakti e
+   bolinhas de Acolhimento visíveis e tocáveis → retrato / outro lado.
+   Antes: legenda por cima do título e só 3 avatares sem nome/barrinhas. */
+@media (max-width:900px){
+  .lg-touch{display:inline}
+  #place{top:58px;left:10px;z-index:30;font-size:1.05em;letter-spacing:.05em;
+    max-width:calc(100vw - 20px);padding:5px 12px 7px;border-radius:10px;
+    background:rgba(14,10,24,.78);border:1px solid rgba(176,140,76,.45)}
+  #party{top:112px;left:6px;right:6px;z-index:20;display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0;overflow:visible}
+  .party-legend{grid-column:1/-1;order:-1;justify-content:center;min-height:28px}
+  #party .pc{padding:3px 5px;border-radius:10px;gap:4px;min-height:42px;
+    background:rgba(14,10,24,.85);border-color:rgba(181,140,255,.4)}
+  #party .pc .av{width:26px;height:26px;border-width:2px}
+  #party .pc .pi{display:block;min-width:0;flex:1}
+  #party .pc .nm{font-size:.64em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #party .pc .bars{flex-wrap:wrap;gap:2px;margin-top:2px}
+  #party .pc .b{flex:1 1 10px;width:auto;height:5px}
+  #party .pc .pips{flex-basis:100%;margin-left:0}
+  #party .pc .kh{flex-basis:100%;font-size:.8em}
+  .ch.npcpic{top:240px}
+  #app:has(#choice.on) .ch.npcpic{top:240px}
+  #foes{top:240px;left:8px;right:8px;transform:none;z-index:20;gap:8px}
+  #foes .foe{flex:1 1 0;min-width:0;padding:6px 10px}
+  #app:has(#foes .foe) #choice{max-height:calc(100dvh - 302px)}
+  #toasts{max-width:none;align-items:flex-end}
+  .toast{max-width:calc(100vw - 20px)}
+}
 
 </style><link rel="stylesheet" href="fonts.css"></head>
 <body><div id="app"></div>
@@ -2917,7 +2966,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
     associacao: { n: 4, x: 64.8, y: 21.5, name: 'Associação de Moradores' }, delegacia: { n: 5, x: 86.8, y: 8.1, name: '4ª Delegacia' }, marques: { n: 6, x: 18.4, y: 38.3, name: 'Casa dos Marques' },
     posto: { n: 7, x: 22.1, y: 53, name: 'Posto de Pedro Salú' }, iraci: { n: 8, x: 10.2, y: 63.1, name: 'Casa de Dona Iraci' }, damiao: { n: 9, x: 52.9, y: 66, name: 'Casa de Damião' },
     ginasio: { n: 10, x: 91.6, y: 50.7, name: 'Ginásio da escola' }, beco: { n: 11, x: 65.9, y: 84.2, name: 'Beco da linha do trem' }, atelie: { n: 12, x: 59, y: 41.3, name: 'Ateliê de Vini' },
-    mercadinho: { n: 0, x: 40, y: 28, name: 'Mercadinho Boa Vista' }, pensao: { n: 0, x: 26, y: 70, name: 'Pensão Boa Estrela' }, kombi: { n: 0, x: 60, y: 5, name: 'Kombi / estrada' }
+    mercadinho: { n: '✦', x: 40, y: 28, name: 'Mercadinho Boa Vista' }, pensao: { n: 0, x: 26, y: 70, name: 'Pensão Boa Estrela' }, kombi: { n: 0, x: 60, y: 5, name: 'Kombi / estrada' }
   };
   U.LOC = LOC;
   function mapSvg() {
@@ -2941,16 +2990,16 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
       var seen = {};
       pins.forEach(function (p) {
         var L = LOC[p.id]; if (!L) return; seen[p.id] = 1;
-        var el = h('button', { class: 'pin' + (mimg ? ' ring' : '') + (p.locked ? ' lock' : '') + (p.isNew ? ' new' : '') + (ABOVE[p.id] ? ' above' : '') + (L.x > 88 ? ' edge' : ''), style: 'left:' + L.x + '%;top:' + L.y + '%', title: p.locked ? (p.why || '') : (p.note || ''), onclick: function () { if (p.locked) { U.toast('note', p.why || 'Agora não.'); return; } U.setModal(0); U._.modal.classList.remove('on'); U._.modal.innerHTML = ''; resolve(p.id); } }, [h('b', { text: L.n || '•' }), h('span', { class: 'nm', text: L.name + (p.done ? ' ✓' : '') + (p.locked ? ' 🔒' : '') })]);
+        var el = h('button', { class: 'pin' + (mimg ? ' ring' : '') + (p.locked ? ' lock' : '') + (p.isNew ? ' new' : '') + (ABOVE[p.id] ? ' above' : '') + (L.x > 50 ? ' edge' : ''), style: 'left:' + L.x + '%;top:' + L.y + '%', title: p.locked ? (p.why || '') : (p.note || ''), onclick: function () { if (p.locked) { U.toast('note', p.why || 'Agora não.'); return; } U.setModal(0); U._.modal.classList.remove('on'); U._.modal.innerHTML = ''; resolve(p.id); } }, [h('b', { text: L.n || '•' }), h('span', { class: 'nm', text: L.name + (p.done ? ' ✓' : '') + (p.locked ? ' 🔒' : '') })]);
         wrap.appendChild(el);
       });
       Object.keys(LOC).forEach(function (id) {
         var L = LOC[id]; if (!L.n || seen[id] || id === 'celina' || id === 'santa') return; if (id === 'beco' && seen.celina) return;
         var why = GHOST[id] || (L.name + '. Sem visita agora — quando for destino, ganha anel dourado.');
-        var el = h('button', { class: 'pin ring ghost' + (ABOVE[id] ? ' above' : '') + (L.x > 88 ? ' edge' : ''), style: 'left:' + L.x + '%;top:' + L.y + '%', title: why, 'aria-label': L.name + ' — sem visita agora. ' + why, onclick: function () { U.toast('note', why); } }, [h('b', { text: L.n }), h('span', { class: 'nm', text: L.name })]);
+        var el = h('button', { class: 'pin ring ghost' + (ABOVE[id] ? ' above' : '') + (L.x > 50 ? ' edge' : ''), style: 'left:' + L.x + '%;top:' + L.y + '%', title: why, 'aria-label': L.name + ' — sem visita agora. ' + why, onclick: function () { U.toast('note', why); } }, [h('b', { text: L.n }), h('span', { class: 'nm', text: L.name })]);
         wrap.appendChild(el);
       });
-      var box = h('div', {}, [h('div', { class: 'mapscroll' }, [wrap]), h('div', { class: 'note', style: 'margin-top:8px', text: (cfg.hint || 'Escolha para onde ir. O tempo passa conforme o bairro se mexe.') + ' Anel dourado = dá para ir; 🔒 = agora não (toque para saber o motivo); número apagado = lugar do bairro, sem visita agora.' })]);
+      var box = h('div', {}, [h('div', { class: 'mapscroll' }, [wrap]), h('div', { class: 'note', style: 'margin-top:8px', text: (cfg.hint || 'Escolha para onde ir. O tempo passa conforme o bairro se mexe.') + ' Anel dourado = dá para ir; ✓ = já foi; 🔒 = agora não (toque para saber o motivo); número apagado = lugar do bairro, sem visita agora; ✦ = lugar sem número na arte do mapa.' })]);
       // mapa é "escolha obrigatória": sem botão fechar
       var m = U._.modal; m.innerHTML = ''; var b = h('div', { class: 'mbox' }, [h('h2', { text: cfg.title || 'Jardim Aurora' }), h('div', { class: 'sub', text: cfg.sub || '' }), box]); m.appendChild(b); m.classList.add('on'); U.setModal(0);
       U._.sub.classList.remove('on');
@@ -5181,7 +5230,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
       '<li><b>Decisões</b> — o mapa do que você escolheu e do que ficou de fora.</li>' +
       '<li><b>Dossiê</b> — documentos, pistas, pessoas conhecidas e as fichas do esquadrão.</li>' +
       '<li><b>Menu</b> — pausa, salvar, configurações (relógio, tamanho do texto, chances) e este Como jogar.</li>' +
-      '<li>No <b>mapa do bairro</b>, cada número é um lugar e o nome fica sempre visível: <b>anel dourado</b> = dá para ir agora; ✓ = já foi; 🔒 = agora não dá (toque para saber o motivo); <b>número apagado</b> = lugar do bairro sem visita agora (toque e o jogo explica).</li></ul>' +
+      '<li>No <b>mapa do bairro</b>, cada número é um lugar e o nome fica sempre visível: <b>anel dourado</b> = dá para ir agora; ✓ = já foi; 🔒 = agora não dá (toque para saber o motivo); <b>número apagado</b> = lugar do bairro sem visita agora (toque e o jogo explica); <b>✦</b> = lugar sem número na arte do mapa. No celular, arraste o mapa para ver o bairro inteiro.</li></ul>' +
       '<p class="howto-foot">Quase nada aqui é prova de moral. As pessoas só se lembram do que você fez. Teclas: 1–9 escolhe · 0 silêncio · D dossiê · T decisões · M menu.</p>';
   }
 
@@ -5245,9 +5294,11 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
     if (!party.querySelector('.party-legend')) {
       var lg = h('button', { class: 'party-legend', title: 'O que são as barrinhas e as bolinhas?',
         'aria-label': 'Legenda do esquadrão: o que são as barrinhas e as bolinhas',
-        html: '<span class="sw cf"></span>CF <span class="sw cp"></span>CP <span class="sw sh"></span>shakti <span class="howto-pips"><i class="on"></i></span>acolhimento <b>?</b>',
+        html: '<span class="sw cf"></span>CF <span class="sw cp"></span>CP <span class="sw sh"></span>shakti <span class="howto-pips"><i class="on"></i></span>acolhimento <span class="lg-touch">· toque num card = ficha</span> <b>?</b>',
         onclick: function () { openHowto(null); } });
-      if (root.innerWidth <= 900) party.insertBefore(lg, party.firstChild); else party.appendChild(lg);
+      /* desktop: column-reverse põe a legenda (última) no topo da pilha;
+         mobile: grade 4×2 com a legenda ocupando a linha inteira (order:-1) */
+      party.appendChild(lg);
     }
   };
 
@@ -5258,14 +5309,27 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
     eco: 'Isso é o Eco: uma falha fatídica guardada. Ela não some — volta mais tarde, cobrada.',
     shakti: 'Shakti é a barrinha âmbar: a energia vital dos shiddis e rituais. Sem ela, shiddi não sai.',
     clue: 'Isso foi para o Dossiê (botão de cima): documentos e pistas ficam guardados lá para reler quando quiser.',
-    remember: 'As pessoas se lembram: escolhas mudam como cada um trata o grupo depois. Dá para rever tudo em Decisões.'
+    remember: 'As pessoas se lembram: escolhas mudam como cada um trata o grupo depois. Dá para rever tudo em Decisões.',
+    like: 'O ♥ é memória afetiva: essa pessoa gostou e vai se lembrar — isso muda como ela trata o grupo depois (fica em Decisões).',
+    dislike: 'O ✖ é memória afetiva: essa pessoa não gostou e vai se lembrar — isso muda como ela trata o grupo depois (fica em Decisões).'
   };
   var _toast = U.toast;
+  /* mobile: toast mora logo acima do diálogo/escolha, nunca sobre título,
+     esquadrão ou cartões do outro lado (revisor 18/12: toast cobria os três) */
+  function positionToasts() {
+    var box = U._.toasts; if (!box) return;
+    if (root.innerWidth > 900) { box.style.top = ''; box.style.bottom = ''; box.style.left = ''; box.style.right = ''; return; }
+    var anchor = (U._.choice && U._.choice.classList.contains('on')) ? U._.choice
+      : (U._.sub && U._.sub.classList.contains('on')) ? U._.sub : null;
+    box.style.top = 'auto'; box.style.left = '10px'; box.style.right = '10px';
+    box.style.bottom = ((anchor ? anchor.offsetHeight : 0) + 16) + 'px';
+  }
   U.toast = function (kind, text, o) {
     _toast(kind, text, o);
+    positionToasts();
     if (FIRST[kind] && !seen('first_' + kind)) {
       mark('first_' + kind);
-      setTimeout(function () { _toast('note', FIRST[kind]); }, 650);
+      setTimeout(function () { U.toast('note', FIRST[kind]); }, 650);
     }
   };
 
@@ -5286,6 +5350,12 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
         var hint = h('div', { class: 'choice-hint', text: 'A barra roxa é o tempo para decidir. Ficar em silêncio também é resposta. O ícone redondo é quem fala em cada opção.' });
         box.insertBefore(hint, box.firstChild);
         setTimeout(function () { hint.remove(); }, 9000);
+      }
+      if (pendingCombat) {
+        pendingCombat = false;
+        var chint = h('div', { class: 'choice-hint combat-hint', text: 'Combate: os cartões de cima são o outro lado — barrinha vermelha é Constituição Física (CF), azul é Constituição Psíquica (CP). Dá para bater, conversar ou recuar; “fora” é quem caiu. Ninguém precisa morrer aqui.' });
+        box.insertBefore(chint, box.firstChild);
+        setTimeout(function () { chint.remove(); }, 12000);
       }
     }, 30);
     return p;
@@ -5355,7 +5425,11 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
     });
   }
 
-  /* combate e XP: primeira explicação / retorno visível */
+  /* combate e XP: primeira explicação / retorno visível.
+     A explicação do combate entra como dica DENTRO da escolha (pendingCombat),
+     não como toast por cima dos cartões do outro lado (revisor 18/12:
+     o toast cobria nome e barrinhas de Serena e Ítalo no mobile). */
+  var pendingCombat = false;
   var _foe = U.foeHud;
   U.foeHud = function (key, tpl, st) {
     _foe(key, tpl, st);
@@ -5363,10 +5437,7 @@ VG.SND={"amb_dia": __VG_A[100], "amb_noite": __VG_A[101], "amb_padaria": __VG_A[
       e.title = 'Constituição Física (CF)' + (tpl && tpl.cp ? ' e Constituição Psíquica (CP)' : '') + ' do outro lado';
       e.setAttribute('aria-label', e.textContent.replace(/\bCF\b/g, 'Constituição Física (CF)').replace(/\bCP\b/g, 'Constituição Psíquica (CP)'));
     });
-    if (key && !seen('first_combat')) {
-      mark('first_combat');
-      setTimeout(function () { _toast('note', 'Combate: o cartão de cima é o outro lado — barrinha vermelha é Constituição Física (CF), azul é Constituição Psíquica (CP). Dá para bater, conversar ou recuar; “fora” é quem caiu. Ninguém precisa morrer aqui.'); }, 500);
-    }
+    if (key && !seen('first_combat')) { mark('first_combat'); pendingCombat = true; }
   };
   var _award = VG.awardXP;
   if (_award) VG.awardXP = function (ep) {
