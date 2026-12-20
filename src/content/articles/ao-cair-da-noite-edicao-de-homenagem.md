@@ -5,7 +5,7 @@ date: "2027-03-20T12:00:00-03:00"
 author: "Thiago Rodrigues"
 category: "Material"
 tags: ["Ao Cair da Noite", "Livro", "Horror", "PDF", "Download"]
-cover: "../../assets/posts/ao-cair-da-noite-edicao-de-homenagem.png"
+cover: "../../assets/posts/ao-cair-da-noite-edicao-de-homenagem.jpg"
 coverAlt: "Capa de Ao Cair da Noite — Edição de Homenagem: lua cheia sobre a cidade à noite"
 draft: false
 ---
