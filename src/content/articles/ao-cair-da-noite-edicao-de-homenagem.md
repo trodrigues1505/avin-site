@@ -1,10 +1,12 @@
 ---
 title: "Ao Cair da Noite — Edição de Homenagem: o horror volta para a mesa"
-description: "Um RPG de horror sobrenatural urbano, de Tiago José “Deicide” Galvão Moreira, agora com diagramação nova, 267 páginas e o texto original preservado."
+description: "Um RPG de horror sobrenatural urbano, de Tiago José “Deicide” Galvão Moreira, agora com diagramação nova, 267 páginas, o texto original preservado e download liberado."
 date: "2027-03-20T12:00:00-03:00"
 author: "Thiago Rodrigues"
 category: "Material"
-tags: ["Ao Cair da Noite", "Livro", "Horror"]
+tags: ["Ao Cair da Noite", "Livro", "Horror", "PDF", "Download"]
+cover: "../../assets/posts/ao-cair-da-noite-edicao-de-homenagem.svg"
+coverAlt: "Capa de Ao Cair da Noite — Edição de Homenagem: lua cheia sobre a cidade à noite"
 draft: false
 ---
 
@@ -52,6 +54,10 @@ A Edição de Homenagem traz:
 - ficha de personagem refeita, com espaço de verdade para escrever.
 
 O texto e as regras são os do livro original. A ideia nunca foi reescrever o trabalho do autor, e sim devolver o livro para a mesa com o cuidado que ele merece. Quem já conhecia Ao Cair da Noite vai reconhecer tudo; quem nunca ouviu falar tem em mãos um jogo completo, pronto para a primeira sessão.
+
+### Baixe o livro
+
+👉 **[Baixar Ao Cair da Noite — Edição de Homenagem (PDF)](https://drive.google.com/file/d/1zq493sd_lUFz7NBRv_EM94-Fl3Gvt9ll/view?usp=sharing)**
 
 Se você gosta de horror urbano, de investigação com medo de verdade e de personagem que sangra, fica o convite: apague a luz, abra o livro e veja o que a sua cidade esconde.
 
