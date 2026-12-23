@@ -2,7 +2,7 @@
 title: "Maytréia no Foundry VTT: a ficha chegou"
 description: "Maytréia no Foundry VTT"
 date: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-23
 author: "Thiago Rodrigues"
 category: "Material"
 tags: ["Maytréia","Foundry"]
@@ -17,7 +17,7 @@ format: "html"
 
 <h2>A ficha</h2>
 
-<p>O personagem é o protagonista da tela. No topo ficam o retrato, o nome, os dados de identidade (jogador, idade, conceito, saga, egrégora, personalidade) e dois cartões com a Escola e a Tendência escolhidas, cada uma com seu emblema e um trecho do texto do livro. Logo abaixo, a condição física e psíquica, a defesa e o seletor de camada dos pontos.</p>
+<p>O personagem é o protagonista da tela. No topo ficam o retrato, o nome, os dados de identidade (jogador, idade, conceito, saga, egrégora, personalidade) e dois cartões com a Escola e a Tendência escolhidas, cada uma com seu emblema e um trecho do texto do livro. Logo abaixo, a Constituição Física (CF) e a Constituição Psíquica (CP) com a conta de cada uma, a defesa e o seletor de camada dos pontos.</p>
 
 <p>O conteúdo fica em seis abas:</p>
 
@@ -45,7 +45,9 @@ format: "html"
 
 <p><a href="https://drive.google.com/file/d/1gaKhrdbp2pIhB1ULqX8g5S4N08fR4uY5/view?usp=sharing">Baixe a ficha aqui.</a></p>
 
-<p>Esta é a versão 0.1.0 e ela ainda está em teste: a ficha, a rolagem e os complêndios foram verificados por simulação, e o próximo passo é uma rodada de jogo de verdade. Duas limitações já conhecidas:</p>
+<p>Esta é a versão 0.1.1, revisada contra o livro e o Gerador de Fichas: o Dom da Escola aparece com o texto integral, a CF e a CP mostram a conta (criação, bônus e experiência, mais 5) e o −2 de quem está com 4 ou menos entra sozinho na rolagem, a Defesa virou teste de verdade (Perícia, margem Reflexos + Esquiva, absorvendo sucessos + Físico + proteção), e Fama nível 1 e Registros agora pedem o grupo e a área/tipo na ficha do item. Os compêndios foram conferidos item a item: 7 Escolas, 4 Tendências, 30 Talentos, 98 Vantagens e Desvantagens e 21 itens de equipamento.</p>
+
+<p>Ela ainda está em teste: a revisão foi feita no código, nos compêndios e numa ficha de exemplo fora do Foundry; a instalação e a rolagem ao vivo no chat seguem para confirmar numa mesa de verdade. Limitações já conhecidas:</p>
 
 <ul><li>O Dharma só aparece na ficha para o Mestre, mas o valor continua nos dados do personagem e um jogador técnico conseguiria lê-lo.</li><li>Os emblemas das Escolas e Tendências são símbolos originais. As ilustrações do projeto podem entrar numa próxima versão.</li></ul>
 
