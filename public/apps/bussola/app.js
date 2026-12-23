@@ -80,7 +80,8 @@ function avatar(u, sz) { sz = sz || 36; const n = nameOf(u); const photo = S.pro
   const ini = n.split(/\s+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?'; let h = 0; for (const c of String(u)) h = (h * 31 + c.charCodeAt(0)) % 360; return `<span class="av" style="--h:${h};width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .38)}px" title="${esc(n)}">${esc(ini)}</span>`; }
 const coverHue = t => { let h = 0; for (const c of String(t.system || t.title || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 function coverHTML(t, cls) {
-  if (t.coverUrl) return `<span class="cover ${cls || ''}" style="--h:${coverHue(t)}"><img src="${esc(t.coverUrl)}" alt="Capa de ${esc(t.title)}" loading="lazy" onerror="this.parentElement.classList.add('fallback');this.remove()"></span>`;
+  if (t.coverUrl) { const icn2 = t.modality === 'online' ? 'globe' : t.modality === 'hibrido' ? 'split' : 'compass';
+    return `<span class="cover ${cls || ''}" style="--h:${coverHue(t)}"><img src="${esc(t.coverUrl)}" alt="Capa de ${esc(t.title)}" loading="lazy" onerror="this.parentElement.classList.add('fallback');this.remove()"><span class="coverfb" aria-hidden="true">${ic(icn2, 's24')}<b>${esc(t.system || '')}</b></span></span>`; }
   const icn = t.modality === 'online' ? 'globe' : t.modality === 'hibrido' ? 'split' : 'compass';
   return `<span class="cover fallback ${cls || ''}" style="--h:${coverHue(t)}" aria-hidden="true">${ic(icn, 's24')}<b>${esc(t.system || '')}</b></span>`;
 }
@@ -168,10 +169,24 @@ function initMap() {
   map = L.map('map', { zoomControl: false, worldCopyJump: true, minZoom: 3, maxZoom: 19 });
   L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR }).addTo(map);
   cluster = L.markerClusterGroup({ maxClusterRadius: 46, showCoverageOnHover: false, iconCreateFunction: c => L.divIcon({ className: 'mk', html: `<div class="cluster">${c.getChildCount()}</div>`, iconSize: [42, 42] }) });
+  // Hover no agrupamento também abre o card (o pin "2"/"3" do zoom inicial é
+  // cluster, não marcador: sem isto o card só abria depois do clique).
+  cluster.on('clustermouseover', e => {
+    if (mobile()) return;
+    const tables = e.layer.getAllChildMarkers().flatMap(m => (m._g && m._g.tables) || []);
+    if (!tables.length) return;
+    const day = t => { const d = t.kind === 'rec' ? (t.dows && t.dows.length ? t.dows : [t.dow ?? 7]) : (t.date ? [new Date(t.date + 'T12:00').getDay()] : [7]); return Math.min(...d.map(Number)); };
+    tables.sort((a, b) => day(a) - day(b) || String(a.time || '').localeCompare(String(b.time || '')) || String(a.title).localeCompare(String(b.title), 'pt'));
+    showPinCard({ key: 'cluster:' + tables.map(t => t.id).sort().join('+'), cluster: true, head: 'Aventuras por aqui', lat: e.latlng.lat, lng: e.latlng.lng, tables });
+  });
+  cluster.on('clustermouseout', () => { if (mobile() || !S.pinCard) return; const key = S.pinCard.g.key;
+    setTimeout(() => { if (S.pinCard && S.pinCard.g.key === key && !S.pinCard.el.matches(':hover')) hidePinCard(); }, 250); });
+  cluster.on('clusterclick', () => hidePinCard());
   map.addLayer(cluster);
   map.on('click', e => { hidePinCard(); if (S.pick) { const cb = S.pick.cb; S.pick = null; endPickUI(); cb(e.latlng.lat, e.latlng.lng); } });
   map.fitBounds([[-33.8, -73.5], [5.3, -34.8]]);
   map.on('move zoom resize', positionPinCard);
+  map.on('zoomstart', () => { if (S.pinCard && S.pinCard.g.cluster) hidePinCard(); });
 }
 function padding() {
   const sz = map.getSize();
@@ -188,7 +203,7 @@ function pinList() { return filtered().filter(hasPlace); }
 function pinCardHTML(g) {
   const rows = g.tables.map(t => { const left = seatsLeft(t);
     return `<button class="pcrow" data-act="sel" data-k="${esc(t.id)}">${coverHTML(t, 'pc')}<span class="pcmain"><b>${esc(t.title)}</b><span>${esc(t.system)} · ${esc(whenText(t))}</span><span class="pcmeta">${left > 0 && t.open !== false ? `<span class="pill ok">${left} ${left === 1 ? 'vaga' : 'vagas'}</span>` : '<span class="pill warn">Lotada</span>'}<span>${esc(nameOf(t.owner))}</span></span></span></button>`; }).join('');
-  const head = g.tables.length > 1 ? `<div class="pchead">${ic('map-pin', 's14')}<b>${esc(g.tables[0].place || 'Mesmo endereço')}</b><span>${g.tables.length} aventuras aqui</span></div>` : '';
+  const head = g.tables.length > 1 ? `<div class="pchead">${ic('map-pin', 's14')}<b>${esc(g.head || g.tables[0].place || 'Mesmo endereço')}</b><span>${g.tables.length} aventuras aqui</span></div>` : '';
   return head + rows;
 }
 function showPinCard(g) {
@@ -222,14 +237,17 @@ function syncMarkers() {
       m = L.marker([g.lat, g.lng], { icon: icon(), title: g.tables.map(t => t.title).join(' · '), alt: g.tables[0].title });
       m._g = g;
       m.on('mouseover', () => { if (!mobile()) showPinCard(m._g); });
-      m.on('mouseout', () => { if (!mobile()) setTimeout(() => { if (S.pinCard && !S.pinCard.el.matches(':hover')) hidePinCard(); }, 250); });
+      m.on('mouseout', () => { if (mobile() || !S.pinCard) return; const key = S.pinCard.g.key;
+        setTimeout(() => { if (S.pinCard && S.pinCard.g.key === key && !S.pinCard.el.matches(':hover')) hidePinCard(); }, 250); });
       m.on('click', () => { if (mobile() || m._g.tables.length > 1) showPinCard(m._g); else selectTable(m._g.tables[0].id); });
       markers.set(g.key, m); cluster.addLayer(m); m._sig = sig;
     } else { m._g = g; if (m._sig !== sig) { m._sig = sig; m.setLatLng([g.lat, g.lng]); m.setIcon(icon()); } }
     m.setZIndexOffset(sel ? 1000 : 0);
   }
   markers.forEach((m, id) => { if (!seen.has(id)) { cluster.removeLayer(m); markers.delete(id); } });
-  if (S.pinCard && !seen.has(S.pinCard.g.key)) hidePinCard(); else positionPinCard();
+  if (S.pinCard && S.pinCard.g.cluster) { const ids = new Set(pinList().map(t => t.id));
+    if (S.pinCard.g.tables.some(t => !ids.has(t.id))) hidePinCard(); else positionPinCard(); }
+  else if (S.pinCard && !seen.has(S.pinCard.g.key)) hidePinCard(); else positionPinCard();
   const l = myLoc();
   if (l) { if (!meMarker) meMarker = L.marker([l.lat, l.lng], { icon: L.divIcon({ className: 'mk', html: '<div class="mepin"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: -500 }).addTo(map); else meMarker.setLatLng([l.lat, l.lng]); }
   else if (meMarker) { meMarker.remove(); meMarker = null; }
@@ -685,14 +703,14 @@ async function saveDraftInner(forceDay, forceTime) {
 }
 
 /* ================= divulgar ================= */
-const shareState = { t: null, blob: null, url: null };
+const shareState = { t: null, blob: null, url: null, gen: 0 };
 function shareLink(t) { const u = new URL(location.origin + location.pathname); if (S.demo) u.searchParams.set('demo', '1'); return mesaLink(u.toString(), t.id); }
 function captionOf(t) { return shareCaption(t, { when: whenText(t), seats: t.open === false ? 0 : seatsLeft(t), placeLine: t.modality === 'online' ? 'Online · ' + (t.platform || 'plataforma a combinar') : placeLine(t), link: shareLink(t) }); }
 async function openShare(t) {
-  shareState.t = t; shareState.blob = null;
+  shareState.t = t; shareState.blob = null; const gen = ++shareState.gen;
   const link = shareLink(t), cap = captionOf(t), enc = encodeURIComponent;
   openModal(`<h2>Divulgar “${esc(t.title)}”</h2>
-   <p class="muted">Card pronto para postar (1080×1350, formato que funciona no feed e nos stories) com foto, descrição curta e link direto para esta aventura na Bússola de Aventuras.</p>
+   <p class="muted" id="shareNote">Card pronto para postar (1080×1350, formato que funciona no feed e nos stories) com ${t.coverUrl ? 'a capa da aventura' : 'arte da Bússola'}, descrição curta e link direto para esta aventura na Bússola de Aventuras.</p>
    <div class="shareprev" id="sharePrev"><span class="muted small">Gerando o card…</span></div>
    <div class="field"><label for="shareCap">Legenda pronta</label><textarea class="inp" id="shareCap" rows="7" readonly>${esc(cap)}</textarea></div>
    <div class="sharegrid">
@@ -708,7 +726,11 @@ async function openShare(t) {
    <p class="hint">Instagram não aceita postagem pela web: o botão baixa a imagem e copia a legenda para você colar no app.</p>
    <div class="mfoot"><button class="btn secondary" data-act="mclose">Fechar</button></div>`);
   try {
-    shareState.blob = await drawShareCard(t);
+    const drawn = await drawShareCard(t);
+    if (gen !== shareState.gen) return;
+    shareState.blob = drawn.blob;
+    const note = $('#shareNote');
+    if (note && t.coverUrl && !drawn.drewCover) note.textContent = 'Não consegui carregar a capa da aventura agora, então o card saiu com a arte da Bússola. A descrição curta e o link direto vão junto.';
     if (shareState.url) URL.revokeObjectURL(shareState.url);
     shareState.url = URL.createObjectURL(shareState.blob);
     const prev = $('#sharePrev'); if (prev) prev.innerHTML = `<img src="${shareState.url}" alt="Card de divulgação de ${esc(t.title)}">`;
@@ -728,14 +750,23 @@ async function drawShareCard(t) {
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
   ctx.fillStyle = '#26231f'; ctx.fillRect(0, 0, W, H);
-  // capa (ou fallback dourado com bússola)
+  // capa (ou fallback dourado com bússola). Carrega via fetch→blob: funciona
+  // same-origin e no bucket público (CORS liberado) e não depende de
+  // crossOrigin nem da dimensão intrínseca de SVG sem width/height.
   let drew = false;
   if (t.coverUrl) {
+    let objUrl = null;
     try {
-      const img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = t.coverUrl; });
-      const scale = Math.max(W / img.width, 620 / img.height), dw = img.width * scale, dh = img.height * scale;
-      ctx.drawImage(img, (W - dw) / 2, (620 - dh) / 2, dw, dh); drew = true;
-    } catch (e) { /* capa externa sem CORS: cai no fallback */ }
+      const r = await fetch(t.coverUrl, { signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
+      if (!r.ok) throw new Error('capa ' + r.status);
+      objUrl = URL.createObjectURL(await r.blob());
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = objUrl; });
+      const iw = img.naturalWidth || 1200, ih = img.naturalHeight || 675;
+      const scale = Math.max(W / iw, 620 / ih), dw = iw * scale, dh = ih * scale;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, 620); ctx.clip();
+      ctx.drawImage(img, (W - dw) / 2, (620 - dh) / 2, dw, dh); ctx.restore(); drew = true;
+    } catch (e) { console.warn('capa do card não carregou', e); }
+    finally { if (objUrl) URL.revokeObjectURL(objUrl); }
   }
   if (!drew) {
     const g = ctx.createLinearGradient(0, 0, W, 620); g.addColorStop(0, '#3a2f1f'); g.addColorStop(1, '#1a1712');
@@ -767,7 +798,9 @@ async function drawShareCard(t) {
   ctx.fillText('🧭 Bússola de Aventuras', 72, H - 92);
   ctx.fillStyle = '#a8a196'; ctx.font = '400 30px system-ui, sans-serif';
   ctx.fillText(trunc('Peça sua vaga: ' + shareLink(t).replace(/^https?:\/\//, ''), W - 144), 72, H - 44);
-  return new Promise(res => cv.toBlob(res, 'image/png'));
+  const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+  if (!blob) throw new Error('canvas sem blob');
+  return { blob, drewCover: drew };
 }
 async function copyCaption() {
   const cap = captionOf(shareState.t);
