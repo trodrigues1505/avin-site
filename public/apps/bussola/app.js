@@ -1,9 +1,10 @@
-// Bússola de Jogo · Aventuras Inacabadas
+// Bússola de Aventuras · Aventuras Inacabadas
 // App estático: mapa Leaflet + OpenStreetMap, login Google e dados no Supabase.
 // Sem configuração do Supabase, abra com ?demo=1 para ver com dados de exemplo.
 import { ICONS } from './icons.js';
 import { supabaseConfig } from './supabase-config.js';
 import { supabaseBackend } from './supabase-backend.js';
+import { groupByLocation, dayConflicts, precisionOf, PRECISION_LABEL, mesaLink, shareCaption, shortDesc, DAYS_LONG as RULE_DAYS } from './rules.js';
 
 const SB_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 
@@ -34,7 +35,7 @@ const S = {
   profiles: {}, mesas: {}, pedidos: {}, amizades: [], mensagens: [], leitura: {},
   view: 'map', tab: 'perfil', sel: null, sheet: 'peek', ptab: 'near',
   f: { q: '', sys: '', open: false, friends: false, novice: false },
-  pf: { sys: '', style: '', day: '', lvl: '' }, chat: null, pick: null, draft: null, pd: null, fq: '', centered: false, geoRes: []
+  pf: { sys: '', style: '', day: '', lvl: '' }, chat: null, pick: null, draft: null, pd: null, fq: '', centered: false, geoRes: [], deepMesa: new URLSearchParams(location.search).get('mesa'), pinCard: null
 };
 const me = () => S.profiles[S.uid] || null;
 const nameOf = u => (S.profiles[u] && S.profiles[u].name) || 'Aventureiro';
@@ -73,7 +74,17 @@ function whenText(t) {
   return dt.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '') + (t.time ? ` · ${t.time}` : '');
 }
 const modLabel = { presencial: 'Presencial', online: 'Online', hibrido: 'Híbrido' };
-function avatar(u, sz) { sz = sz || 36; const n = nameOf(u); const ini = n.split(/\s+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?'; let h = 0; for (const c of String(u)) h = (h * 31 + c.charCodeAt(0)) % 360; return `<span class="av" style="--h:${h};width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .38)}px" title="${esc(n)}">${esc(ini)}</span>`; }
+function avatar(u, sz) { sz = sz || 36; const n = nameOf(u); const photo = S.profiles[u] && S.profiles[u].photoUrl;
+  if (photo) { const ini2 = n.split(/\s+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+    return `<span class="av photo" style="width:${sz}px;height:${sz}px" title="${esc(n)}"><img src="${esc(photo)}" alt="Foto de ${esc(n)}" loading="lazy" onerror="this.remove()">${esc(ini2)}</span>`; }
+  const ini = n.split(/\s+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?'; let h = 0; for (const c of String(u)) h = (h * 31 + c.charCodeAt(0)) % 360; return `<span class="av" style="--h:${h};width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .38)}px" title="${esc(n)}">${esc(ini)}</span>`; }
+const coverHue = t => { let h = 0; for (const c of String(t.system || t.title || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+function coverHTML(t, cls) {
+  if (t.coverUrl) return `<span class="cover ${cls || ''}" style="--h:${coverHue(t)}"><img src="${esc(t.coverUrl)}" alt="Capa de ${esc(t.title)}" loading="lazy" onerror="this.parentElement.classList.add('fallback');this.remove()"></span>`;
+  const icn = t.modality === 'online' ? 'globe' : t.modality === 'hibrido' ? 'split' : 'compass';
+  return `<span class="cover fallback ${cls || ''}" style="--h:${coverHue(t)}" aria-hidden="true">${ic(icn, 's24')}<b>${esc(t.system || '')}</b></span>`;
+}
+const placeLine = t => [t.place, (t.addrParts && [t.addrParts.district, t.addrParts.city].filter(Boolean).join(', ')) || ''].filter(Boolean).join(' · ');
 const avs = (list, sz) => `<span class="avs">${list.slice(0, 4).map(u => avatar(u, sz || 24)).join('')}</span>`;
 const lvBars = l => `<span class="lv l${l}" title="${LEVELS[l] || ''}"><i></i><i></i><i></i></span>`;
 
@@ -91,7 +102,7 @@ function openModal(html, opt) {
 function closeModalSilently() { if (S.mini) { S.mini.remove(); S.mini = null; } M.hidden = true; M.innerHTML = ''; modalOnClose = null; }
 function closeModal() { const c = modalOnClose; closeModalSilently(); if (c) c(); }
 M.addEventListener('mousedown', e => { if (e.target === M && !modalLock) closeModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!M.hidden && !modalLock) closeModal(); else if (S.pick) cancelPick(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!M.hidden && !modalLock) closeModal(); else if (S.pinCard) hidePinCard(); else if (S.pick) cancelPick(); } });
 function confirmDlg(title, text, yesLabel, fn) { openModal(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p><div class="mfoot"><button class="btn secondary" data-act="mclose">Cancelar</button><button class="btn danger" id="cfYes">${esc(yesLabel)}</button></div>`); $('#cfYes').onclick = () => { closeModal(); fn(); }; }
 
 /* ================= camada de dados ================= */
@@ -122,14 +133,15 @@ function seedDemo(b) {
   const st = b.store;
   const P = (id, name, roles, lat, lng, extra) => st.profiles.push(Object.assign({ id, name, roles, lat, lng, bio: '', lookingForGame: true, systems: {}, styles: [], avail: [] }, extra || {}));
   P('demo-me', 'Você (demo)', { n: true, p: true }, -23.56, -46.66, { bio: 'Narrador nas horas vagas, jogador sempre.', systems: { 'D&D 5e': 3, 'Call of Cthulhu': 2 }, styles: ['Roleplay', 'Investigação'], avail: ['5-n', '6-t', '6-n'] });
-  P('u-marina', 'Marina Duarte', { n: true, p: true }, -23.53, -46.64, { bio: 'Mestre de terror e mistério. Sessões curtas e tensas.', systems: { 'Call of Cthulhu': 3, 'Ordem Paranormal': 3 }, styles: ['Terror', 'Investigação'], avail: ['2-n', '4-n'] });
+  P('u-marina', 'Marina Duarte', { n: true, p: true }, -23.53, -46.64, { photoUrl: 'icon.svg', bio: 'Mestre de terror e mistério. Sessões curtas e tensas.', systems: { 'Call of Cthulhu': 3, 'Ordem Paranormal': 3 }, styles: ['Terror', 'Investigação'], avail: ['2-n', '4-n'] });
   P('u-caio', 'Caio Ferraz', { n: true, p: false }, -22.97, -43.18, { bio: 'Narro em um bar de Copacabana todo sábado.' });
   P('u-bia', 'Beatriz Lima', { n: true, p: true }, -19.93, -43.94, { bio: 'Gosto de campanhas longas e personagens com defeitos.', systems: { 'Tormenta20': 3, 'D&D 5e': 2 }, styles: ['Roleplay', 'Política e intriga'], avail: ['0-t', '6-t', '3-n'] });
   P('u-tomas', 'Tomás Reis', { n: false, p: true }, -23.59, -46.68, { bio: 'Comecei há dois meses e quero aprender de verdade.', systems: { 'D&D 5e': 1, 'Old Dragon': 1 }, styles: ['Hack and slash', 'Combate tático'], avail: ['1-n', '3-n', '5-n', '6-t'] });
   P('u-iris', 'Íris Campos', { n: false, p: true }, -25.44, -49.27, { bio: 'Jogo online quando a agenda deixa.', systems: { 'Pathfinder 2e': 2, 'Daggerheart': 1 }, styles: ['Exploração', 'Narrativo e leve'], avail: ['2-n', '6-n'] });
   P('u-leo', 'Leonardo Cunha', { n: false, p: true }, -23.6, -46.67, { bio: 'Veterano de Vampiro, aberto a novidades.', systems: { 'Vampiro: A Máscara': 3, 'Blades in the Dark': 2 }, styles: ['Roleplay', 'Política e intriga'], avail: ['4-n', '5-n'] });
   const T = (id, owner, t) => st.mesas.push(Object.assign({ id, owner, createdAt: now - D, open: true, styles: [], novice: false, desc: '', dur: 4 }, t));
-  T('m1', 'u-marina', { title: 'O Farol de Innsmouth', system: 'Call of Cthulhu', kind: 'rec', dows: [2], freq: 'w', time: '20:00', modality: 'presencial', place: 'Ludus Café', address: 'Rua dos Pinheiros, 500, Pinheiros, São Paulo', lat: -23.5667, lng: -46.6925, slots: 5, novice: true, styles: ['Terror', 'Investigação'], desc: 'Investigação em uma vila costeira onde as marés não fazem sentido. Ficha pronta na mesa, sem preparo prévio.' });
+  T('m1', 'u-marina', { title: 'O Farol de Innsmouth', system: 'Call of Cthulhu', kind: 'rec', dows: [2], freq: 'w', time: '20:00', modality: 'presencial', place: 'Ludus Café', address: 'Rua dos Pinheiros, 500, Pinheiros, São Paulo', lat: -23.5667, lng: -46.6925, slots: 5, novice: true, styles: ['Terror', 'Investigação'], coverUrl: 'cover.svg', addrParts: { cep: '05422-030', street: 'Rua dos Pinheiros', number: '500', district: 'Pinheiros', city: 'São Paulo', uf: 'SP' }, geoPrecision: 'numero', desc: 'Investigação em uma vila costeira onde as marés não fazem sentido. Ficha pronta na mesa, sem preparo prévio.' });
+  T('m7', 'u-bia', { title: 'Cinzas sobre Pinheiros', system: 'Tormenta20', kind: 'rec', dows: [4], freq: 'w', time: '19:00', modality: 'presencial', place: 'Ludus Café', address: 'Rua dos Pinheiros, 500, Pinheiros, São Paulo', addrParts: { cep: '05422-030', street: 'Rua dos Pinheiros', number: '500', district: 'Pinheiros', city: 'São Paulo', uf: 'SP' }, geoPrecision: 'numero', lat: -23.5667, lng: -46.6925, slots: 4, novice: true, styles: ['Roleplay'], desc: 'Mesmo café, outra aventura: quinta é dia de Tormenta20.' });
   T('m2', 'u-marina', { title: 'Cripta da Madrugada', system: 'Ordem Paranormal', kind: 'single', date: iso(4), time: '19:30', modality: 'online', platform: 'Discord e Foundry', slots: 4, styles: ['Terror', 'Combate tático'], desc: 'One-shot de terror para quem quer sobreviver até o amanhecer.' });
   T('m3', 'u-caio', { title: 'Rota dos Mercadores Perdidos', system: 'D&D 5e', kind: 'rec', dows: [6], freq: 'w', time: '15:00', modality: 'presencial', place: 'Bar Dado de Cobre', address: 'Av. Atlântica, 1000, Copacabana, Rio de Janeiro', lat: -22.9711, lng: -43.1862, slots: 6, novice: true, styles: ['Exploração', 'Roleplay'], desc: 'Campanha de mundo aberto, nível 3. Aceitamos novos aventureiros.' });
   T('m4', 'u-bia', { title: 'A Coroa de Cinzas', system: 'Tormenta20', kind: 'rec', dows: [0], freq: 'q', time: '14:00', modality: 'hibrido', place: 'Casa da Bia', address: 'Rua Pernambuco, 1000, Savassi, Belo Horizonte', lat: -19.9381, lng: -43.9345, platform: 'Discord', slots: 4, styles: ['Roleplay', 'Política e intriga'], desc: 'Intriga na corte de Valkaria. Quinzenal, mesa presencial com transmissão para quem não puder ir.' });
@@ -157,8 +169,9 @@ function initMap() {
   L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR }).addTo(map);
   cluster = L.markerClusterGroup({ maxClusterRadius: 46, showCoverageOnHover: false, iconCreateFunction: c => L.divIcon({ className: 'mk', html: `<div class="cluster">${c.getChildCount()}</div>`, iconSize: [42, 42] }) });
   map.addLayer(cluster);
-  map.on('click', e => { if (S.pick) { const cb = S.pick.cb; S.pick = null; endPickUI(); cb(e.latlng.lat, e.latlng.lng); } });
+  map.on('click', e => { hidePinCard(); if (S.pick) { const cb = S.pick.cb; S.pick = null; endPickUI(); cb(e.latlng.lat, e.latlng.lng); } });
   map.fitBounds([[-33.8, -73.5], [5.3, -34.8]]);
+  map.on('move zoom resize', positionPinCard);
 }
 function padding() {
   const sz = map.getSize();
@@ -172,17 +185,51 @@ function focusOn(lat, lng, z) {
   if (reduced()) map.setView(c, z, { animate: false }); else map.flyTo(c, z, { duration: .6 });
 }
 function pinList() { return filtered().filter(hasPlace); }
+function pinCardHTML(g) {
+  const rows = g.tables.map(t => { const left = seatsLeft(t);
+    return `<button class="pcrow" data-act="sel" data-k="${esc(t.id)}">${coverHTML(t, 'pc')}<span class="pcmain"><b>${esc(t.title)}</b><span>${esc(t.system)} · ${esc(whenText(t))}</span><span class="pcmeta">${left > 0 && t.open !== false ? `<span class="pill ok">${left} ${left === 1 ? 'vaga' : 'vagas'}</span>` : '<span class="pill warn">Lotada</span>'}<span>${esc(nameOf(t.owner))}</span></span></span></button>`; }).join('');
+  const head = g.tables.length > 1 ? `<div class="pchead">${ic('map-pin', 's14')}<b>${esc(g.tables[0].place || 'Mesmo endereço')}</b><span>${g.tables.length} aventuras aqui</span></div>` : '';
+  return head + rows;
+}
+function showPinCard(g) {
+  hidePinCard();
+  const el = document.createElement('div'); el.id = 'pincard'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Aventuras neste local'); el.innerHTML = pinCardHTML(g) + '<button class="pcclose" data-act="closepin" aria-label="Fechar">×</button>';
+  $('#stage').append(el); S.pinCard = { g, el };
+  el.addEventListener('mouseleave', () => { if (!mobile()) hidePinCard(); });
+  positionPinCard();
+}
+function positionPinCard() {
+  if (!S.pinCard || !map) return;
+  const pt = map.latLngToContainerPoint([S.pinCard.g.lat, S.pinCard.g.lng]);
+  const el = S.pinCard.el, w = el.offsetWidth || 300, h = el.offsetHeight || 160, sz = map.getSize();
+  let x = pt.x + 24, y = pt.y - h / 2;
+  if (x + w > sz.x - 12) x = pt.x - w - 24;
+  x = Math.max(12, x); y = Math.max(12, Math.min(y, sz.y - h - 12));
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+}
+function hidePinCard() { if (S.pinCard) { S.pinCard.el.remove(); S.pinCard = null; } }
 function syncMarkers() {
   if (!map) return; const seen = new Set();
-  for (const t of pinList()) {
-    seen.add(t.id); const left = seatsLeft(t), full = left <= 0 || t.open === false, fr = friendsIn(t).length > 0, sel = t.id === S.sel;
-    const sig = [t.modality, full, sel, fr, left, t.lat, t.lng].join('|'); let m = markers.get(t.id);
-    const icon = () => pinIcon((t.modality === 'hibrido' ? 'hib ' : '') + (full ? 'full ' : '') + (sel ? 'sel ' : '') + (fr ? 'fr' : ''), left);
-    if (!m) { m = L.marker([t.lat, t.lng], { icon: icon(), title: `${t.title} · ${t.system}`, alt: t.title }); m.on('click', () => selectTable(t.id)); markers.set(t.id, m); cluster.addLayer(m); m._sig = sig; }
-    else if (m._sig !== sig) { m._sig = sig; m.setLatLng([t.lat, t.lng]); m.setIcon(icon()); }
+  for (const g of groupByLocation(pinList())) {
+    seen.add(g.key);
+    const left = g.tables.reduce((sum, t) => sum + (t.open === false ? 0 : seatsLeft(t)), 0);
+    const full = left <= 0, fr = g.tables.some(t => friendsIn(t).length > 0), sel = g.tables.some(t => t.id === S.sel);
+    const label = g.tables.length > 1 ? g.tables.length : left;
+    const sig = [g.tables.map(t => [t.id, seatsLeft(t), t.open, t.title, t.system, t.time, (t.dows || []).join(''), t.date, t.place, t.coverUrl, nameOf(t.owner)].join(':')).join(','), full, sel, fr, g.lat, g.lng].join('|');
+    let m = markers.get(g.key);
+    const icon = () => pinIcon((full ? 'full ' : '') + (sel ? 'sel ' : '') + (fr ? 'fr' : ''), label);
+    if (!m) {
+      m = L.marker([g.lat, g.lng], { icon: icon(), title: g.tables.map(t => t.title).join(' · '), alt: g.tables[0].title });
+      m._g = g;
+      m.on('mouseover', () => { if (!mobile()) showPinCard(m._g); });
+      m.on('mouseout', () => { if (!mobile()) setTimeout(() => { if (S.pinCard && !S.pinCard.el.matches(':hover')) hidePinCard(); }, 250); });
+      m.on('click', () => { if (mobile() || m._g.tables.length > 1) showPinCard(m._g); else selectTable(m._g.tables[0].id); });
+      markers.set(g.key, m); cluster.addLayer(m); m._sig = sig;
+    } else { m._g = g; if (m._sig !== sig) { m._sig = sig; m.setLatLng([g.lat, g.lng]); m.setIcon(icon()); } }
     m.setZIndexOffset(sel ? 1000 : 0);
   }
   markers.forEach((m, id) => { if (!seen.has(id)) { cluster.removeLayer(m); markers.delete(id); } });
+  if (S.pinCard && !seen.has(S.pinCard.g.key)) hidePinCard(); else positionPinCard();
   const l = myLoc();
   if (l) { if (!meMarker) meMarker = L.marker([l.lat, l.lng], { icon: L.divIcon({ className: 'mk', html: '<div class="mepin"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: -500 }).addTo(map); else meMarker.setLatLng([l.lat, l.lng]); }
   else if (meMarker) { meMarker.remove(); meMarker = null; }
@@ -203,13 +250,40 @@ function renderBanner() {
 
 /* geocodificação (Nominatim, do OpenStreetMap) */
 let lastGeo = 0;
-async function geocode(q) {
+async function nominatim(path, params) {
   const wait = Math.max(0, 1100 - (Date.now() - lastGeo)); if (wait) await new Promise(r => setTimeout(r, wait)); lastGeo = Date.now();
-  const u = new URL('https://nominatim.openstreetmap.org/search');
-  u.search = new URLSearchParams({ format: 'jsonv2', q, limit: '5', 'accept-language': 'pt-BR' });
+  const u = new URL('https://nominatim.openstreetmap.org/' + path);
+  u.search = new URLSearchParams(Object.assign({ format: 'jsonv2', 'accept-language': 'pt-BR', addressdetails: '1' }, params));
   const r = await fetch(u, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error('geocode ' + r.status);
-  return (await r.json()).map(x => ({ label: x.display_name, lat: +x.lat, lng: +x.lon }));
+  return r.json();
+}
+async function geocodeStructured(parts) {
+  // Consulta montada dos campos com bairro + CEP: no Brasil isso acerta o
+  // trecho da rua bem melhor que a busca estruturada pura do Nominatim
+  // (testado: "Rua dos Pinheiros, 500, Pinheiros, São Paulo - SP, 05422-030").
+  const q = [[parts.street, parts.number].filter(Boolean).join(', '), parts.district,
+    [parts.city, parts.uf].filter(Boolean).join(' - '), parts.cep, 'Brasil'].filter(Boolean).join(', ');
+  let rows = await nominatim('search', { q, limit: '5', countrycodes: 'br' });
+  if (!rows.length && parts.street) {
+    rows = await nominatim('search', { street: (parts.number ? parts.number + ' ' : '') + parts.street, city: parts.city || '', country: 'Brasil', limit: '5' });
+  }
+  const cepDigits = String(parts.cep || '').replace(/\D/g, '');
+  const score = x => {
+    const a = x.address || {}; let n = 0;
+    if (cepDigits && String(a.postcode || '').replace(/\D/g, '') === cepDigits) n += 4;
+    if (parts.district && [a.suburb, a.neighbourhood, a.city_district].some(v => v && v.toLowerCase() === parts.district.toLowerCase())) n += 2;
+    if (a.house_number) n += 2;
+    if (parts.city && [a.city, a.town, a.village].some(v => v && v.toLowerCase() === parts.city.toLowerCase())) n += 1;
+    return n;
+  };
+  return rows.sort((a, b) => score(b) - score(a))
+    .map(x => ({ label: x.display_name, lat: +x.lat, lng: +x.lon, precision: precisionOf(x, parts), address: x.address || {} }));
+}
+async function reverseGeocode(lat, lng) {
+  const x = await nominatim('reverse', { lat: String(lat), lon: String(lng), zoom: '18' });
+  const a = x.address || {};
+  return { label: x.display_name || '', parts: { cep: a.postcode || '', street: a.road || '', number: a.house_number || '', district: a.suburb || a.neighbourhood || a.city_district || '', city: a.city || a.town || a.village || '', uf: (a['ISO3166-2-lvl4'] || '').replace('BR-', '') } };
 }
 async function geoLocate() { return new Promise(res => { try { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { timeout: 9000, maximumAge: 60000 }); } catch (e) { res(null); } }); }
 async function useMyLocation() {
@@ -267,8 +341,8 @@ function renderTabs() {
 function tcard(t) {
   const left = seatsLeft(t), full = left <= 0 || t.open === false, d = hasPlace(t) ? distOf(t.lat, t.lng) : null, fr = friendsIn(t);
   const icn = t.modality === 'online' ? 'globe' : t.modality === 'hibrido' ? 'split' : 'map-pin';
-  return `<button class="tcard" data-act="sel" data-k="${esc(t.id)}">
-    <span class="tico ${t.modality === 'online' ? 'on' : t.modality === 'hibrido' ? 'hib' : ''}">${ic(icn, 's20')}</span>
+  return `<button class="tcard has-cover" data-act="sel" data-k="${esc(t.id)}">
+    ${coverHTML(t, 'thumb')}
     <span class="tmain"><b>${esc(t.title)}</b><span class="tsub">${esc(t.system)} · ${esc(whenText(t))}</span>
     <span class="tmeta">${full ? `<span class="pill">${t.open === false ? 'Inscrições fechadas' : 'Lotada'}</span>` : `<span class="pill ok">${left} ${left === 1 ? 'vaga' : 'vagas'}</span>`}
       ${d != null ? `<span>${fmtKm(d)}</span>` : ''}
@@ -288,7 +362,8 @@ function renderList() {
   $('#pBody').innerHTML = h;
 }
 function selectTable(id) {
-  const t = getT(id); if (!t) return; S.sel = id;
+  const t = getT(id); if (!t) return; S.sel = id; hidePinCard();
+  try { const u = new URL(location.href); u.searchParams.set('mesa', id); history.replaceState(null, '', u); } catch (e) {}
   if (S.view !== 'map') go('map');
   if (mobile()) S.sheet = 'open';
   applySheet(); renderList(); syncMarkers();
@@ -314,6 +389,7 @@ function renderDetail() {
   const where = t.modality !== 'online' ? `<div>${ic('map-pin')}<span><b>${esc(t.place || 'Local da mesa')}</b>${t.address ? `<br><span class="muted">${esc(t.address)}</span>` : ''}${d != null ? `<br><span class="muted">${fmtKm(d)} de você</span>` : ''}${hasPlace(t) ? `<br><a href="https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">Como chegar</a>` : ''}</span></div>` : '';
   $('#pBody').innerHTML = `
     <button class="dback" data-act="back">${ic('chevron-left', 's20')}Voltar à lista</button>
+    ${coverHTML(t, 'hero')}
     <div class="stack" style="gap:10px"><div class="row wrap"><span class="pill acc">${esc(t.system)}</span><span class="pill teal">${modLabel[t.modality] || ''}</span>${statusPill}${t.novice ? `<span class="pill">Aceita iniciantes</span>` : ''}</div>
     <h2 class="dtitle">${esc(t.title)}</h2></div>
     <div class="meta">
@@ -327,7 +403,8 @@ function renderDetail() {
       ${fr.length ? `<p class="small" style="color:var(--ok);font-weight:600">${fr.map(u => esc(nameOf(u).split(' ')[0])).join(', ')} ${fr.length > 1 ? 'são seus amigos e estão' : 'é seu amigo e está'} nesta mesa.</p>` : ''}</div>
     ${(t.styles || []).length ? `<div class="sect"><h3>Estilo de jogo</h3><div class="tags">${t.styles.map(s => `<span class="tag">${esc(s)}</span>`).join('')}</div></div>` : ''}
     ${t.desc ? `<div class="sect"><h3>Sobre a aventura</h3><p style="white-space:pre-wrap;color:var(--ink2)">${esc(t.desc)}</p></div>` : ''}
-    ${cta}${manage}`;
+    ${cta}
+    <button class="btn secondary block" data-act="share" data-k="${esc(t.id)}">${ic('share-2')}Divulgar esta aventura</button>${manage}`;
 }
 function applySheet() { const p = $('#panel'); p.classList.toggle('peek', mobile() && S.sheet === 'peek' && !S.sel); if (S.view === 'map' && !S.pick) setTimeout(() => { renderBanner(); map && map.invalidateSize(); }, 260); }
 
@@ -354,20 +431,62 @@ function deleteTable(t) {
   });
 }
 
+
+/* ================= imagens (perfil e capa) ================= */
+// Recorta no centro para a proporção alvo, redimensiona e comprime em JPEG.
+async function processImage(file, tw, th) {
+  let bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(file); }
+  const scale = Math.max(tw / bmp.width, th / bmp.height);
+  const sw = Math.min(bmp.width, tw / scale), sh = Math.min(bmp.height, th / scale);
+  const cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, tw, th);
+  cx.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, tw, th);
+  const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.82));
+  return { blob, dataUrl: cv.toDataURL('image/jpeg', 0.82) };
+}
+const uploadErrMsg = e => /bucket|not found|404/i.test((e && (e.message || e.error || '')) + '')
+  ? 'O armazenamento de imagens ainda não foi ligado (falta a migration do bucket). Sua foto não foi enviada e o formulário continua aqui: salve sem foto ou tente depois.'
+  : 'Não consegui enviar a imagem agora. O formulário continua aqui; tente de novo.';
+async function uploadImage(kind, blob) {
+  if (S.demo) { // demo: fica local, sem backend
+    return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+  }
+  if (!B.uploadImage) throw new Error('bucket de imagens indisponível');
+  return B.uploadImage(kind, blob);
+}
+
 /* formulário de mesa */
-const blankDraft = () => ({ id: null, title: '', system: 'D&D 5e', systemOther: '', kind: 'rec', date: '', time: '20:00', dows: [5], dur: 4, freq: 'w', modality: 'presencial', place: '', address: '', addrLabel: '', lat: null, lng: null, platform: '', slots: 4, novice: false, styles: [], desc: '', open: true });
+const blankDraft = () => ({ id: null, title: '', system: 'D&D 5e', systemOther: '', kind: 'rec', date: '', time: '20:00', dows: [5], dur: 4, freq: 'w', modality: 'presencial', place: '', address: '', addrLabel: '', addrParts: { cep: '', street: '', number: '', district: '', city: '', uf: '' }, geoPrecision: '', addrConfirmed: false, lat: null, lng: null, platform: '', slots: 4, novice: false, styles: [], desc: '', open: true, coverUrl: '' });
 function openTableForm(t) {
   if (!me()) return;
-  if (t) { const d = Object.assign(blankDraft(), clone(t)); if (!t.dows) d.dows = t.dow != null ? [+t.dow] : [5]; d.dur = t.dur || 4; if (!SYSTEMS.includes(d.system)) { d.systemOther = d.system; d.system = 'Outro'; } S.draft = d; }
-  else if (!S.draft) S.draft = blankDraft();
-  S.geoRes = []; renderTableForm();
+  if (t) {
+    const d = Object.assign(blankDraft(), clone(t));
+    d.addrParts = Object.assign(blankDraft().addrParts, t.addrParts || {});
+    if (!t.dows) d.dows = t.dow != null ? [+t.dow] : [5];
+    d.dur = t.dur || 4;
+    if (!SYSTEMS.includes(d.system)) { d.systemOther = d.system; d.system = 'Outro'; }
+    d.addrConfirmed = d.lat != null; // aventura antiga: pin existente vale, sem perder lat/lng
+    S.draft = d;
+  } else if (!S.draft) S.draft = blankDraft();
+  S.geoRes = []; S.geoSuggest = null; renderTableForm();
+}
+const addrTextOf = p => [[p.street, p.number].filter(Boolean).join(', '), p.district, [p.city, p.uf].filter(Boolean).join('/')].filter(Boolean).join(', ');
+function coverFieldHTML(d) {
+  const src = d.coverPreview || d.coverUrl;
+  return `<div class="field"><span class="lbl">Foto da aventura</span>
+   <div class="imgpick">${src ? `<img src="${esc(src)}" alt="Prévia da capa">` : `<span class="imgempty">${ic('image', 's24')}<span>Sem foto: aparece uma capa padrão do sistema</span></span>`}
+   <span class="row wrap"><label class="btn secondary sm">${ic('camera', 's14')}${src ? 'Trocar foto' : 'Escolher foto'}<input type="file" id="tf-cover" accept="image/*" class="vh"></label>
+   ${src ? `<button type="button" class="btn ghost sm" data-act="coverrm">Remover</button>` : ''}</span></div>
+   <span class="hint">A foto é recortada em 16:9 e comprimida aqui no aparelho antes de enviar.</span></div>`;
 }
 function renderTableForm(keep) {
   const d = S.draft; const pres = d.modality !== 'online', onl = d.modality !== 'presencial';
+  const ap = d.addrParts;
   const seg = (name, opts, val) => `<div class="seg" role="group">${opts.map(o => `<button type="button" data-act="dseg" data-n="${name}" data-v="${o[0]}" aria-pressed="${String(val) === String(o[0])}">${o[1]}</button>`).join('')}</div>`;
   openModal(`
    <h2>${d.id ? 'Editar mesa' : 'Inscrever uma mesa'}</h2>
    <div class="field"><label for="tf-title">Nome da aventura</label><input class="inp" id="tf-title" maxlength="80" value="${esc(d.title)}" placeholder="Ex.: A Cripta do Rei Esquecido" autofocus></div>
+   ${coverFieldHTML(d)}
    <div class="grid2"><div class="field"><label for="tf-system">Sistema</label><select class="inp" id="tf-system">${SYSTEMS.map(s => `<option ${d.system === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
    <div class="field"><label for="tf-slots">Vagas para jogadores</label><input class="inp" id="tf-slots" type="number" min="1" max="12" value="${d.slots}"></div></div>
    ${d.system === 'Outro' ? `<div class="field"><label for="tf-sysother">Qual sistema?</label><input class="inp" id="tf-sysother" maxlength="40" value="${esc(d.systemOther)}"></div>` : ''}
@@ -379,52 +498,126 @@ function renderTableForm(keep) {
    <div class="field" style="max-width:260px"><label for="tf-dur">Duração de cada sessão</label><select class="inp" id="tf-dur">${[2, 3, 4, 5, 6, 8].map(h => `<option value="${h}" ${+d.dur === h ? 'selected' : ''}>${h} horas</option>`).join('')}</select></div>
    <div class="field"><span class="lbl">Modalidade</span>${seg('modality', [['presencial', 'Presencial'], ['online', 'Online'], ['hibrido', 'Híbrido']], d.modality)}</div>
    ${pres ? `<div class="field"><label for="tf-place">Nome do local</label><input class="inp" id="tf-place" maxlength="90" value="${esc(d.place)}" placeholder="Ex.: Ludus Café, Loja Guilda do Dado, casa do Thiago"></div>
-   <div class="field"><label for="tf-addr">Endereço</label><div class="addr"><input class="inp" id="tf-addr" maxlength="160" value="${esc(d.address)}" placeholder="Rua, número, bairro e cidade" autocomplete="street-address"><button type="button" class="btn secondary" id="geoBtn" data-act="geo">${ic('search', 's14')}Localizar</button></div>
-     <span class="hint">Se a mesa é na casa de alguém, use um ponto de encontro público ou só o bairro. O endereço aparece para todos os usuários.</span></div>
+   <div class="grid2">
+     <div class="field"><label for="tf-cep">CEP</label><input class="inp" id="tf-cep" maxlength="9" inputmode="numeric" value="${esc(ap.cep)}" placeholder="00000-000" autocomplete="postal-code"><span class="hint">Preenche rua, bairro e cidade.</span></div>
+     <div class="field"><label for="tf-number">Número</label><input class="inp" id="tf-number" maxlength="12" value="${esc(ap.number)}" placeholder="500"></div>
+   </div>
+   <div class="field"><label for="tf-street">Rua / avenida</label><input class="inp" id="tf-street" maxlength="120" value="${esc(ap.street)}" placeholder="Rua dos Pinheiros" autocomplete="street-address"></div>
+   <div class="grid2">
+     <div class="field"><label for="tf-district">Bairro</label><input class="inp" id="tf-district" maxlength="80" value="${esc(ap.district)}" placeholder="Pinheiros"></div>
+     <div class="field"><label for="tf-city">Cidade / UF</label><div class="row" style="gap:8px"><input class="inp sp" id="tf-city" maxlength="80" value="${esc(ap.city)}" placeholder="São Paulo"><input class="inp" id="tf-uf" maxlength="2" style="width:72px;text-transform:uppercase" value="${esc(ap.uf)}" placeholder="SP"></div></div>
+   </div>
+   ${!ap.street && d.address ? `<p class="hint">Endereço antigo guardado: “${esc(d.address)}”. Preencha os campos acima para melhorar a precisão; o pin atual não se perde.</p>` : ''}
+   <div class="row wrap"><button type="button" class="btn secondary" id="geoBtn" data-act="geo">${ic('search', 's14')}Localizar endereço</button>
+   <span class="hint">Se a mesa é na casa de alguém, use um ponto de encontro público ou só o bairro. O endereço aparece para usuários logados.</span></div>
    <div class="ares" id="ares">${geoResHTML()}</div>
    <div class="field"><div id="mini" aria-label="Mapa para conferir e ajustar o local"></div>
-     <div class="row wrap"><span class="hint sp" id="astat">${astatText()}</span><button type="button" class="btn ghost sm" data-act="gpsT">${ic('navigation', 's14')}Usar onde estou</button></div></div>` : ''}
+     <div class="row wrap"><span class="hint sp" id="astat">${astatText()}</span>
+     ${d.lat != null && !d.addrConfirmed ? `<button type="button" class="btn primary sm" data-act="addrconfirm">${ic('check', 's14')}Confirmar este local</button>` : ''}
+     <button type="button" class="btn ghost sm" data-act="gpsT">${ic('navigation', 's14')}Usar onde estou</button></div>
+     <div id="geosuggest">${geoSuggestHTML()}</div></div>` : ''}
    ${onl ? `<div class="field"><label for="tf-plat">Plataforma</label><input class="inp" id="tf-plat" maxlength="60" value="${esc(d.platform)}" placeholder="Discord, Roll20, Foundry, Meet..."></div>` : ''}
    <div class="field"><span class="lbl">Estilo de jogo</span><div class="tags">${STYLES.map(s => `<button type="button" class="chip" aria-pressed="${d.styles.includes(s)}" data-act="dstyle" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>
    <button type="button" class="switch" data-act="dnovice" aria-pressed="${d.novice}"><span class="tr"></span><span><b>Aceita iniciantes</b><br><span class="small muted">Quem nunca jogou também pode pedir vaga.</span></span></button>
    <div class="field"><label for="tf-desc">Sobre a aventura</label><textarea class="inp" id="tf-desc" maxlength="600" placeholder="Tom, ambientação, o que os jogadores precisam levar...">${esc(d.desc)}</textarea></div>
-   <div class="mfoot"><button class="btn secondary" data-act="mclose">Cancelar</button><button class="btn primary" data-act="saveT">${d.id ? 'Salvar alterações' : 'Inscrever mesa'}</button></div>`, { keepScroll: keep, onClose: () => { S.draft = null; } });
+   <div class="mfoot"><button class="btn secondary" data-act="mclose">Cancelar</button><button class="btn primary" data-act="saveT">${d.id ? 'Salvar alterações' : 'Inscrever mesa'}</button></div>`, { keepScroll: keep });
   if (pres) initMini();
+  const cepEl = $('#tf-cep');
+  if (cepEl) cepEl.addEventListener('blur', () => fillFromCep(cepEl.value));
+  ['tf-cep','tf-street','tf-number','tf-district','tf-city','tf-uf'].forEach(id => {
+    const el = $('#' + id); if (!el) return;
+    el.addEventListener('input', () => { readDraft(); if (d.addrConfirmed || S.geoRes.length) { d.addrConfirmed = false; S.geoRes = []; refreshAddrUI(); const b = document.querySelector('[data-act="addrconfirm"]'); if (!b && d.lat != null) renderTableForm(true); } });
+  });
+  const coverEl = $('#tf-cover');
+  if (coverEl) coverEl.addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const img = await processImage(f, 1280, 720); readDraft(); d.coverBlob = img.blob; d.coverPreview = img.dataUrl; renderTableForm(true); }
+    catch (err) { toast('Não consegui ler essa imagem. Tente outra.', 'bad'); }
+  });
 }
-const astatText = () => { const d = S.draft; return d.lat != null ? `${ic('circle-check', 's14')} Local marcado${d.addrLabel ? ': ' + esc(d.addrLabel.length > 90 ? d.addrLabel.slice(0, 90) + '…' : d.addrLabel) : '. Arraste o marcador para ajustar.'}` : 'Digite o endereço e toque em Localizar, ou toque no mapa para marcar.'; };
-function geoResHTML() { return S.geoRes.map((r, i) => `<button type="button" data-act="geopick" data-i="${i}" aria-pressed="${S.draft && S.draft.lat === r.lat && S.draft.lng === r.lng}">${ic('map-pin', 's14')}<span>${esc(r.label)}</span></button>`).join(''); }
+async function fillFromCep(raw) {
+  const cep = String(raw || '').replace(/\D/g, '');
+  if (cep.length !== 8 || !S.draft) return;
+  try {
+    const r = await fetch('https://viacep.com.br/ws/' + cep + '/json/');
+    const j = await r.json();
+    if (j.erro) { toast('CEP não encontrado. Confira ou preencha à mão.', 'bad'); return; }
+    readDraft(); const ap = S.draft.addrParts;
+    ap.cep = j.cep || raw;
+    if (j.logradouro) ap.street = j.logradouro;
+    if (j.bairro) ap.district = j.bairro;
+    if (j.localidade) ap.city = j.localidade;
+    if (j.uf) ap.uf = j.uf;
+    S.draft.addrConfirmed = false; S.geoRes = [];
+    renderTableForm(true);
+    const num = $('#tf-number'); if (num && !num.value) num.focus();
+  } catch (e) { /* ViaCEP fora do ar: preenchimento manual segue */ }
+}
+const astatText = () => {
+  const d = S.draft;
+  if (d.lat == null) return 'Preencha o endereço e toque em Localizar, ou toque no mapa para marcar o pin.';
+  const prec = d.geoPrecision ? ` Precisão: ${PRECISION_LABEL[d.geoPrecision] || d.geoPrecision}.` : '';
+  if (!d.addrConfirmed) return `${ic('triangle-alert', 's14')} Confira o pin no mapa (arraste até a porta, se precisar) e toque em “Confirmar este local”.${prec}`;
+  return `${ic('circle-check', 's14')} Local confirmado.${prec} Arraste o pin para ajustar.`;
+};
+function geoResHTML() {
+  if (!S.geoRes.length) return '';
+  return `<span class="lbl">Resultados — escolha o certo (nada é aceito sozinho)</span>` + S.geoRes.map((r, i) =>
+    `<button type="button" data-act="geopick" data-i="${i}" aria-pressed="${S.draft && S.draft.lat === r.lat && S.draft.lng === r.lng}">${ic('map-pin', 's14')}<span class="sp">${esc(r.label)}</span><span class="pill ${r.precision === 'numero' ? 'ok' : r.precision === 'rua' ? '' : 'warn'}">${PRECISION_LABEL[r.precision]}</span></button>`).join('');
+}
+function geoSuggestHTML() {
+  if (!S.geoSuggest) return '';
+  return `<div class="card row wrap" style="padding:10px 12px"><span class="small sp">Pelo pin, o endereço parece ser: <b>${esc(addrTextOf(S.geoSuggest.parts) || S.geoSuggest.label)}</b>. Usar esses dados? O que você digitou só muda se aceitar.</span><button type="button" class="btn sm secondary" data-act="geoapply">Usar</button><button type="button" class="btn sm ghost" data-act="geodismiss">Manter o meu</button></div>`;
+}
+function refreshAddrUI() {
+  const a = $('#astat'); if (a) a.innerHTML = astatText();
+  const ar = $('#ares'); if (ar) ar.innerHTML = geoResHTML();
+  const gs = $('#geosuggest'); if (gs) gs.innerHTML = geoSuggestHTML();
+}
 function initMini() {
   const el = $('#mini'); if (!el || typeof L === 'undefined') return; const d = S.draft; const has = d.lat != null; const ml = myLoc();
-  const m = L.map(el, { attributionControl: false }).setView(has ? [d.lat, d.lng] : ml ? [ml.lat, ml.lng] : [-14.2, -51.9], has ? 17 : ml ? 13 : 4);
+  const m = L.map(el, { attributionControl: false }).setView(has ? [d.lat, d.lng] : ml ? [ml.lat, ml.lng] : [-14.2, -51.9], has ? 18 : ml ? 13 : 4);
   L.tileLayer(TILES, { maxZoom: 19 }).addTo(m); L.control.attribution({ prefix: false }).addAttribution(ATTR).addTo(m);
   let mk = null;
-  const setMk = (la, lo) => { if (!mk) { mk = L.marker([la, lo], { draggable: true, icon: pinIcon('', '') }).addTo(m); mk.on('dragend', () => { const p = mk.getLatLng(); d.lat = p.lat; d.lng = p.lng; d.addrLabel = ''; $('#astat').innerHTML = astatText(); }); } else mk.setLatLng([la, lo]); };
+  const moved = (la, lo) => {
+    d.lat = la; d.lng = lo; d.geoPrecision = 'manual'; d.addrConfirmed = true; d.addrLabel = '';
+    refreshAddrUI();
+    reverseGeocode(la, lo).then(r => { S.geoSuggest = r; refreshAddrUI(); }).catch(() => {});
+  };
+  const setMk = (la, lo) => { if (!mk) { mk = L.marker([la, lo], { draggable: true, icon: pinIcon('', '') }).addTo(m); mk.on('dragend', () => { const p = mk.getLatLng(); moved(p.lat, p.lng); }); } else mk.setLatLng([la, lo]); };
   if (has) setMk(d.lat, d.lng);
-  m.on('click', e => { d.lat = e.latlng.lat; d.lng = e.latlng.lng; d.addrLabel = ''; setMk(d.lat, d.lng); $('#astat').innerHTML = astatText(); });
-  S.mini = m; S.miniSet = (la, lo, z) => { if (S.mini !== m) return; setMk(la, lo); m.setView([la, lo], z || 17, { animate: false }); };
+  m.on('click', e => { setMk(e.latlng.lat, e.latlng.lng); moved(e.latlng.lat, e.latlng.lng); });
+  S.mini = m; S.miniSet = (la, lo, z) => { if (S.mini !== m) return; setMk(la, lo); m.setView([la, lo], z || 18, { animate: false }); };
   setTimeout(() => { if (S.mini === m) m.invalidateSize(); }, 60);
 }
 function readDraft() {
   const d = S.draft; if (!d) return; const g = id => { const e = $('#' + id); return e ? e.value : null; }; let v;
   if ((v = g('tf-title')) != null) d.title = v; if ((v = g('tf-system')) != null) d.system = v; if ((v = g('tf-sysother')) != null) d.systemOther = v;
   if ((v = g('tf-slots')) != null) d.slots = clamp(parseInt(v, 10) || 1, 1, 12); if ((v = g('tf-date')) != null) d.date = v; if ((v = g('tf-time')) != null) d.time = v;
-  if ((v = g('tf-dur')) != null) d.dur = +v; if ((v = g('tf-place')) != null) d.place = v; if ((v = g('tf-addr')) != null) d.address = v;
+  if ((v = g('tf-dur')) != null) d.dur = +v; if ((v = g('tf-place')) != null) d.place = v;
+  const ap = d.addrParts;
+  if ((v = g('tf-cep')) != null) ap.cep = v.trim(); if ((v = g('tf-street')) != null) ap.street = v.trim();
+  if ((v = g('tf-number')) != null) ap.number = v.trim(); if ((v = g('tf-district')) != null) ap.district = v.trim();
+  if ((v = g('tf-city')) != null) ap.city = v.trim(); if ((v = g('tf-uf')) != null) ap.uf = v.trim().toUpperCase();
   if ((v = g('tf-plat')) != null) d.platform = v; if ((v = g('tf-desc')) != null) d.desc = v;
 }
 async function doGeocode() {
-  readDraft(); const d = S.draft; const q = d.address.trim();
-  if (q.length < 5) { toast('Digite o endereço com rua, número e cidade.', 'bad'); return; }
+  readDraft(); const d = S.draft; const ap = d.addrParts;
+  if (!ap.street && !ap.cep && !ap.city) { toast('Preencha pelo menos rua e cidade (ou o CEP).', 'bad'); return; }
   const btn = $('#geoBtn'); btn.disabled = true; btn.innerHTML = `${ic('loader-circle', 's14 spin')}Buscando`;
   try {
-    S.geoRes = await geocode(q);
-    if (!S.geoRes.length) { $('#ares').innerHTML = `<p class="hint" style="color:var(--bad)">Não encontrei esse endereço. Confira a grafia, inclua a cidade, ou toque no mapa para marcar o local.</p>`; }
-    else { $('#ares').innerHTML = geoResHTML(); pickGeo(0); }
-  } catch (e) { console.error(e); $('#ares').innerHTML = `<p class="hint" style="color:var(--bad)">A busca de endereço não respondeu agora. Tente de novo em instantes ou toque no mapa para marcar o local.</p>`; }
-  btn.disabled = false; btn.innerHTML = `${ic('search', 's14')}Localizar`;
+    S.geoRes = await geocodeStructured(ap);
+    if (!S.geoRes.length) $('#ares').innerHTML = `<p class="hint" style="color:var(--bad)">Não encontrei esse endereço. Confira rua, número e cidade, ou toque no mapa para marcar o pin à mão.</p>`;
+    else { $('#ares').innerHTML = geoResHTML(); toast('Escolha o resultado certo na lista.'); }
+  } catch (e) { console.error(e); $('#ares').innerHTML = `<p class="hint" style="color:var(--bad)">A busca de endereço não respondeu agora. Tente de novo em instantes ou toque no mapa para marcar o pin.</p>`; }
+  btn.disabled = false; btn.innerHTML = `${ic('search', 's14')}Localizar endereço`;
 }
 function pickGeo(i) {
-  const r = S.geoRes[i]; if (!r) return; const d = S.draft; d.lat = r.lat; d.lng = r.lng; d.addrLabel = r.label;
-  if (S.miniSet) S.miniSet(r.lat, r.lng, 17); $('#astat').innerHTML = astatText(); $('#ares').innerHTML = geoResHTML();
+  const r = S.geoRes[i]; if (!r) return; readDraft(); const d = S.draft;
+  d.lat = r.lat; d.lng = r.lng; d.addrLabel = r.label; d.geoPrecision = r.precision; d.addrConfirmed = false;
+  if (S.miniSet) S.miniSet(r.lat, r.lng, 18);
+  renderTableForm(true);
+  toast(r.precision === 'numero' ? 'Confira o pin e confirme o local.' : 'Atenção: sem número exato. Arraste o pin até a porta e confirme.');
 }
 function toMin(t) { const m = /^(\d+):(\d+)/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
 function daysOf(t) { return t.kind === 'rec' ? (t.dows && t.dows.length ? t.dows : t.dow != null ? [t.dow] : []).map(Number) : (t.date ? [new Date(t.date + 'T12:00').getDay()] : []); }
@@ -437,7 +630,11 @@ function conflicts(item, selfId) {
     const d2 = daysOf(t); return daysOf(item).some(x => d2.includes(x));
   });
 }
-function saveDraft(force) {
+async function saveDraft(forceDay, forceTime) {
+  if (S.saving) return; S.saving = true;
+  try { await saveDraftInner(forceDay, forceTime); } finally { S.saving = false; }
+}
+async function saveDraftInner(forceDay, forceTime) {
   readDraft(); const d = S.draft; const sys = d.system === 'Outro' ? d.systemOther.trim() : d.system;
   const err = m => { toast(m, 'bad'); };
   if (d.title.trim().length < 3) return err('Dê um nome à aventura (mínimo 3 letras).');
@@ -445,22 +642,143 @@ function saveDraft(force) {
   if (d.kind === 'single' && !d.date) return err('Escolha a data da sessão.');
   if (d.kind === 'rec' && !d.dows.length) return err('Escolha pelo menos um dia da semana.');
   if (!d.time) return err('Informe o horário.');
-  if (d.modality !== 'online' && d.lat == null) return err('Digite o endereço e toque em Localizar, ou marque o ponto no mapa.');
+  if (d.modality !== 'online' && !d.address && (!d.addrParts.city || (!d.addrParts.street && !d.addrParts.district))) return err('Preencha rua (ou bairro) e cidade do endereço.');
+  if (d.modality !== 'online' && d.lat == null) return err('Localize o endereço e escolha o resultado, ou marque o pin no mapa.');
+  if (d.modality !== 'online' && !d.addrConfirmed) return err('Confira o pin no mapa e toque em “Confirmar este local” antes de salvar.');
   const id = d.id || ('t' + uid8()); const old = d.id ? (S.mesas[d.id] || {}) : {};
-  const item = { owner: S.uid, title: d.title.trim(), system: sys, kind: d.kind, date: d.kind === 'single' ? d.date : null, time: d.time || '', dows: d.kind === 'rec' ? d.dows.slice().sort((a, b) => a - b) : null, dur: +d.dur || 4, freq: d.kind === 'rec' ? d.freq : null, modality: d.modality, place: d.modality !== 'online' ? d.place.trim() : '', address: d.modality !== 'online' ? d.address.trim() : '', addrLabel: d.modality !== 'online' ? (d.addrLabel || '') : '', lat: d.modality !== 'online' ? d.lat : null, lng: d.modality !== 'online' ? d.lng : null, platform: d.modality !== 'presencial' ? d.platform.trim() : '', slots: d.slots, novice: !!d.novice, styles: d.styles.slice(), desc: d.desc.trim(), open: d.open !== false, createdAt: old.createdAt || Date.now(), updatedAt: Date.now() };
-  if (!force) {
+  const ap = d.addrParts;
+  const item = { owner: S.uid, title: d.title.trim(), system: sys, kind: d.kind, date: d.kind === 'single' ? d.date : null, time: d.time || '', dows: d.kind === 'rec' ? d.dows.slice().sort((a, b) => a - b) : null, dur: +d.dur || 4, freq: d.kind === 'rec' ? d.freq : null, modality: d.modality, place: d.modality !== 'online' ? d.place.trim() : '', address: d.modality !== 'online' ? (addrTextOf(ap) || d.address || '') : '', addrParts: d.modality !== 'online' ? Object.assign({}, ap) : null, geoPrecision: d.modality !== 'online' ? (d.geoPrecision || '') : '', addrLabel: d.modality !== 'online' ? (d.addrLabel || '') : '', lat: d.modality !== 'online' ? d.lat : null, lng: d.modality !== 'online' ? d.lng : null, platform: d.modality !== 'presencial' ? d.platform.trim() : '', slots: d.slots, novice: !!d.novice, styles: d.styles.slice(), desc: d.desc.trim(), open: d.open !== false, coverUrl: d.coverUrl || '', createdAt: old.createdAt || Date.now(), updatedAt: Date.now() };
+  // mesmo endereço, mesmo dia: bloqueia (quinzenal/mensal só avisa)
+  const dc = dayConflicts(item, allTables().filter(isActive), d.id);
+  if (dc.block.length) {
+    openModal(`<div class="row" style="gap:12px;align-items:flex-start"><span class="tico" style="background:var(--bad-soft);color:var(--bad)">${ic('triangle-alert', 's20')}</span><div><h2>Esse dia já tem aventura neste endereço</h2><p class="muted" style="margin-top:6px">No mesmo local, cada dia comporta uma aventura:</p></div></div>
+    <div class="stack" style="gap:8px">${dc.block.map(x => `<div class="req"><div class="sp"><b>${esc(x.t.title)}</b><div class="small muted">${x.days.map(n => DAYS_LONG[n]).join(', ')} · narra ${esc(nameOf(x.t.owner))} · ${esc(whenText(x.t))}</div></div></div>`).join('')}</div>
+    <p class="muted small">Escolha outro dia da semana ou outro endereço. Dias diferentes no mesmo local são bem-vindos: elas dividem o mesmo pin no mapa.</p>
+    <div class="mfoot"><button class="btn primary" data-act="backform">Voltar e ajustar</button></div>`, { onClose: () => renderTableForm(true) });
+    return;
+  }
+  if (!forceDay && dc.warn.length) {
+    openModal(`<div class="row" style="gap:12px;align-items:flex-start"><span class="tico" style="background:var(--warn-soft);color:var(--warn)">${ic('triangle-alert', 's20')}</span><div><h2>Pode chocar neste endereço</h2><p class="muted" style="margin-top:6px">Já existe aventura neste local no mesmo dia da semana, mas quinzenal/mensal pode alternar:</p></div></div>
+    <div class="stack" style="gap:8px">${dc.warn.map(x => `<div class="req"><div class="sp"><b>${esc(x.t.title)}</b><div class="small muted">${x.days.map(n => DAYS_LONG[n]).join(', ')} · ${esc(whenText(x.t))}</div></div></div>`).join('')}</div>
+    <p class="muted small">Se as semanas não baterem, pode salvar. Combine com o outro narrador para não colidir na porta.</p>
+    <div class="mfoot"><button class="btn secondary" data-act="backform">Voltar e ajustar</button><button class="btn primary" data-act="forcesave-day">Salvar assim mesmo</button></div>`, { onClose: () => renderTableForm(true) });
+    return;
+  }
+  if (!forceTime) {
     const c = conflicts(item, d.id);
     if (c.length) {
       openModal(`<div class="row" style="gap:12px;align-items:flex-start"><span class="tico" style="background:var(--warn-soft);color:var(--warn)">${ic('triangle-alert', 's20')}</span><div><h2>Horário repetido</h2><p class="muted" style="margin-top:6px">Você já tem ${c.length > 1 ? 'mesas' : 'uma mesa'} no mesmo dia e horário:</p></div></div>
       <div class="stack" style="gap:8px">${c.map(t => `<div class="req"><div class="sp"><b>${esc(t.title)}</b><div class="small muted">${esc(whenText(t))} · ${t.dur || 4} h</div></div></div>`).join('')}</div>
       <p class="muted small">Você pode salvar assim mesmo, por exemplo se as mesas alternam de semana, ou voltar e mudar o horário.</p>
-      <div class="mfoot"><button class="btn secondary" data-act="backform">Voltar e ajustar</button><button class="btn primary" data-act="forcesave">Salvar assim mesmo</button></div>`);
+      <div class="mfoot"><button class="btn secondary" data-act="backform">Voltar e ajustar</button><button class="btn primary" data-act="forcesave-time">Salvar assim mesmo</button></div>`, { onClose: () => renderTableForm(true) });
       return;
     }
   }
+  // foto nova: envia antes de salvar; se o armazenamento falhar, o formulário fica
+  if (d.coverBlob) {
+    try { item.coverUrl = await uploadImage('aventura', d.coverBlob); }
+    catch (e) { console.error(e); toast(uploadErrMsg(e), 'bad'); return; }
+  }
   const wasNew = !d.id; const p = me();
   if (!(p.roles || {}).n) { const np = clone(p); delete np.id; np.roles = Object.assign({}, np.roles, { n: true }); put('profiles', S.uid, np); }
-  put('mesas', id, item).then(ok => { if (!ok) return; S.draft = null; closeModalSilently(); toast(wasNew ? 'Mesa inscrita. Já aparece no mapa.' : 'Mesa atualizada.'); go('map'); setTimeout(() => selectTable(id), 120); });
+  put('mesas', id, item).then(ok => { if (!ok) return; if (old.coverUrl && old.coverUrl !== item.coverUrl && B.removeImage) B.removeImage(old.coverUrl).catch(() => {}); S.draft = null; closeModalSilently(); toast(wasNew ? 'Mesa inscrita. Já aparece no mapa.' : 'Mesa atualizada.'); go('map'); setTimeout(() => selectTable(id), 120); });
+}
+
+/* ================= divulgar ================= */
+const shareState = { t: null, blob: null, url: null };
+function shareLink(t) { const u = new URL(location.origin + location.pathname); if (S.demo) u.searchParams.set('demo', '1'); return mesaLink(u.toString(), t.id); }
+function captionOf(t) { return shareCaption(t, { when: whenText(t), seats: t.open === false ? 0 : seatsLeft(t), placeLine: t.modality === 'online' ? 'Online · ' + (t.platform || 'plataforma a combinar') : placeLine(t), link: shareLink(t) }); }
+async function openShare(t) {
+  shareState.t = t; shareState.blob = null;
+  const link = shareLink(t), cap = captionOf(t), enc = encodeURIComponent;
+  openModal(`<h2>Divulgar “${esc(t.title)}”</h2>
+   <p class="muted">Card pronto para postar (1080×1350, formato que funciona no feed e nos stories) com foto, descrição curta e link direto para esta aventura na Bússola de Aventuras.</p>
+   <div class="shareprev" id="sharePrev"><span class="muted small">Gerando o card…</span></div>
+   <div class="field"><label for="shareCap">Legenda pronta</label><textarea class="inp" id="shareCap" rows="7" readonly>${esc(cap)}</textarea></div>
+   <div class="sharegrid">
+     <button class="btn primary" data-act="sharenative">${ic('share-2', 's14')}Compartilhar</button>
+     <button class="btn secondary" data-act="sharedl">${ic('download', 's14')}Baixar imagem</button>
+     <button class="btn secondary" data-act="sharecopy">${ic('copy', 's14')}Copiar legenda</button>
+     <a class="btn secondary" target="_blank" rel="noopener" href="https://wa.me/?text=${enc(cap)}">WhatsApp</a>
+     <a class="btn secondary" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${enc(link)}&quote=${enc(cap)}">Facebook</a>
+     <a class="btn secondary" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${enc(cap)}">X</a>
+     <a class="btn secondary" target="_blank" rel="noopener" href="https://t.me/share/url?url=${enc(link)}&text=${enc(cap)}">Telegram</a>
+     <button class="btn secondary" data-act="shareinsta">Instagram</button>
+   </div>
+   <p class="hint">Instagram não aceita postagem pela web: o botão baixa a imagem e copia a legenda para você colar no app.</p>
+   <div class="mfoot"><button class="btn secondary" data-act="mclose">Fechar</button></div>`);
+  try {
+    shareState.blob = await drawShareCard(t);
+    if (shareState.url) URL.revokeObjectURL(shareState.url);
+    shareState.url = URL.createObjectURL(shareState.blob);
+    const prev = $('#sharePrev'); if (prev) prev.innerHTML = `<img src="${shareState.url}" alt="Card de divulgação de ${esc(t.title)}">`;
+  } catch (e) { console.error(e); const prev = $('#sharePrev'); if (prev) prev.innerHTML = '<span class="muted small">Não consegui gerar a imagem agora; a legenda e os atalhos funcionam.</span>'; }
+}
+function wrapText(ctx, text, x, y, maxW, lh, maxLines) {
+  const words = String(text || '').split(/\s+/).filter(Boolean); let line = '', lines = 0;
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; lines++; if (lines >= maxLines) return y; line = w; }
+    else line = test;
+  }
+  if (line && lines < maxLines) { ctx.fillText(line, x, y); y += lh; }
+  return y;
+}
+async function drawShareCard(t) {
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#26231f'; ctx.fillRect(0, 0, W, H);
+  // capa (ou fallback dourado com bússola)
+  let drew = false;
+  if (t.coverUrl) {
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = t.coverUrl; });
+      const scale = Math.max(W / img.width, 620 / img.height), dw = img.width * scale, dh = img.height * scale;
+      ctx.drawImage(img, (W - dw) / 2, (620 - dh) / 2, dw, dh); drew = true;
+    } catch (e) { /* capa externa sem CORS: cai no fallback */ }
+  }
+  if (!drew) {
+    const g = ctx.createLinearGradient(0, 0, W, 620); g.addColorStop(0, '#3a2f1f'); g.addColorStop(1, '#1a1712');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 620);
+    try { const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'icon.svg'; }); ctx.drawImage(img, W / 2 - 170, 120, 340, 340); } catch (e) {}
+    ctx.fillStyle = '#e8dcc4'; ctx.font = '600 44px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText(t.system || '', W / 2, 540); ctx.textAlign = 'left';
+  }
+  const fade = ctx.createLinearGradient(0, 420, 0, 700); fade.addColorStop(0, 'rgba(38,35,31,0)'); fade.addColorStop(1, '#26231f');
+  ctx.fillStyle = fade; ctx.fillRect(0, 420, W, 280);
+  let y = 716;
+  const trunc = (txt, maxW) => { txt = String(txt || ''); if (ctx.measureText(txt).width <= maxW) return txt; while (txt && ctx.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1); return txt + '…'; };
+  ctx.fillStyle = '#c9a45c'; ctx.font = '700 34px system-ui, sans-serif';
+  ctx.fillText(trunc((t.system + ' · ' + (modLabel[t.modality] || '')).toUpperCase(), W - 144), 72, y); y += 30;
+  ctx.fillStyle = '#f6f5f1'; ctx.font = '700 76px Georgia, serif';
+  y = wrapText(ctx, t.title, 72, y + 64, W - 144, 84, 2) + 18;
+  ctx.font = '500 40px system-ui, sans-serif'; ctx.fillStyle = '#e8dcc4';
+  ctx.fillText(trunc('📅 ' + whenText(t), W - 144), 72, y); y += 58;
+  const pl = t.modality === 'online' ? 'Online · ' + (t.platform || 'plataforma a combinar') : placeLine(t);
+  if (pl) { ctx.fillText(trunc('📍 ' + pl, W - 144), 72, y); y += 58; }
+  const left = t.open === false ? 0 : seatsLeft(t);
+  ctx.fillStyle = left > 0 ? '#4fcb92' : '#e6b450'; ctx.font = '700 40px system-ui, sans-serif';
+  ctx.fillText(left > 0 ? `🎲 ${left} ${left === 1 ? 'vaga aberta' : 'vagas abertas'}` : '🎲 Mesa lotada no momento', 72, y); y += 66;
+  const d = shortDesc(t, 180);
+  const room = Math.max(0, Math.floor((H - 190 - y) / 48));
+  if (d && room > 0) { ctx.fillStyle = '#cfc8ba'; ctx.font = '400 36px system-ui, sans-serif'; y = wrapText(ctx, d, 72, y, W - 144, 48, Math.min(3, room)); }
+  ctx.fillStyle = '#c9a45c'; ctx.fillRect(72, H - 148, W - 144, 3);
+  ctx.fillStyle = '#f6f5f1'; ctx.font = '700 38px Georgia, serif';
+  ctx.fillText('🧭 Bússola de Aventuras', 72, H - 92);
+  ctx.fillStyle = '#a8a196'; ctx.font = '400 30px system-ui, sans-serif';
+  ctx.fillText(trunc('Peça sua vaga: ' + shareLink(t).replace(/^https?:\/\//, ''), W - 144), 72, H - 44);
+  return new Promise(res => cv.toBlob(res, 'image/png'));
+}
+async function copyCaption() {
+  const cap = captionOf(shareState.t);
+  try { await navigator.clipboard.writeText(cap); toast('Legenda copiada.'); return true; }
+  catch (e) { const ta = $('#shareCap'); if (ta) { ta.select(); document.execCommand('copy'); toast('Legenda copiada.'); return true; } return false; }
+}
+function downloadCard() {
+  if (!shareState.blob) { toast('A imagem ainda está sendo gerada.', 'bad'); return false; }
+  const a = document.createElement('a'); a.href = shareState.url;
+  a.download = 'bussola-' + shareState.t.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-') + '.png';
+  a.click(); return true;
 }
 
 /* ================= amigos e mensagens ================= */
@@ -497,7 +815,7 @@ function inviteDlg(u) {
 /* ================= navegação ================= */
 const NAV = [['map', 'Mapa', 'map'], ['players', 'Jogadores', 'dices'], ['friends', 'Amigos', 'users'], ['chat', 'Mensagens', 'message-circle'], ['me', 'Eu', 'circle-user-round']];
 function renderNav() {
-  $('#nav').innerHTML = `<a class="brand" href="../../" title="Voltar ao site Aventuras Inacabadas"><img src="../../favicon.png" alt="Aventuras Inacabadas"></a>` + NAV.map(n => {
+  $('#nav').innerHTML = `<a class="brand" href="../../" title="Voltar ao site Aventuras Inacabadas"><img src="icon.svg" alt="Bússola de Aventuras"></a>` + NAV.map(n => {
     let b = 0; if (n[0] === 'chat') b = unreadTotal(); if (n[0] === 'friends') b = incoming().length; if (n[0] === 'me') b = myPending();
     return `<button class="nv" data-act="nav" data-v="${n[0]}" ${S.view === n[0] ? 'aria-current="page"' : ''}>${ic(n[2])}<span>${n[1]}</span>${b ? `<span class="dot">${b}</span>` : ''}</button>`;
   }).join('');
@@ -638,8 +956,15 @@ function pageMe() {
 const meBody = () => S.tab === 'perfil' ? profileForm() : S.tab === 'mesas' ? myTablesHTML() : mySignupsHTML();
 function profileForm() {
   const d = ensurePd(), r = d.roles; const sysOpts = SYSTEMS.filter(s => s !== 'Outro' && !d.systems[s]);
+  const photoSrc = d.photoPreview || d.photoUrl;
   return `<form id="pform" class="stack" style="gap:24px;max-width:720px" autocomplete="off">
-  <section class="card stack"><div class="field"><label for="pf-name">Nome de jogador</label><input class="inp" id="pf-name" maxlength="40" value="${esc(d.name)}"></div>
+  <section class="card stack">
+   <div class="field"><span class="lbl">Foto de perfil (narrador e jogador)</span>
+    <div class="imgpick">${photoSrc ? `<img class="round" src="${esc(photoSrc)}" alt="Prévia da foto de perfil">` : avatar(S.uid, 72)}
+    <span class="row wrap"><label class="btn secondary sm">${ic('camera', 's14')}${photoSrc ? 'Trocar foto' : 'Escolher foto'}<input type="file" id="pf-photo" accept="image/*" class="vh"></label>
+    ${photoSrc ? `<button type="button" class="btn ghost sm" data-act="photorm">Remover</button>` : ''}</span></div>
+    <span class="hint">Recortada em quadrado e comprimida no aparelho. Sem foto, aparecem suas iniciais.</span></div>
+   <div class="field"><label for="pf-name">Nome de jogador</label><input class="inp" id="pf-name" maxlength="40" value="${esc(d.name)}"></div>
    <div class="row wrap"><button type="button" class="btn secondary sm" data-act="gps">${ic('navigation', 's14')}Usar a localização do celular</button><button type="button" class="btn secondary sm" data-act="pickme">${ic('crosshair', 's14')}${d.lat != null ? 'Ajustar no mapa' : 'Marcar no mapa'}</button></div>
    <span class="small muted">${d.lat != null ? 'Posição definida. ' : ''}Sua posição é guardada de forma aproximada (cerca de 1 km) e serve só para calcular a distância até as mesas.</span>
    <div class="field"><label for="pf-bio">Sobre você</label><textarea class="inp" id="pf-bio" maxlength="240" placeholder="Seu jeito de jogar, o que busca numa mesa...">${esc(d.bio)}</textarea></div></section>
@@ -654,20 +979,26 @@ function profileForm() {
 }
 function readPf() { const d = ensurePd(); const g = id => { const e = $('#' + id); return e ? e.value : null; }; let v; if ((v = g('pf-name')) != null) d.name = v; if ((v = g('pf-bio')) != null) d.bio = v; }
 function rerenderPf() { readPf(); const y = $('#page').scrollTop; $('#mebody').innerHTML = profileForm(); $('#page').scrollTop = y; }
-function saveProfile() {
+async function saveProfile() {
   readPf(); const d = ensurePd(); const name = d.name.trim();
   if (name.length < 2) { toast('Escolha um nome com pelo menos 2 letras.', 'bad'); return; }
   if (!d.roles.n && !d.roles.p) { toast('Escolha ser narrador, jogador ou os dois.', 'bad'); return; }
-  const out = clone(d); out.name = name; out.updatedAt = Date.now(); if (out.lat != null) { out.lat = round2(out.lat); out.lng = round2(out.lng); }
-  put('profiles', S.uid, out).then(ok => { if (ok) { toast('Perfil salvo.'); S.pd = null; $('#page').querySelector('h1').textContent = name; } });
+  if (d.photoBlob) {
+    try { d.photoUrl = await uploadImage('perfil', d.photoBlob); d.photoBlob = null; d.photoPreview = ''; }
+    catch (e) { console.error(e); toast(uploadErrMsg(e), 'bad'); return; }
+  }
+  const out = clone(d); delete out.photoBlob; delete out.photoPreview;
+  out.name = name; out.updatedAt = Date.now(); if (out.lat != null) { out.lat = round2(out.lat); out.lng = round2(out.lng); }
+  const oldPhoto = (me() || {}).photoUrl;
+  put('profiles', S.uid, out).then(ok => { if (ok) { if (oldPhoto && oldPhoto !== out.photoUrl && B.removeImage) B.removeImage(oldPhoto).catch(() => {}); toast('Perfil salvo.'); S.pd = null; $('#page').querySelector('h1').textContent = name; } });
 }
 function myTablesHTML() {
   const l = allTables().filter(t => t.owner === S.uid).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   if (!l.length) return `<div class="empty card"><span class="eic">${ic('scroll-text', 's24')}</span><b>Você ainda não inscreveu mesas</b><p>Marque uma mesa no mapa para os jogadores da sua região encontrarem. Você pode ter quantas quiser.</p><button class="btn primary" data-act="newT">${ic('plus')}Inscrever mesa</button></div>`;
-  return `<div class="stack">${l.map(t => { const r = roster(t), left = seatsLeft(t); return `<article class="card stack" style="gap:14px"><div class="row wrap"><div class="sp"><b style="font-size:17px">${esc(t.title)}</b><div class="muted small">${esc(t.system)} · ${esc(whenText(t))} · ${modLabel[t.modality]}${!isActive(t) ? ' · já aconteceu' : ''}</div></div>${t.open === false ? '<span class="pill bad">Inscrições fechadas</span>' : `<span class="pill ${left ? 'ok' : 'warn'}">${left ? left + (left === 1 ? ' vaga' : ' vagas') : 'Lotada'}</span>`}</div>
+  return `<div class="stack">${l.map(t => { const r = roster(t), left = seatsLeft(t); return `<article class="card stack" style="gap:14px">${coverHTML(t, 'hero')}<div class="row wrap"><div class="sp"><b style="font-size:17px">${esc(t.title)}</b><div class="muted small">${esc(t.system)} · ${esc(whenText(t))} · ${modLabel[t.modality]}${!isActive(t) ? ' · já aconteceu' : ''}</div></div>${t.open === false ? '<span class="pill bad">Inscrições fechadas</span>' : `<span class="pill ${left ? 'ok' : 'warn'}">${left ? left + (left === 1 ? ' vaga' : ' vagas') : 'Lotada'}</span>`}</div>
    ${r.pending.length ? `<div class="sect"><h3>Aguardando resposta (${r.pending.length})</h3>${r.pending.map(u => `<div class="req">${avatar(u, 34)}<div class="sp person"><div><b>${esc(nameOf(u))}</b><span class="small muted">${playerBrief(u)}</span></div></div><button class="btn sm primary" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="1" ${left ? '' : 'disabled'}>Aceitar</button><button class="btn sm ghost" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="0">Recusar</button><button class="iconbtn" data-act="msg" data-u="${esc(u)}" aria-label="Mensagem">${ic('message-circle')}</button></div>`).join('')}</div>` : ''}
    <div class="sect"><h3>Na mesa (${r.ok.length}/${t.slots})</h3>${r.ok.length ? `<div class="row wrap">${r.ok.map(u => `<span class="row req" style="padding:6px 8px 6px 6px;gap:8px">${avatar(u, 28)}<span>${esc(nameOf(u))}</span><button class="iconbtn" style="width:28px;height:28px" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="0" aria-label="Remover ${esc(nameOf(u))}">${ic('x', 's14')}</button></span>`).join('')}</div>` : `<p class="muted small">Ninguém confirmado ainda.</p>`}</div>
-   <div class="row wrap"><button class="btn sm secondary" data-act="sel" data-k="${esc(t.id)}">${ic('map-pin', 's14')}Ver no mapa</button><button class="btn sm secondary" data-act="editT" data-k="${esc(t.id)}">${ic('pencil', 's14')}Editar</button><button class="btn sm secondary" data-act="toggleOpen" data-k="${esc(t.id)}">${t.open === false ? 'Reabrir inscrições' : 'Fechar inscrições'}</button><span class="sp"></span><button class="btn sm danger" data-act="delT" data-k="${esc(t.id)}">${ic('trash-2', 's14')}Excluir</button></div></article>`; }).join('')}</div>`;
+   <div class="row wrap"><button class="btn sm secondary" data-act="sel" data-k="${esc(t.id)}">${ic('map-pin', 's14')}Ver no mapa</button><button class="btn sm secondary" data-act="editT" data-k="${esc(t.id)}">${ic('pencil', 's14')}Editar</button><button class="btn sm secondary" data-act="toggleOpen" data-k="${esc(t.id)}">${t.open === false ? 'Reabrir inscrições' : 'Fechar inscrições'}</button><button class="btn sm secondary" data-act="share" data-k="${esc(t.id)}">${ic('share-2', 's14')}Divulgar</button><span class="sp"></span><button class="btn sm danger" data-act="delT" data-k="${esc(t.id)}">${ic('trash-2', 's14')}Excluir</button></div></article>`; }).join('')}</div>`;
 }
 function mySignupsHTML() {
   const l = allTables().filter(t => myStatus(t));
@@ -679,7 +1010,7 @@ function mySignupsHTML() {
 /* ---- boas-vindas ---- */
 const ob = { name: '', n: false, p: true };
 function onboarding() {
-  openModal(`<div class="row" style="gap:14px"><img src="../../favicon.png" alt="" width="52" height="52" style="border-radius:12px"><div><h2>Bem-vindo à Bússola de Jogo</h2><p class="muted">Encontre mesas perto de você, ou monte a sua.</p></div></div>
+  openModal(`<div class="row" style="gap:14px"><img src="icon.svg" alt="" width="52" height="52" style="border-radius:12px"><div><h2>Bem-vindo à Bússola de Aventuras</h2><p class="muted">Encontre mesas perto de você, ou monte a sua.</p></div></div>
    <div class="field"><label for="ob-name">Como quer ser chamado?</label><input class="inp" id="ob-name" maxlength="40" value="${esc(ob.name)}" placeholder="Seu nome de jogador" autofocus></div>
    <div class="field"><span class="lbl">Você é</span><div class="grid2"><button type="button" class="opt" data-act="obrole" data-r="n" aria-pressed="${ob.n}">${ic('scroll-text')}<span><b>Narrador</b><span>Quero inscrever mesas.</span></span></button><button type="button" class="opt" data-act="obrole" data-r="p" aria-pressed="${ob.p}">${ic('dices')}<span><b>Jogador</b><span>Quero achar mesa.</span></span></button></div><span class="small muted">Dá para ser os dois, e mudar depois. Vamos pedir a localização do celular para mostrar as mesas mais perto de você.</span></div>
    <div class="mfoot"><button class="btn primary block" data-act="obsave">Entrar na Bússola</button></div>`, { lock: true, keepScroll: true });
@@ -698,7 +1029,8 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'nav': go(d.v); break;
     case 'sel': if (!M.hidden) closeModalSilently(); selectTable(d.k); break;
-    case 'back': S.sel = null; renderList(); syncMarkers(); if (mobile()) applySheet(); break;
+    case 'back': S.sel = null; try { const u = new URL(location.href); u.searchParams.delete('mesa'); history.replaceState(null, '', u); } catch (e) {} renderList(); syncMarkers(); if (mobile()) applySheet(); break;
+    case 'closepin': hidePinCard(); break;
     case 'sheet': S.sheet = S.sheet === 'peek' ? 'open' : 'peek'; applySheet(); break;
     case 'zin': map.zoomIn(); break; case 'zout': map.zoomOut(); break;
     case 'locate': { const l = myLoc(); if (l) focusOn(l.lat, l.lng, Math.max(map.getZoom(), 13)); else setPos(); break; }
@@ -709,6 +1041,7 @@ document.addEventListener('click', e => {
     case 'clearf': S.f = { q: '', sys: '', open: false, friends: false, novice: false }; { const q = $('#q'); if (q) q.value = ''; } renderChips(); renderList(); syncMarkers(); break;
     case 'newT': if (!me()) break; if (!M.hidden) closeModalSilently(); S.draft = null; openTableForm(); break;
     case 'editT': { const t = getT(d.k); if (t && t.owner === S.uid) openTableForm(t); break; }
+    case 'share': { const t = getT(d.k); if (t) openShare(t); break; }
     case 'delT': { const t = getT(d.k); if (t) deleteTable(t); break; }
     case 'toggleOpen': { const t = getT(d.k); if (t) toggleOpen(t); break; }
     case 'request': { const t = getT(d.k); if (t) request(t); break; }
@@ -720,11 +1053,26 @@ document.addEventListener('click', e => {
     case 'ddow': { readDraft(); const x = S.draft.dows, i = x.indexOf(+d.v); i < 0 ? x.push(+d.v) : x.splice(i, 1); renderTableForm(true); break; }
     case 'dnovice': readDraft(); S.draft.novice = !S.draft.novice; renderTableForm(true); break;
     case 'geo': doGeocode(); break;
+    case 'addrconfirm': readDraft(); S.draft.addrConfirmed = true; renderTableForm(true); toast('Local confirmado.'); break;
+    case 'geoapply': { if (S.geoSuggest) { readDraft(); for (const [k, v] of Object.entries(S.geoSuggest.parts)) if (v) S.draft.addrParts[k] = v; S.geoSuggest = null; renderTableForm(true); } break; }
+    case 'geodismiss': S.geoSuggest = null; refreshAddrUI(); break;
+    case 'coverrm': readDraft(); S.draft.coverUrl = ''; S.draft.coverBlob = null; S.draft.coverPreview = ''; renderTableForm(true); break;
+    case 'photorm': { const x = ensurePd(); readPf(); x.photoUrl = ''; x.photoBlob = null; x.photoPreview = ''; rerenderPf(); break; }
     case 'geopick': pickGeo(+d.i); break;
-    case 'gpsT': geoLocate().then(g => { if (!g) { toast('Não consegui acessar a localização do celular. Digite o endereço ou toque no mapa.', 'bad'); return; } const dr = S.draft; dr.lat = g.lat; dr.lng = g.lng; dr.addrLabel = ''; if (S.miniSet) S.miniSet(g.lat, g.lng, 17); $('#astat').innerHTML = astatText(); }); break;
+    case 'gpsT': geoLocate().then(g => { if (!g) { toast('Não consegui acessar a localização do celular. Digite o endereço ou toque no mapa.', 'bad'); return; } readDraft(); const dr = S.draft; dr.lat = g.lat; dr.lng = g.lng; dr.addrLabel = ''; dr.geoPrecision = 'manual'; dr.addrConfirmed = false; if (S.miniSet) S.miniSet(g.lat, g.lng, 18); renderTableForm(true); toast('Confira o pin e confirme o local.'); }); break;
     case 'saveT': saveDraft(); break;
-    case 'forcesave': saveDraft(true); break;
+    case 'forcesave-day': saveDraft(true, false); break;
+    case 'forcesave-time': saveDraft(true, true); break;
     case 'backform': renderTableForm(); break;
+    case 'sharenative': { const t = shareState.t; if (!t) break;
+      const file = shareState.blob ? new File([shareState.blob], 'bussola-aventura.png', { type: 'image/png' }) : null;
+      if (navigator.share && file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text: captionOf(t), title: t.title }).catch(() => {});
+      else if (navigator.share) navigator.share({ text: captionOf(t), url: shareLink(t), title: t.title }).catch(() => {});
+      else { downloadCard(); copyCaption(); }
+      break; }
+    case 'sharedl': downloadCard(); break;
+    case 'sharecopy': copyCaption(); break;
+    case 'shareinsta': if (downloadCard()) copyCaption().then(() => toast('Imagem baixada e legenda copiada: cole no Instagram.')); break;
     case 'friend': addFriend(d.u); break;
     case 'unfriend': removeFriend(d.u); break;
     case 'ignorereq': ignoreReq(d.u); break;
@@ -750,8 +1098,13 @@ document.addEventListener('click', e => {
     case 'login': doLogin(); break;
   }
 });
-document.addEventListener('change', e => {
+document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.id === 'pf-photo' && t.files[0]) {
+    try { const img = await processImage(t.files[0], 512, 512); const d = ensurePd(); readPf(); d.photoBlob = img.blob; d.photoPreview = img.dataUrl; rerenderPf(); }
+    catch (err) { toast('Não consegui ler essa imagem. Tente outra.', 'bad'); }
+    return;
+  }
   if (t.id === 'pf-sys') S.pf.sys = t.value; else if (t.id === 'pf-lvl') S.pf.lvl = t.value; else if (t.id === 'pf-style') S.pf.style = t.value; else if (t.id === 'pf-day') S.pf.day = t.value; else return;
   renderPage(false);
 });
@@ -766,7 +1119,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.target.id === 'mtext' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); }
-  if (e.target.id === 'tf-addr' && e.key === 'Enter') { e.preventDefault(); doGeocode(); }
+  if (['tf-street','tf-number','tf-city','tf-cep'].includes(e.target.id) && e.key === 'Enter') { e.preventDefault(); doGeocode(); }
 });
 matchMedia('(max-width:860px)').addEventListener('change', () => { applySheet(); setTimeout(() => map && map.invalidateSize(), 60); });
 
@@ -774,8 +1127,8 @@ matchMedia('(max-width:860px)').addEventListener('change', () => { applySheet();
 function gate(html) { let g = $('#gate'); if (!g) { g = document.createElement('div'); g.id = 'gate'; g.className = 'gate'; document.body.append(g); } g.innerHTML = `<div class="box">${html}</div>`; $('#boot') && $('#boot').remove(); }
 function hideGate() { const g = $('#gate'); if (g) g.remove(); }
 const GOOGLE_G = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
-const loginHTML = (extra) => `<img src="../../favicon.png" alt="">
-  <div><h1>Bússola de Jogo</h1><p style="margin:8px auto 0">Descubra mesas de RPG perto de você, ou inscreva a sua e chame jogadores.</p></div>
+const loginHTML = (extra) => `<img src="icon.svg" alt="">
+  <div><h1>Bússola de Aventuras</h1><p style="margin:8px auto 0">Descubra mesas de RPG perto de você, ou inscreva a sua e chame jogadores.</p></div>
   <div class="feat"><div>${ic('map-pin')}<span><b>Mesas no mapa</b><br><span class="small muted">Veja onde tem jogo rolando, com sistema, horário e vagas.</span></span></div><div>${ic('dices')}<span><b>Narradores e jogadores</b><br><span class="small muted">Seja um, o outro ou os dois, e combine tudo por mensagem.</span></span></div><div>${ic('users')}<span><b>Amigos</b><br><span class="small muted">Veja o que sua turma está jogando e quem está na mesa.</span></span></div></div>
   <button class="gbtn" id="gbtn" data-act="login">${GOOGLE_G}Entrar com Google</button>${extra || ''}
   <a class="back" href="../../">${ic('chevron-left', 's14')}Voltar ao site</a>`;
@@ -783,7 +1136,7 @@ let sbc = null;
 async function doLogin() {
   const btn = $('#gbtn'); if (btn) btn.disabled = true;
   try {
-    const { error } = await sbc.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { access_type: 'offline', prompt: 'consent' } } });
+    const { error } = await sbc.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href, queryParams: { access_type: 'offline', prompt: 'consent' } } });
     if (error) throw error;
   } catch (e) { if (btn) btn.disabled = false; console.error(e); toast('Não foi possível entrar agora. Tente de novo.', 'bad'); }
 }
@@ -795,7 +1148,7 @@ function onData(coll, rows) {
   else if (coll === 'mensagens') S.mensagens = rows;
   else if (coll === 'leitura') S.leitura = rows[0] || {};
   const first = !S.got[coll]; S.got[coll] = true;
-  if (!S.boot) { if (coll === 'profiles' && first) checkProfile(); refresh(); }
+  if (!S.boot) { if (coll === 'profiles' && first) checkProfile(); refresh(); if (coll === 'mesas') resolveDeepMesa(); }
   else if (Object.keys(S.got).length >= 6) finishBoot();
 }
 function finishBoot() {
@@ -804,6 +1157,11 @@ function finishBoot() {
   renderNav(); initPanelHead(); renderChips();
   if (!S.centered) { const l = myLoc(); if (l) { S.centered = true; setTimeout(() => focusOn(l.lat, l.lng, 12), 50); } }
   go('map'); checkProfile(); refresh();
+  resolveDeepMesa();
+}
+function resolveDeepMesa() {
+  if (!S.deepMesa || S.boot || !getT(S.deepMesa)) return;
+  const id = S.deepMesa; S.deepMesa = null; setTimeout(() => selectTable(id), 150);
 }
 function checkProfile() { if (!me() && M.hidden && !S.pick) { ob.name = (S.user && S.user.displayName) || ''; onboarding(); } }
 function begin() {
@@ -816,7 +1174,7 @@ async function start() {
   const demo = new URLSearchParams(location.search).has('demo');
   if (demo) { S.demo = true; S.uid = 'demo-me'; B = memoryBackend(S.uid); seedDemo(B); begin(); return; }
   if (!supabaseConfig || !supabaseConfig.url || !supabaseConfig.anonKey) {
-    gate(`<img src="../../favicon.png" alt=""><div><h1>Bússola de Jogo</h1><p style="margin:8px auto 0">A Bússola ainda não foi conectada ao Supabase, que guarda as contas e as mesas.</p></div>
+    gate(`<img src="icon.svg" alt=""><div><h1>Bússola de Aventuras</h1><p style="margin:8px auto 0">A Bússola ainda não foi conectada ao Supabase, que guarda as contas e as mesas.</p></div>
       <div class="feat"><div>${ic('scroll-text')}<span>O passo a passo está em <b>docs/BUSSOLA.md</b> no repositório do site. Leva uns 10 minutos.</span></div></div>
       <a class="btn secondary" href="?demo=1">Ver com dados de exemplo</a><a class="back" href="../../">${ic('chevron-left', 's14')}Voltar ao site</a>`);
     return;
@@ -831,6 +1189,6 @@ async function start() {
       S.uid = u.id; S.user = { email: u.email, displayName: md.full_name || md.name || '' };
       B = supabaseBackend(sbc, u.id); const bm = $('#bootMsg'); if (bm) bm.textContent = 'Carregando mesas...'; begin();
     });
-  } catch (e) { console.error(e); gate(`<img src="../../favicon.png" alt=""><div><h1>Sem conexão</h1><p style="margin:8px auto 0">Não consegui carregar o serviço de login. Verifique a internet e tente de novo.</p></div><button class="btn primary" onclick="location.reload()">Tentar de novo</button>`); }
+  } catch (e) { console.error(e); gate(`<img src="icon.svg" alt=""><div><h1>Sem conexão</h1><p style="margin:8px auto 0">Não consegui carregar o serviço de login. Verifique a internet e tente de novo.</p></div><button class="btn primary" onclick="location.reload()">Tentar de novo</button>`); }
 }
 start();

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bg" cx="38%" cy="30%" r="85%">
+      <stop offset="0%" stop-color="#3a2f1f"/><stop offset="55%" stop-color="#26231f"/><stop offset="100%" stop-color="#171410"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0d9a8"/><stop offset="50%" stop-color="#c9a45c"/><stop offset="100%" stop-color="#96702f"/>
+    </linearGradient>
+    <linearGradient id="needle" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e0784a"/><stop offset="100%" stop-color="#b4572b"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="26" fill="url(#bg)"/>
+  <circle cx="64" cy="64" r="46" fill="none" stroke="url(#gold)" stroke-width="5"/>
+  <circle cx="64" cy="64" r="37" fill="none" stroke="#c9a45c" stroke-opacity=".35" stroke-width="1.6"/>
+  <g stroke="#e8dcc4" stroke-width="3" stroke-linecap="round">
+    <path d="M64 22v7M64 99v7M22 64h7M99 64h7"/>
+  </g>
+  <g fill="#c9a45c">
+    <path d="M64 30l4.5 10h-9z"/>
+  </g>
+  <path d="M64 34 L73 64 L64 58 L55 64 Z" fill="url(#needle)"/>
+  <path d="M64 94 L55 64 L64 70 L73 64 Z" fill="#e8dcc4"/>
+  <circle cx="64" cy="64" r="6.5" fill="url(#gold)" stroke="#26231f" stroke-width="2"/>
+  <circle cx="64" cy="64" r="2.2" fill="#26231f"/>
+</svg>

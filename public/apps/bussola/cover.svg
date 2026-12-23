@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2b241a"/><stop offset="60%" stop-color="#26231f"/><stop offset="100%" stop-color="#1a1712"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="38%" r="55%">
+      <stop offset="0%" stop-color="#c9a45c" stop-opacity=".38"/><stop offset="100%" stop-color="#c9a45c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0d9a8"/><stop offset="55%" stop-color="#c9a45c"/><stop offset="100%" stop-color="#96702f"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#sky)"/>
+  <rect width="1200" height="675" fill="url(#glow)"/>
+  <!-- curvas de nível de mapa antigo -->
+  <g fill="none" stroke="#c9a45c" stroke-opacity=".22" stroke-width="2">
+    <path d="M-40 520 C220 430 360 560 620 480 S1020 380 1260 470"/>
+    <path d="M-40 580 C240 490 400 620 660 540 S1060 440 1260 530"/>
+    <path d="M-40 450 C200 370 340 490 600 415 S980 320 1260 400"/>
+    <path d="M-40 150 C260 90 430 190 700 120 S1040 60 1260 130"/>
+    <path d="M-40 90 C280 30 470 120 740 60 S1070 10 1260 70"/>
+  </g>
+  <!-- rota tracejada entre mesas -->
+  <path d="M120 540 C330 470 430 560 600 440 S880 300 1010 340" fill="none" stroke="#e8dcc4" stroke-opacity=".65" stroke-width="4" stroke-dasharray="2 16" stroke-linecap="round"/>
+  <!-- pins -->
+  <g>
+    <path d="M120 540s34-27 34-56a34 34 0 1 0-68 0c0 29 34 56 34 56z" fill="#b4572b"/>
+    <circle cx="120" cy="484" r="14" fill="#f6f5f1"/>
+    <path d="M600 440s30-24 30-49a30 30 0 1 0-60 0c0 25 30 49 30 49z" fill="#157a86"/>
+    <circle cx="600" cy="391" r="12" fill="#f6f5f1"/>
+    <path d="M1010 340s38-30 38-62a38 38 0 1 0-76 0c0 32 38 62 38 62z" fill="#b4572b"/>
+    <circle cx="1010" cy="278" r="16" fill="#f6f5f1"/>
+    <text x="1010" y="285" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="bold" fill="#b4572b">3</text>
+  </g>
+  <!-- bússola grande -->
+  <g transform="translate(862 238)">
+    <circle r="150" fill="#26231f" fill-opacity=".55"/>
+    <circle r="142" fill="none" stroke="url(#gold)" stroke-width="10"/>
+    <circle r="116" fill="none" stroke="#c9a45c" stroke-opacity=".4" stroke-width="3"/>
+    <g stroke="#e8dcc4" stroke-width="6" stroke-linecap="round">
+      <path d="M0-128v20M0 108v20M-128 0h20M108 0h20"/>
+    </g>
+    <g fill="#c9a45c" font-family="Georgia,serif" font-size="30" font-weight="bold" text-anchor="middle">
+      <text y="-82">N</text>
+    </g>
+    <path d="M0-96 L26 0 L0-18 L-26 0 Z" fill="#c25e33"/>
+    <path d="M0 96 L-26 0 L0 18 L26 0 Z" fill="#e8dcc4"/>
+    <circle r="17" fill="url(#gold)" stroke="#26231f" stroke-width="4"/>
+    <circle r="6" fill="#26231f"/>
+  </g>
+  <!-- dados -->
+  <g transform="translate(196 210) rotate(-14)">
+    <rect x="-62" y="-62" width="124" height="124" rx="22" fill="#f6f5f1"/>
+    <g fill="#26231f"><circle cx="-32" cy="-32" r="13"/><circle cx="32" cy="-32" r="13"/><circle r="13"/><circle cx="-32" cy="32" r="13"/><circle cx="32" cy="32" r="13"/></g>
+  </g>
+  <g transform="translate(392 300) rotate(18)">
+    <path d="M0-72 L64 46 L-64 46 Z" fill="#c9a45c"/>
+    <path d="M0-72 L64 46 L0 46 Z" fill="#96702f"/>
+    <text y="30" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="bold" fill="#26231f">20</text>
+  </g>
+</svg>

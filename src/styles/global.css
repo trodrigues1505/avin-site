@@ -497,6 +497,9 @@ html, body { overflow-x: hidden; }
   width: 88px; height: 88px; border-radius: 50%;
   border: 1.5px solid rgba(232, 217, 184, .55); color: #e8d9b8;
 }
+.bussola-cover { flex: none; width: min(340px, 42%); aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-md); border: 1.5px solid rgba(232, 217, 184, .35); }
+.bussola-icon img { border-radius: 22%; display: block; }
+@media (max-width: 560px) { .bussola-cover { width: 100%; } }
 .bussola-cta { margin-top: var(--s4); background: #c9a227; border-color: #c9a227; color: #241a10; font-weight: 600; }
 .bussola-cta:hover { background: #dcb63a; border-color: #dcb63a; color: #241a10; }
 .bussola-band.is-compact { padding: var(--s5); }
