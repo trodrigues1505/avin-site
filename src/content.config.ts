@@ -44,7 +44,7 @@ const tools = defineCollection({
     system: z.string().optional(), // ex.: Maytréia; aparece no selo do card (se faltar, usa a categoria)
     cover: image().optional(),
     coverAlt: z.string().optional(),
-    icon: z.enum(['dice', 'scroll', 'map', 'book', 'sword']).default('dice'),
+    icon: z.enum(['dice', 'scroll', 'map', 'book', 'sword', 'hammer']).default('dice'),
     // Pasta dentro de public/apps/ ... ou URL externa
     folder: z.string().optional(),
     externalUrl: z.string().url().optional(),
@@ -71,7 +71,7 @@ const games = defineCollection({
         credit: z.string().optional(), // autoria / homenagem, aparece discreta no card
         cover: image().optional(),
         coverAlt: z.string().optional(),
-        icon: z.enum(['dice', 'scroll', 'map', 'book', 'sword']).default('dice'), // usado se não houver capa
+        icon: z.enum(['dice', 'scroll', 'map', 'book', 'sword', 'hammer']).default('dice'), // usado se não houver capa
         // Pasta dentro de public/jogos/ ... ou URL externa
         folder: z.string().optional(),
         externalUrl: z.string().url().optional(),
