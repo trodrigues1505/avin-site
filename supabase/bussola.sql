@@ -1,4 +1,4 @@
--- Bússola de Jogo · tabelas e regras de acesso (RLS) para o Supabase.
+-- Bússola de Aventuras · tabelas e regras de acesso (RLS) para o Supabase.
 -- Todas as tabelas começam com bussola_, então convivem com as do gt-avin sem tocar nelas.
 -- Cole tudo no SQL Editor do Supabase e clique em Run. Pode rodar de novo sem estragar nada.
 

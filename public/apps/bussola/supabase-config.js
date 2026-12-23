@@ -1,4 +1,4 @@
-// Configuração do Supabase da Bússola de Jogo.
+// Configuração do Supabase da Bússola de Aventuras.
 // Preencha com a URL do projeto e a chave "anon public" (Project Settings > API).
 // A chave anon NÃO é segredo: quem protege os dados são as regras RLS do arquivo supabase/bussola.sql.
 export const supabaseConfig = {

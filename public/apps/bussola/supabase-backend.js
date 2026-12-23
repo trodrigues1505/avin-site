@@ -49,6 +49,21 @@ export function supabaseBackend(sb, uid) {
     },
     async del(c, id) { must(await sb.from(TABLE[c]).delete().eq(pk(c), id)); },
     async add(c, d) { must(await sb.from(TABLE[c]).insert(toRow(c, null, d, uid))); },
+    async uploadImage(kind, blob) {
+      const path = uid + '/' + kind + '-' + Date.now() + '.jpg';
+      const { error } = await sb.storage.from('bussola-imagens').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (error) throw error;
+      return sb.storage.from('bussola-imagens').getPublicUrl(path).data.publicUrl;
+    },
+    async removeImage(url) {
+      const marker = '/bussola-imagens/';
+      const i = String(url || '').indexOf(marker);
+      if (i < 0) return;
+      const path = decodeURIComponent(String(url).slice(i + marker.length));
+      if (!path.startsWith(uid + '/')) return;
+      const { error } = await sb.storage.from('bussola-imagens').remove([path]);
+      if (error) throw error;
+    },
     signOut: () => sb.auth.signOut()
   };
 }

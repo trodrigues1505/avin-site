@@ -313,3 +313,43 @@ textarea.inp{height:auto;min-height:88px;padding:10px 12px;resize:vertical}
 .spin{animation:rot 1s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
 @media (max-width:860px){.ctrls{bottom:auto;top:16px}.nv.out{margin-top:0}}
+
+/* ===== Bússola de Aventuras: foto, capa, card do pin, divulgar ===== */
+.av.photo{overflow:hidden;padding:0}
+.av.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.cover{display:block;overflow:hidden;border-radius:var(--r-md);background:var(--raised)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover.thumb{width:76px;height:76px;border-radius:var(--r-md)}
+.tcard.has-cover{grid-template-columns:76px 1fr}
+.cover.hero{width:100%;aspect-ratio:16/9;border-radius:var(--r-lg)}
+.cover.fallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:hsl(var(--h) 45% 32%);background:linear-gradient(140deg,hsl(var(--h) 55% 88%),hsl(var(--h) 45% 76%));text-align:center;padding:8px}
+.cover.fallback b{font-size:12px;font-weight:700;letter-spacing:.02em}
+.cover.hero.fallback b{font-size:18px;font-family:var(--serif)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cover.fallback{color:hsl(var(--h) 60% 82%);background:linear-gradient(140deg,hsl(var(--h) 35% 26%),hsl(var(--h) 30% 17%))}}
+:root[data-theme="dark"] .cover.fallback{color:hsl(var(--h) 60% 82%);background:linear-gradient(140deg,hsl(var(--h) 35% 26%),hsl(var(--h) 30% 17%))}
+.imgpick{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.imgpick>img{width:160px;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r-md);border:1px solid var(--line)}
+.imgpick>img.round{width:84px;height:84px;aspect-ratio:1;border-radius:50%}
+.imgempty{width:160px;aspect-ratio:16/9;border:1.5px dashed var(--ink3);border-radius:var(--r-md);display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;color:var(--ink2);font-size:12px;text-align:center;padding:10px}
+#pincard{position:absolute;z-index:900;width:min(320px,calc(100% - 24px));background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:8px;display:flex;flex-direction:column;gap:4px;animation:pcin .16s ease-out}
+@keyframes pcin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.pchead{display:flex;align-items:center;gap:7px;padding:6px 8px 4px;font-size:13px}
+.pchead .ic{color:var(--accent)}
+.pchead span{color:var(--ink2);margin-left:auto;font-size:12px}
+.pcrow{display:grid;grid-template-columns:56px 1fr;gap:10px;text-align:left;width:100%;border:0;background:transparent;border-radius:var(--r-md);padding:7px;transition:background .14s}
+.pcrow:hover{background:var(--raised)}
+.cover.pc{width:56px;height:56px}
+.pcmain{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:13px;color:var(--ink2)}
+.pcmain b{color:var(--ink);font-size:14px;line-height:1.25}
+.pcmeta{display:flex;gap:8px;align-items:center;margin-top:4px;font-size:12px}
+.pcclose{position:absolute;top:2px;right:2px;width:44px;height:44px;border:0;background:transparent;color:var(--ink2);font-size:20px;line-height:1}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+label:has(.vh:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.shareprev{display:grid;place-items:center;background:var(--raised);border-radius:var(--r-lg);padding:14px;min-height:180px}
+.shareprev img{width:min(200px,64%);border-radius:12px;box-shadow:var(--shadow);display:block}
+.sharegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px}
+.sharegrid .btn{text-decoration:none;justify-content:center}
+.ares .lbl{margin-bottom:2px}
+.cover.pc.fallback b{display:none}
+.cover.thumb.fallback b{font-size:11px;line-height:1.15}
+@media (max-width:860px){#pincard{left:12px!important;right:12px;top:64px!important;width:auto;max-height:46dvh;overflow-y:auto}}

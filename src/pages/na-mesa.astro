@@ -16,7 +16,7 @@ const tools = (await getTools()).filter((t) => t.data.section === 'ferramentas')
 const playTools = (await getTools()).filter((t) => t.data.section === 'jogos');
 const games = await getGames();
 ---
-<Base title="Na mesa" description="Ferramentas pro narrador e pro jogador usarem na mesa e jogos pra jogar no navegador ou achar uma mesa com a Bússola de Jogo.">
+<Base title="Na mesa" description="Ferramentas pro narrador e pro jogador usarem na mesa e jogos pra jogar no navegador ou achar uma mesa com a Bússola de Aventuras.">
   <div class="wrap">
     <div class="page-head">
       <h1>Na mesa</h1>
@@ -34,7 +34,8 @@ const games = await getGames();
       <p class="section-intro">Tá de bobeira ou sem grupo? Algo de RPG pra jogar.</p>
       {playTools.map((t) => (
         <article class="bussola-band">
-          <span class="bussola-icon"><Icon name={t.data.icon} size={40} /></span>
+          {t.data.folder === 'bussola' && <img class="bussola-cover" src={url('apps/bussola/cover.svg')} alt="Bússola dourada sobre mapa antigo, com dados e pinos de aventuras" width="1200" height="675" loading="lazy" />}
+          <span class="bussola-icon">{t.data.folder === 'bussola' ? <img src={url('apps/bussola/icon.svg')} alt="" width="56" height="56" /> : <Icon name={t.data.icon} size={40} />}</span>
           <div>
             <h3>{t.data.name}</h3>
             <p>{t.data.description}</p>
