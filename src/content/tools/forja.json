@@ -1,0 +1,13 @@
+{
+  "name": "Forja · Aventuras Inacabadas",
+  "description": "Acompanhe seus sistemas de RPG e boardgames: etapas, subtarefas, próxima ação, tempo e previsão — com linhas de em andamento, concluídos, pausados e arquivados. Seus dados ficam no seu próprio Google Drive, numa pasta oculta só do app.",
+  "category": "Organização",
+  "section": "ferramentas",
+  "icon": "hammer",
+  "folder": "forja",
+  "featured": true,
+  "demo": false,
+  "needsBackend": false,
+  "fullscreen": true,
+  "order": 1
+}
