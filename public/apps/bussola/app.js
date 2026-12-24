@@ -4,7 +4,7 @@
 import { ICONS } from './icons.js';
 import { supabaseConfig } from './supabase-config.js';
 import { supabaseBackend } from './supabase-backend.js';
-import { groupByLocation, dayConflicts, precisionOf, PRECISION_LABEL, mesaLink, shareCaption, shortDesc, DAYS_LONG as RULE_DAYS } from './rules.js';
+import { groupByLocation, dayConflicts, precisionOf, PRECISION_LABEL, mesaLink, shareCaption, shortDesc, withinRadius, nearestOf, cityOf, districtOf, locStale, canSeeExactAddress, publicPlace, isBlocked, isFav, waitQueue, waitPosition, nextSession, icsText, computeAlerts, DAYS_LONG as RULE_DAYS } from './rules.js';
 
 const SB_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 
@@ -34,7 +34,7 @@ const S = {
   uid: null, user: null, demo: false, got: {}, boot: true, slow: false,
   profiles: {}, mesas: {}, pedidos: {}, amizades: [], mensagens: [], leitura: {},
   view: 'map', tab: 'perfil', sel: null, sheet: 'peek', ptab: 'near',
-  f: { q: '', sys: '', open: false, friends: false, novice: false },
+  f: { q: '', sys: '', open: false, friends: false, novice: false, day: '', fav: false, radius: null }, alerts: [], alertsDismissed: false, exactAddr: {}, hl: null,
   pf: { sys: '', style: '', day: '', lvl: '' }, chat: null, pick: null, draft: null, pd: null, fq: '', centered: false, geoRes: [], deepMesa: new URLSearchParams(location.search).get('mesa'), pinCard: null
 };
 const me = () => S.profiles[S.uid] || null;
@@ -55,7 +55,7 @@ function friendState(u) {
 }
 const isFriend = u => !!u && u !== S.uid && friendState(u) === 'friends';
 const friendIds = () => Object.keys(S.profiles).filter(isFriend);
-const incoming = () => Object.keys(S.profiles).filter(u => u !== S.uid && friendState(u) === 'received');
+const incoming = () => Object.keys(S.profiles).filter(u => u !== S.uid && !blockedMe(u) && friendState(u) === 'received');
 function friendsIn(t) { return [t.owner].concat(roster(t).ok).filter((u, i, a) => isFriend(u) && a.indexOf(u) === i); }
 function km(a, b, c, d) { const t = x => x * D2R, dl = t(c - a), dg = t(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(dg / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
 const fmtKm = v => v < 1 ? `${Math.max(1, Math.round(v * 10)) * 100} m` : v < 10 ? `${v.toFixed(1).replace('.', ',')} km` : `${Math.round(v).toLocaleString('pt-BR')} km`;
@@ -85,7 +85,25 @@ function coverHTML(t, cls) {
   const icn = t.modality === 'online' ? 'globe' : t.modality === 'hibrido' ? 'split' : 'compass';
   return `<span class="cover fallback ${cls || ''}" style="--h:${coverHue(t)}" aria-hidden="true">${ic(icn, 's24')}<b>${esc(t.system || '')}</b></span>`;
 }
-const placeLine = t => [t.place, (t.addrParts && [t.addrParts.district, t.addrParts.city].filter(Boolean).join(', ')) || ''].filter(Boolean).join(' · ');
+const placeLine = t => publicPlace(t);
+const pref = () => Object.assign({}, me() || {}, (S.leitura && S.leitura.prefs) || {});
+const blockedMe = u => isBlocked(pref(), u);
+const favOf = t => isFav(pref(), t.id);
+async function saveMyProfile(patch, msg) {
+  if (!me()) return false;
+  const ok = await upd('profiles', S.uid, patch); // merge no servidor: sem ressuscitar snapshot velho
+  if (ok && msg) toast(msg);
+  return ok;
+}
+async function savePrefs(patch, msg) {
+  const prefs = Object.assign({}, (S.leitura && S.leitura.prefs) || {}, patch);
+  const doc = clone(S.leitura || {}); delete doc.id; doc.prefs = prefs;
+  let ok = false;
+  try { await B.set('leitura', 'leitura', doc); ok = true; S.leitura = Object.assign({}, doc, { id: 'leitura' }); }
+  catch (e) { console.error(e); toast('Não consegui salvar agora. Tente de novo.', 'bad'); }
+  if (ok && msg) toast(msg);
+  return ok;
+}
 const avs = (list, sz) => `<span class="avs">${list.slice(0, 4).map(u => avatar(u, sz || 24)).join('')}</span>`;
 const lvBars = l => `<span class="lv l${l}" title="${LEVELS[l] || ''}"><i></i><i></i><i></i></span>`;
 
@@ -116,7 +134,7 @@ const del = (coll, id) => run(() => B.del(coll, id));
 const add = (coll, data) => run(() => B.add(coll, clone(data)));
 
 function memoryBackend(uid) {
-  const store = { profiles: [], mesas: [], pedidos: [], amizades: [], mensagens: [], leitura: [] }, subs = [];
+  const store = { profiles: [], mesas: [], pedidos: [], amizades: [], mensagens: [], leitura: [], denuncias: [], enderecos: [] }, subs = [];
   const view = n => { const rows = store[n]; if (n === 'amizades' || n === 'mensagens') return rows.filter(r => r.users.includes(uid)); return rows; };
   const notify = n => subs.filter(s => s.n === n).forEach(s => s.cb(clone(view(n)).map(x => x)));
   return {
@@ -133,7 +151,8 @@ function seedDemo(b) {
   const now = Date.now(), H = 3600e3, D = 24 * H; const iso = n => new Date(now + n * D).toISOString().slice(0, 10);
   const st = b.store;
   const P = (id, name, roles, lat, lng, extra) => st.profiles.push(Object.assign({ id, name, roles, lat, lng, bio: '', lookingForGame: true, systems: {}, styles: [], avail: [] }, extra || {}));
-  P('demo-me', 'Você (demo)', { n: true, p: true }, -23.56, -46.66, { bio: 'Narrador nas horas vagas, jogador sempre.', systems: { 'D&D 5e': 3, 'Call of Cthulhu': 2 }, styles: ['Roleplay', 'Investigação'], avail: ['5-n', '6-t', '6-n'] });
+  P('demo-me', 'Você (demo)', { n: true, p: true }, -23.56, -46.66, { bio: 'Narrador nas horas vagas, jogador sempre.', systems: { 'D&D 5e': 3, 'Call of Cthulhu': 2 }, styles: ['Roleplay', 'Investigação'], avail: ['5-n', '6-t', '6-n'], locCity: 'São Paulo', locDistrict: 'Pinheiros', locAccuracy: 40, locSource: 'gps', locAt: now - D, waitlist: [{ mesaId: 'm8', at: now - H }] });
+  st.leitura.push({ id: 'leitura', prefs: { prefRadius: 25, alertNear: true, lastSeenAt: now - 2 * D, favorites: ['m3'], favMeta: { m3: { at: now - 3 * D, left: 0 } }, blocked: [] } });
   P('u-marina', 'Marina Duarte', { n: true, p: true }, -23.53, -46.64, { photoUrl: 'icon.svg', bio: 'Mestre de terror e mistério. Sessões curtas e tensas.', systems: { 'Call of Cthulhu': 3, 'Ordem Paranormal': 3 }, styles: ['Terror', 'Investigação'], avail: ['2-n', '4-n'] });
   P('u-caio', 'Caio Ferraz', { n: true, p: false }, -22.97, -43.18, { bio: 'Narro em um bar de Copacabana todo sábado.' });
   P('u-bia', 'Beatriz Lima', { n: true, p: true }, -19.93, -43.94, { bio: 'Gosto de campanhas longas e personagens com defeitos.', systems: { 'Tormenta20': 3, 'D&D 5e': 2 }, styles: ['Roleplay', 'Política e intriga'], avail: ['0-t', '6-t', '3-n'] });
@@ -142,15 +161,17 @@ function seedDemo(b) {
   P('u-leo', 'Leonardo Cunha', { n: false, p: true }, -23.6, -46.67, { bio: 'Veterano de Vampiro, aberto a novidades.', systems: { 'Vampiro: A Máscara': 3, 'Blades in the Dark': 2 }, styles: ['Roleplay', 'Política e intriga'], avail: ['4-n', '5-n'] });
   const T = (id, owner, t) => st.mesas.push(Object.assign({ id, owner, createdAt: now - D, open: true, styles: [], novice: false, desc: '', dur: 4 }, t));
   T('m1', 'u-marina', { title: 'O Farol de Innsmouth', system: 'Call of Cthulhu', kind: 'rec', dows: [2], freq: 'w', time: '20:00', modality: 'presencial', place: 'Ludus Café', address: 'Rua dos Pinheiros, 500, Pinheiros, São Paulo', lat: -23.5667, lng: -46.6925, slots: 5, novice: true, styles: ['Terror', 'Investigação'], coverUrl: 'cover.svg', addrParts: { cep: '05422-030', street: 'Rua dos Pinheiros', number: '500', district: 'Pinheiros', city: 'São Paulo', uf: 'SP' }, geoPrecision: 'numero', desc: 'Investigação em uma vila costeira onde as marés não fazem sentido. Ficha pronta na mesa, sem preparo prévio.' });
-  T('m7', 'u-bia', { title: 'Cinzas sobre Pinheiros', system: 'Tormenta20', kind: 'rec', dows: [4], freq: 'w', time: '19:00', modality: 'presencial', place: 'Ludus Café', address: 'Rua dos Pinheiros, 500, Pinheiros, São Paulo', addrParts: { cep: '05422-030', street: 'Rua dos Pinheiros', number: '500', district: 'Pinheiros', city: 'São Paulo', uf: 'SP' }, geoPrecision: 'numero', lat: -23.5667, lng: -46.6925, slots: 4, novice: true, styles: ['Roleplay'], desc: 'Mesmo café, outra aventura: quinta é dia de Tormenta20.' });
+  T('m7', 'u-bia', { title: 'Cinzas sobre Pinheiros', system: 'Tormenta20', kind: 'rec', dows: [4], freq: 'w', time: '19:00', modality: 'presencial', place: 'Ludus Café', address: 'Rua dos Pinheiros, 500, Pinheiros, São Paulo', addrParts: { cep: '05422-030', street: 'Rua dos Pinheiros', number: '500', district: 'Pinheiros', city: 'São Paulo', uf: 'SP' }, geoPrecision: 'numero', lat: -23.5667, lng: -46.6925, slots: 4, novice: true, styles: ['Roleplay'], desc: 'Mesmo café, outra aventura: quinta é dia de Tormenta20.', createdAt: now - 2 * H });
   T('m2', 'u-marina', { title: 'Cripta da Madrugada', system: 'Ordem Paranormal', kind: 'single', date: iso(4), time: '19:30', modality: 'online', platform: 'Discord e Foundry', slots: 4, styles: ['Terror', 'Combate tático'], desc: 'One-shot de terror para quem quer sobreviver até o amanhecer.' });
   T('m3', 'u-caio', { title: 'Rota dos Mercadores Perdidos', system: 'D&D 5e', kind: 'rec', dows: [6], freq: 'w', time: '15:00', modality: 'presencial', place: 'Bar Dado de Cobre', address: 'Av. Atlântica, 1000, Copacabana, Rio de Janeiro', lat: -22.9711, lng: -43.1862, slots: 6, novice: true, styles: ['Exploração', 'Roleplay'], desc: 'Campanha de mundo aberto, nível 3. Aceitamos novos aventureiros.' });
   T('m4', 'u-bia', { title: 'A Coroa de Cinzas', system: 'Tormenta20', kind: 'rec', dows: [0], freq: 'q', time: '14:00', modality: 'hibrido', place: 'Casa da Bia', address: 'Rua Pernambuco, 1000, Savassi, Belo Horizonte', lat: -19.9381, lng: -43.9345, platform: 'Discord', slots: 4, styles: ['Roleplay', 'Política e intriga'], desc: 'Intriga na corte de Valkaria. Quinzenal, mesa presencial com transmissão para quem não puder ir.' });
   T('m5', 'u-bia', { title: 'Taverna das Cartas Marcadas', system: 'D&D 5e', kind: 'single', date: iso(2), time: '20:00', modality: 'presencial', place: 'Loja Guilda do Dado', address: 'Rua da Bahia, 1148, Centro, Belo Horizonte', lat: -19.9208, lng: -43.9378, slots: 5, novice: true, styles: ['Narrativo e leve'], desc: 'Sessão única para apresentar o jogo a quem nunca jogou.' });
   T('m6', 'demo-me', { title: 'Contratos de Sangue', system: 'Blades in the Dark', kind: 'rec', dows: [5], freq: 'w', time: '20:30', modality: 'presencial', place: 'Estúdio Roleta', address: 'Rua Harmonia, 200, Vila Madalena, São Paulo', lat: -23.5546, lng: -46.6911, slots: 4, styles: ['Roleplay', 'Investigação'], desc: 'Uma equipe de criminosos tentando a sorte em Doskvol.' });
+  T('m8', 'u-marina', { title: 'O Último Trem para Arkham', system: 'Call of Cthulhu', kind: 'rec', dows: [3], freq: 'w', time: '20:00', modality: 'presencial', place: 'Ludus Café', address: 'Rua dos Pinheiros, 500, Pinheiros, São Paulo', addrParts: { cep: '05422-030', street: 'Rua dos Pinheiros', number: '500', district: 'Pinheiros', city: 'São Paulo', uf: 'SP' }, geoPrecision: 'numero', lat: -23.5667, lng: -46.6925, slots: 4, styles: ['Terror'], desc: 'Mesa lotada de exemplo: entre na lista de espera.', createdAt: now - 9 * D });
   const R = (mesaId, mesaOwner, u, status, at) => st.pedidos.push({ id: mesaId + '_' + u, mesaId, mesaOwner, uid: u, status, at });
   R('m1', 'u-marina', 'u-tomas', 'in', now - 2 * D); R('m1', 'u-marina', 'u-leo', 'in', now - 3 * D); R('m1', 'u-marina', 'demo-me', 'in', now - 5 * D);
   R('m6', 'demo-me', 'u-tomas', 'pending', now - H); R('m6', 'demo-me', 'u-leo', 'in', now - 3 * D);
+  ['u-tomas', 'u-leo', 'u-iris', 'u-caio'].forEach(u => R('m8', 'u-marina', u, 'in', now - D)); // m8 lotada: demo da lista de espera
   const F = (from, to, status) => st.amizades.push({ id: from + '_' + to, from, to, users: [from, to], status, at: now - D });
   F('u-marina', 'demo-me', 'accepted'); F('u-bia', 'demo-me', 'accepted'); F('u-tomas', 'demo-me', 'pending');
   const Mg = (id, from, to, text, ts) => st.mensagens.push({ id, from, to, users: [from, to], text, ts });
@@ -177,9 +198,9 @@ function initMap() {
     if (!tables.length) return;
     const day = t => { const d = t.kind === 'rec' ? (t.dows && t.dows.length ? t.dows : [t.dow ?? 7]) : (t.date ? [new Date(t.date + 'T12:00').getDay()] : [7]); return Math.min(...d.map(Number)); };
     tables.sort((a, b) => day(a) - day(b) || String(a.time || '').localeCompare(String(b.time || '')) || String(a.title).localeCompare(String(b.title), 'pt'));
-    showPinCard({ key: 'cluster:' + tables.map(t => t.id).sort().join('+'), cluster: true, head: 'Aventuras por aqui', lat: e.latlng.lat, lng: e.latlng.lng, tables });
+    highlightTables(tables.map(t => t.id), true); showPinCard({ key: 'cluster:' + tables.map(t => t.id).sort().join('+'), cluster: true, head: 'Aventuras por aqui', lat: e.latlng.lat, lng: e.latlng.lng, tables });
   });
-  cluster.on('clustermouseout', () => { if (mobile() || !S.pinCard) return; const key = S.pinCard.g.key;
+  cluster.on('clustermouseout', e => { try { highlightTables(e.layer.getAllChildMarkers().flatMap(m => (m._g && m._g.tables) || []).map(t => t.id), false); } catch (err) {} if (mobile() || !S.pinCard) return; const key = S.pinCard.g.key;
     setTimeout(() => { if (S.pinCard && S.pinCard.g.key === key && !S.pinCard.el.matches(':hover')) hidePinCard(); }, 250); });
   cluster.on('clusterclick', () => hidePinCard());
   map.addLayer(cluster);
@@ -199,7 +220,7 @@ function focusOn(lat, lng, z) {
   const c = map.unproject(map.project([lat, lng], z).subtract([dx, dy]), z);
   if (reduced()) map.setView(c, z, { animate: false }); else map.flyTo(c, z, { duration: .6 });
 }
-function pinList() { return filtered().filter(hasPlace); }
+function pinList() { const ids = new Set(listFor(S.ptab).map(t => t.id)); return filtered().filter(t => hasPlace(t) && ids.has(t.id)); }
 function pinCardHTML(g) {
   const rows = g.tables.map(t => { const left = seatsLeft(t);
     return `<button class="pcrow" data-act="sel" data-k="${esc(t.id)}">${coverHTML(t, 'pc')}<span class="pcmain"><b>${esc(t.title)}</b><span>${esc(t.system)} · ${esc(whenText(t))}</span><span class="pcmeta">${left > 0 && t.open !== false ? `<span class="pill ok">${left} ${left === 1 ? 'vaga' : 'vagas'}</span>` : '<span class="pill warn">Lotada</span>'}<span>${esc(nameOf(t.owner))}</span></span></span></button>`; }).join('');
@@ -236,8 +257,8 @@ function syncMarkers() {
     if (!m) {
       m = L.marker([g.lat, g.lng], { icon: icon(), title: g.tables.map(t => t.title).join(' · '), alt: g.tables[0].title });
       m._g = g;
-      m.on('mouseover', () => { if (!mobile()) showPinCard(m._g); });
-      m.on('mouseout', () => { if (mobile() || !S.pinCard) return; const key = S.pinCard.g.key;
+      m.on('mouseover', () => { highlightTables(m._g.tables.map(t => t.id), true); if (!mobile()) showPinCard(m._g); });
+      m.on('mouseout', () => { highlightTables(m._g.tables.map(t => t.id), false); if (mobile() || !S.pinCard) return; const key = S.pinCard.g.key;
         setTimeout(() => { if (S.pinCard && S.pinCard.g.key === key && !S.pinCard.el.matches(':hover')) hidePinCard(); }, 250); });
       m.on('click', () => { if (mobile() || m._g.tables.length > 1) showPinCard(m._g); else selectTable(m._g.tables[0].id); });
       markers.set(g.key, m); cluster.addLayer(m); m._sig = sig;
@@ -249,7 +270,11 @@ function syncMarkers() {
     if (S.pinCard.g.tables.some(t => !ids.has(t.id))) hidePinCard(); else positionPinCard(); }
   else if (S.pinCard && !seen.has(S.pinCard.g.key)) hidePinCard(); else positionPinCard();
   const l = myLoc();
-  if (l) { if (!meMarker) meMarker = L.marker([l.lat, l.lng], { icon: L.divIcon({ className: 'mk', html: '<div class="mepin"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: -500 }).addTo(map); else meMarker.setLatLng([l.lat, l.lng]); }
+  if (l) { const city = (me() || {}).locCity; const html = `<div class="mewrap"><div class="mepin"></div><span class="melabel">Você${city ? ' · ' + esc(city) : ''}</span></div>`;
+    const icon = L.divIcon({ className: 'mk', html, iconSize: [18, 18], iconAnchor: [9, 9] });
+    if (!meMarker) meMarker = L.marker([l.lat, l.lng], { icon, interactive: false, zIndexOffset: -500 }).addTo(map);
+    else { meMarker.setLatLng([l.lat, l.lng]); if (meMarker._city !== city) meMarker.setIcon(icon); }
+    meMarker._city = city; }
   else if (meMarker) { meMarker.remove(); meMarker = null; }
 }
 function startPick(label, cb, onCancel) {
@@ -262,8 +287,19 @@ function renderBanner() {
   if (S.pick) return; let h = '';
   if (S.demo) h += `<div class="bn soft">${ic('flask-conical', 's14')}<span>Modo demonstração, dados de exemplo</span></div>`;
   if (S.slow) h += `<div class="bn soft">${ic('wifi-off', 's14')}<span>Os dados ainda não responderam. Pode estar desatualizado.</span></div>`;
-  if (S.view === 'map' && me() && !myLoc() && !S.demo) h += `<div class="bn">${ic('navigation')}<span>Defina sua posição para ver distâncias</span><button data-act="setpos">Definir</button></div>`;
+  if (S.view === 'map' && me() && !S.demo) {
+    const stale = locStale(me());
+    if (!myLoc()) h += `<div class="bn">${ic('navigation')}<span>Defina sua posição para ver distâncias</span><button data-act="setpos">Definir</button></div>`;
+    else if (stale && !S.locDismissed) h += `<div class="bn">${ic('triangle-alert')}<span>${stale === 'imprecisa' ? 'Sua posição salva é imprecisa e pode estar no bairro errado.' : 'Sua posição salva pode estar antiga ou errada.'} Confira onde o mapa te colocou.</span><button data-act="setpos">Não é aqui? Corrigir</button><button data-act="dismissloc" aria-label="Dispensar aviso">×</button></div>`;
+  }
+  if (S.view === 'map' && S.alerts.length && !S.alertsDismissed)
+    h += S.alerts.slice(0, 2).map(a => `<div class="bn alertbn">${ic('bell')}<span>${esc(a.text)}</span><button data-act="sel" data-k="${esc(a.mesaId)}">Ver</button></div>`).join('')
+      + `<div class="bn soft">${S.alerts.length > 2 ? `<span>+${S.alerts.length - 2} aviso(s)</span>` : ''}<button data-act="dismissalerts" style="color:var(--ink2);background:transparent">Dispensar avisos</button></div>`;
   $('#banner').innerHTML = h;
+}
+function refreshAlerts() {
+  if (!me() || S.boot) return;
+  S.alerts = computeAlerts({ profile: pref(), uid: S.uid, mesas: allTables().filter(isActive), pedidos: S.pedidos, profiles: S.profiles });
 }
 
 /* geocodificação (Nominatim, do OpenStreetMap) */
@@ -303,23 +339,89 @@ async function reverseGeocode(lat, lng) {
   const a = x.address || {};
   return { label: x.display_name || '', parts: { cep: a.postcode || '', street: a.road || '', number: a.house_number || '', district: a.suburb || a.neighbourhood || a.city_district || '', city: a.city || a.town || a.village || '', uf: (a['ISO3166-2-lvl4'] || '').replace('BR-', '') } };
 }
-async function geoLocate() { return new Promise(res => { try { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { timeout: 9000, maximumAge: 60000 }); } catch (e) { res(null); } }); }
-async function useMyLocation() {
-  const g = await geoLocate(); if (!g || !me()) return false;
-  const p = clone(me()); delete p.id; p.lat = round2(g.lat); p.lng = round2(g.lng); const ok = await put('profiles', S.uid, p); if (ok) focusOn(p.lat, p.lng, 13); return ok;
-}
-function setPos() {
-  useMyLocation().then(ok => {
-    if (ok) return;
-    startPick('Toque no mapa para marcar onde você está', (la, lo) => { const p = clone(me()); delete p.id; p.lat = round2(la); p.lng = round2(lo); put('profiles', S.uid, p).then(ok => ok && toast('Posição salva.')); focusOn(la, lo, 13); }, null);
+async function geoLocate() {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res({ error: 'unsupported' });
+    navigator.geolocation.getCurrentPosition(
+      p => res({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
+      e => res({ error: e.code === 1 ? 'denied' : e.code === 3 ? 'timeout' : 'unavailable' }),
+      { timeout: 9000, maximumAge: 60000 });
   });
+}
+const locName = parts => [parts && parts.district, parts && parts.city].filter(Boolean).join(', ') || 'local não identificado';
+// Nada é salvo sem a pessoa confirmar bairro/cidade encontrados.
+async function confirmLocation(cand, source, after) {
+  let parts = cand.parts || null;
+  if (!parts) { try { parts = (await reverseGeocode(cand.lat, cand.lng)).parts; } catch (e) { parts = {}; } }
+  const acc = cand.accuracy != null ? Math.round(cand.accuracy) : null;
+  S.locCand = { lat: cand.lat, lng: cand.lng, accuracy: acc, source, parts, after };
+  openModal(`<h2>Você está aqui?</h2>
+   <p class="muted">Achei você em <b>${esc(locName(parts))}</b>${parts.uf ? ' · ' + esc(parts.uf) : ''}${acc != null ? ` (precisão de ±${acc >= 1000 ? (acc / 1000).toFixed(1).replace('.', ',') + ' km' : acc + ' m'} — no computador isso costuma errar o bairro)` : ''}.</p>
+   <p class="muted small">Salvamos só uma posição aproximada (cerca de 1 km), para calcular distâncias. Se o bairro estiver errado, não confirme: corrija pelo CEP, pela cidade ou tocando no mapa.</p>
+   <div class="mfoot wrap"><button class="btn secondary" data-act="locfix">Não é aqui? Corrigir</button><button class="btn primary" data-act="locconfirm">${ic('check', 's14')}É aqui, salvar</button></div>`);
+}
+async function saveLocation(cand) {
+  const ok = await saveMyProfile({
+    lat: round2(cand.lat), lng: round2(cand.lng),
+    locCity: (cand.parts && cand.parts.city) || '', locDistrict: (cand.parts && cand.parts.district) || '',
+    locAccuracy: cand.accuracy != null ? Math.round(cand.accuracy) : null,
+    locSource: cand.source, locAt: Date.now()
+  }, `Posição salva: ${locName(cand.parts)}.`);
+  if (ok) { focusOn(round2(cand.lat), round2(cand.lng), 13); refresh(); }
+  return ok;
+}
+function locationHelp(error) {
+  const why = !error ? 'Defina pelo CEP, por bairro/cidade ou tocando no mapa. Você confirma o bairro/cidade antes de salvar.' : error === 'denied'
+    ? 'O navegador bloqueou a localização deste site. Para liberar: toque no cadeado (ou “aA”) ao lado do endereço, abra as permissões do site e permita Localização; depois tente de novo.'
+    : error === 'timeout'
+      ? 'A localização demorou demais para responder. Tente de novo perto de uma janela, ou defina pelo CEP/cidade/mapa abaixo.'
+      : 'Não consegui acessar a localização do aparelho agora. Defina pelo CEP, pela cidade ou tocando no mapa.';
+  openModal(`<h2>Definir minha posição</h2><p class="muted">${why}</p>
+   <div class="field"><label for="loc-q">CEP ou bairro, cidade</label><input class="inp" id="loc-q" placeholder="Ex.: 07800-000 ou Centro, Franco da Rocha" autocomplete="off"></div>
+   <div class="ares" id="loc-res"></div>
+   <div class="mfoot wrap"><button class="btn secondary" data-act="locpick">${ic('crosshair', 's14')}Tocar no mapa</button><button class="btn secondary" data-act="locgps">${ic('navigation', 's14')}Tentar o GPS de novo</button><button class="btn primary" data-act="locsearch">${ic('search', 's14')}Buscar</button></div>`);
+  const q = $('#loc-q'); if (q) { q.focus(); q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchLocation(); } }); }
+}
+async function searchLocation() {
+  const raw = ($('#loc-q') || {}).value || ''; const q = raw.trim(); if (!q) { toast('Digite um CEP ou bairro, cidade.', 'bad'); return; }
+  const box = $('#loc-res'); if (box) box.innerHTML = '<p class="hint">Buscando…</p>';
+  try {
+    const cep = q.replace(/\D/g, '');
+    if (cep.length === 8) {
+      const j = await (await fetch('https://viacep.com.br/ws/' + cep + '/json/')).json();
+      if (j.erro) throw new Error('cep');
+      const rows = await nominatim('search', { q: [j.logradouro, j.bairro, j.localidade, j.uf, 'Brasil'].filter(Boolean).join(', '), limit: '3', countrycodes: 'br' });
+      if (!rows.length) throw new Error('geo');
+      const r = rows[0];
+      return confirmLocation({ lat: +r.lat, lng: +r.lon, parts: { district: j.bairro || '', city: j.localidade || '', uf: j.uf || '' } }, 'cep');
+    }
+    const rows = await nominatim('search', { q: q + ', Brasil', limit: '5', countrycodes: 'br' });
+    if (!rows.length) throw new Error('geo');
+    S.locRes = rows.map(r => ({ lat: +r.lat, lng: +r.lon, label: r.display_name, parts: { district: (r.address || {}).suburb || (r.address || {}).neighbourhood || '', city: (r.address || {}).city || (r.address || {}).town || (r.address || {}).village || '', uf: ((r.address || {})['ISO3166-2-lvl4'] || '').replace('BR-', '') } }));
+    if (box) box.innerHTML = '<span class="lbl">Resultados — escolha o certo</span>' + S.locRes.map((r, i) =>
+      `<button type="button" data-act="locpickres" data-i="${i}">${ic('map-pin', 's14')}<span class="sp">${esc(r.label)}</span></button>`).join('');
+  } catch (e) { if (box) box.innerHTML = '<p class="hint" style="color:var(--bad)">Não encontrei. Confira o CEP ou tente “bairro, cidade”, ou toque no mapa.</p>'; }
+}
+async function useMyLocation() {
+  const g = await geoLocate();
+  if (g.error) { locationHelp(g.error); return false; }
+  await confirmLocation(g, 'gps');
+  return true;
+}
+function setPos() { useMyLocation(); }
+function pickMyLocation() {
+  closeModalSilently();
+  startPick('Toque no mapa onde você está', (la, lo) => confirmLocation({ lat: la, lng: lo }, 'manual'), null);
 }
 
 /* ================= mesas: filtros e painel ================= */
 function filtered() {
   const q = S.f.q.trim().toLowerCase();
   return allTables().filter(isActive).filter(t => {
-    if (q && !(`${t.title} ${t.system} ${t.place || ''} ${t.address || ''} ${nameOf(t.owner)}`.toLowerCase().includes(q))) return false;
+    if (blockedMe(t.owner)) return false;
+    if (S.f.day !== '' && !daysOf(t).includes(+S.f.day)) return false;
+    if (S.f.fav && !favOf(t)) return false;
+    if (q && !(`${t.title} ${t.system} ${t.place || ''} ${districtOf(t)} ${cityOf(t)} ${nameOf(t.owner)}`.toLowerCase().includes(q))) return false;
     if (S.f.sys && t.system !== S.f.sys) return false;
     if (S.f.open && (seatsLeft(t) <= 0 || t.open === false)) return false;
     if (S.f.novice && !t.novice) return false;
@@ -327,15 +429,18 @@ function filtered() {
     return true;
   });
 }
-function listFor(tab) {
-  const l = filtered().filter(t => tab === 'near' ? t.modality !== 'online' : t.modality !== 'presencial');
-  if (tab === 'near' && myLoc()) l.sort((a, b) => (distOf(a.lat, a.lng) ?? 1e9) - (distOf(b.lat, b.lng) ?? 1e9));
-  else l.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+const radiusOf = () => S.f.radius != null ? S.f.radius : (pref().prefRadius != null ? pref().prefRadius : 25);
+function listFor(tab, ignoreRadius) {
+  let l = filtered().filter(t => tab === 'near' ? t.modality !== 'online' : t.modality !== 'presencial');
+  if (tab === 'near' && myLoc()) {
+    if (!ignoreRadius) l = l.filter(t => withinRadius(t, myLoc(), radiusOf()));
+    l.sort((a, b) => (distOf(a.lat, a.lng) ?? 1e9) - (distOf(b.lat, b.lng) ?? 1e9));
+  } else l.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   return l;
 }
 function initPanelHead() {
   $('#pHead').innerHTML = `
-  <div class="search">${ic('search')}<input id="q" type="search" placeholder="Buscar mesa, sistema ou endereço" aria-label="Buscar mesas" autocomplete="off"></div>
+  <div class="search">${ic('search')}<input id="q" type="search" placeholder="Buscar mesa, sistema, bairro ou cidade" aria-label="Buscar mesas" autocomplete="off"></div>
   <div class="chips" id="chips"></div>
   <div class="tabs" id="ptabs" role="tablist"></div>`;
   $('#q').addEventListener('input', e => { S.f.q = e.target.value; renderList(); syncMarkers(); });
@@ -346,11 +451,16 @@ function initPanelHead() {
 function renderChips() {
   const sysUsed = [...new Set(allTables().map(t => t.system))].sort();
   $('#chips').innerHTML = `
+   ${S.ptab === 'near' ? `<select class="chip" id="fradius" aria-label="Raio de busca">${[[5, 'Até 5 km'], [10, 'Até 10 km'], [25, 'Até 25 km'], [50, 'Até 50 km'], [0, 'Todas as distâncias']].map(o => `<option value="${o[0]}" ${radiusOf() === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>` : ''}
    <button class="chip" aria-pressed="${S.f.open}" data-act="f" data-f="open">${ic('armchair', 's14')}Com vagas</button>
    <button class="chip" aria-pressed="${S.f.friends}" data-act="f" data-f="friends">${ic('users', 's14')}Amigos</button>
    <button class="chip" aria-pressed="${S.f.novice}" data-act="f" data-f="novice">${ic('sprout', 's14')}Iniciantes</button>
-   <select class="chip" id="fsys" aria-label="Filtrar por sistema"><option value="">Qualquer sistema</option>${sysUsed.map(s => `<option ${S.f.sys === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`;
+   <button class="chip" aria-pressed="${S.f.fav}" data-act="f" data-f="fav">${ic('heart', 's14')}Favoritas</button>
+   <select class="chip" id="fsys" aria-label="Filtrar por sistema"><option value="">Qualquer sistema</option>${sysUsed.map(s => `<option ${S.f.sys === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+   <select class="chip" id="fday" aria-label="Filtrar por dia da semana"><option value="">Qualquer dia</option>${DAYS_LONG.map((n, i) => `<option value="${i}" ${String(S.f.day) === String(i) ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
   $('#fsys').onchange = e => { S.f.sys = e.target.value; renderList(); syncMarkers(); };
+  $('#fday').onchange = e => { S.f.day = e.target.value; renderList(); syncMarkers(); };
+  const fr = $('#fradius'); if (fr) fr.onchange = e => { S.f.radius = +e.target.value; if (me() && !S.demo) savePrefs({ prefRadius: S.f.radius }); renderList(); syncMarkers(); };
 }
 function renderTabs() {
   const n = listFor('near').length, o = listFor('online').length;
@@ -359,11 +469,13 @@ function renderTabs() {
 function tcard(t) {
   const left = seatsLeft(t), full = left <= 0 || t.open === false, d = hasPlace(t) ? distOf(t.lat, t.lng) : null, fr = friendsIn(t);
   const icn = t.modality === 'online' ? 'globe' : t.modality === 'hibrido' ? 'split' : 'map-pin';
-  return `<button class="tcard has-cover" data-act="sel" data-k="${esc(t.id)}">
+  return `<button class="tcard has-cover" data-act="sel" data-k="${esc(t.id)}" data-tid="${esc(t.id)}">
     ${coverHTML(t, 'thumb')}
     <span class="tmain"><b>${esc(t.title)}</b><span class="tsub">${esc(t.system)} · ${esc(whenText(t))}</span>
     <span class="tmeta">${full ? `<span class="pill">${t.open === false ? 'Inscrições fechadas' : 'Lotada'}</span>` : `<span class="pill ok">${left} ${left === 1 ? 'vaga' : 'vagas'}</span>`}
+      ${placeLine(t) ? `<span>${esc(placeLine(t))}</span>` : ''}
       ${d != null ? `<span>${fmtKm(d)}</span>` : ''}
+      ${favOf(t) ? `<span class="favmark" title="Favorita">${ic('heart', 's14')}</span>` : ''}
       <span>${esc(nameOf(t.owner))}</span>${fr.length ? `<span class="row" style="gap:4px">${avs(fr, 20)}<span class="small" style="color:var(--ok);font-weight:600">amigo${fr.length > 1 ? 's' : ''}</span></span>` : ''}</span></span></button>`;
 }
 function renderList() {
@@ -374,13 +486,21 @@ function renderList() {
   const l = listFor(S.ptab); let h = '';
   if (S.ptab === 'near' && me() && !myLoc() && !S.demo) h += `<div class="card row" style="padding:12px 14px">${ic('navigation')}<span class="sp small">Defina sua posição para ordenar por distância.</span><button class="btn sm secondary" data-act="setpos">Definir</button></div>`;
   if (!l.length) {
-    const filt = S.f.q || S.f.sys || S.f.open || S.f.friends || S.f.novice;
-    h += `<div class="empty"><span class="eic">${ic(S.ptab === 'near' ? 'compass' : 'globe', 's24')}</span><b>${filt ? 'Nenhuma mesa com esses filtros' : S.ptab === 'near' ? 'Nenhuma mesa inscrita ainda' : 'Nenhuma mesa online ainda'}</b><p>${filt ? 'Limpe os filtros ou busque outro sistema.' : 'Seja o primeiro narrador a marcar uma mesa no mapa.'}</p>${filt ? `<button class="btn secondary sm" data-act="clearf">Limpar filtros</button>` : `<button class="btn primary sm" data-act="newT">${ic('plus')}Inscrever mesa</button>`}</div>`;
+    const filt = S.f.q || S.f.sys || S.f.open || S.f.friends || S.f.novice || S.f.day !== '' || S.f.fav;
+    const near = S.ptab === 'near' && myLoc() ? nearestOf(listFor('near', true), myLoc()) : null;
+    const radius = radiusOf();
+    if (S.ptab === 'near' && near && radius && near.km > radius && !filt)
+      h += `<div class="empty"><span class="eic">${ic('compass', 's24')}</span><b>Nenhuma mesa em ${radius} km de você</b><p>A mais próxima é “${esc(near.t.title)}”, a ${fmtKm(near.km)}${cityOf(near.t) ? ' em ' + esc(cityOf(near.t)) : ''}. Amplie o raio, inscreva a sua mesa ou convide um narrador da sua região.</p>
+      <span class="row wrap" style="justify-content:center"><button class="btn primary sm" data-act="widerradius">Ampliar o raio</button><button class="btn secondary sm" data-act="newT">${ic('plus')}Inscrever mesa</button><button class="btn secondary sm" data-act="inviteapp">${ic('share-2', 's14')}Convidar narrador</button></span></div>`;
+    else
+      h += `<div class="empty"><span class="eic">${ic(S.ptab === 'near' ? 'compass' : 'globe', 's24')}</span><b>${filt ? 'Nenhuma mesa com esses filtros' : S.ptab === 'near' ? 'Nenhuma mesa inscrita ainda' : 'Nenhuma mesa online ainda'}</b><p>${filt ? 'Limpe os filtros ou busque outro sistema.' : 'Seja o primeiro narrador a marcar uma mesa no mapa — ou convide quem narra na sua região.'}</p><span class="row wrap" style="justify-content:center">${filt ? `<button class="btn secondary sm" data-act="clearf">Limpar filtros</button>` : `<button class="btn primary sm" data-act="newT">${ic('plus')}Inscrever mesa</button><button class="btn secondary sm" data-act="inviteapp">${ic('share-2', 's14')}Convidar narrador</button>`}</span></div>`;
   } else h += l.map(tcard).join('');
+  if (S.ptab === 'near' && me() && !S.demo)
+    h += `<button type="button" class="switch" data-act="alertnear" aria-pressed="${!!pref().alertNear}"><span class="tr"></span><span><b>Avisar quando surgir mesa perto</b><br><span class="small muted">O aviso aparece aqui dentro da Bússola ao abrir (sem e-mail nem push por enquanto), para mesas novas dentro do raio escolhido.</span></span></button>`;
   $('#pBody').innerHTML = h;
 }
 function selectTable(id) {
-  const t = getT(id); if (!t) return; S.sel = id; hidePinCard();
+  const t = getT(id); if (!t) return; if (blockedMe(t.owner)) { toast('Você bloqueou o narrador desta mesa. Desbloqueie em Eu › Perfil para ver.', 'bad'); return; } S.sel = id; hidePinCard();
   try { const u = new URL(location.href); u.searchParams.set('mesa', id); history.replaceState(null, '', u); } catch (e) {}
   if (S.view !== 'map') go('map');
   if (mobile()) S.sheet = 'open';
@@ -401,10 +521,21 @@ function renderDetail() {
   else if (st === 'in') cta = `<div class="card row" style="background:var(--ok-soft);border-color:transparent;color:var(--ok)">${ic('circle-check')}<b class="sp">Você está nesta mesa</b><button class="btn sm ghost" data-act="withdraw" data-k="${esc(t.id)}">Sair</button></div>`;
   else if (st === 'pending') cta = `<div class="card row" style="background:var(--warn-soft);border-color:transparent;color:var(--warn)">${ic('hourglass')}<b class="sp">Pedido enviado, aguardando o narrador</b><button class="btn sm ghost" data-act="withdraw" data-k="${esc(t.id)}">Cancelar</button></div>`;
   else if (st === 'no') cta = `<div class="card row" style="background:var(--bad-soft);border-color:transparent;color:var(--bad)">${ic('circle-x')}<b class="sp">O narrador não pôde aceitar seu pedido</b><button class="btn sm ghost" data-act="request" data-k="${esc(t.id)}">Pedir de novo</button></div>`;
-  else cta = `<button class="btn primary block" data-act="request" data-k="${esc(t.id)}" ${full || t.open === false ? 'disabled' : ''}>${ic('hand')}${t.open === false ? 'Inscrições fechadas' : full ? 'Mesa lotada' : 'Pedir uma vaga'}</button>`;
-  const manage = mine ? `<div class="sect"><h3>Pedidos de vaga (${r.pending.length})</h3>${r.pending.length ? r.pending.map(u => `<div class="req">${avatar(u, 36)}<div class="sp person"><div><b>${esc(nameOf(u))}</b><span class="small muted">${playerBrief(u)}</span></div></div><button class="btn sm primary" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="1" ${full ? 'disabled' : ''}>Aceitar</button><button class="btn sm ghost" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="0">Recusar</button></div>`).join('') : `<p class="muted small">Nenhum pedido no momento. Convide jogadores na aba Jogadores.</p>`}${r.ok.length ? `<p class="small muted">Para remover alguém da mesa, abra Eu › Minhas mesas.</p>` : ''}</div>` : '';
+  else if (full && t.open !== false) {
+    const pos = waitPosition(S.profiles, t.id, S.uid, S.pedidos);
+    cta = pos
+      ? `<div class="card row" style="background:var(--warn-soft);border-color:transparent;color:var(--warn)">${ic('hourglass')}<b class="sp">Você é o ${pos}º da lista de espera</b><button class="btn sm ghost" data-act="waitleave" data-k="${esc(t.id)}">Sair da fila</button></div>`
+      : `<button class="btn primary block" data-act="waitjoin" data-k="${esc(t.id)}">${ic('hourglass')}Mesa lotada — entrar na lista de espera</button>`;
+  }
+  else cta = `<button class="btn primary block" data-act="request" data-k="${esc(t.id)}" ${t.open === false ? 'disabled' : ''}>${ic('hand')}${t.open === false ? 'Inscrições fechadas' : 'Pedir uma vaga'}</button>`;
+  const manage = mine ? `<div class="sect"><h3>Pedidos de vaga (${r.pending.length})</h3>${r.pending.filter(u => !blockedMe(u)).length ? r.pending.filter(u => !blockedMe(u)).map(u => `<div class="req">${avatar(u, 36)}<div class="sp person"><div><b>${esc(nameOf(u))}</b><span class="small muted">${playerBrief(u)}</span></div></div><button class="btn sm primary" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="1" ${full ? 'disabled' : ''}>Aceitar</button><button class="btn sm ghost" data-act="decide" data-k="${esc(t.id)}" data-u="${esc(u)}" data-y="0">Recusar</button></div>`).join('') : `<p class="muted small">Nenhum pedido no momento. Convide jogadores na aba Jogadores.</p>`}${r.ok.length ? `<p class="small muted">Para remover alguém da mesa, abra Eu › Minhas mesas.</p>` : ''}
+  ${waitQueue(S.profiles, t.id, S.pedidos).length ? `<h3 style="margin-top:14px">Lista de espera (${waitQueue(S.profiles, t.id, S.pedidos).length})</h3>${waitQueue(S.profiles, t.id, S.pedidos).map((w, i) => `<div class="req"><span class="pill">${i + 1}º</span>${avatar(w.uid, 34)}<div class="sp person"><div><b>${esc(nameOf(w.uid))}</b><span class="small muted">${playerBrief(w.uid)}</span></div></div><button class="iconbtn" data-act="msg" data-u="${esc(w.uid)}" aria-label="Mensagem">${ic('message-circle')}</button></div>`).join('')}<p class="small muted">Quando abrir vaga, o primeiro da fila recebe aviso aqui na Bússola e pode pedir a vaga.</p>` : ''}</div>` : '';
   const fs = friendState(t.owner);
-  const where = t.modality !== 'online' ? `<div>${ic('map-pin')}<span><b>${esc(t.place || 'Local da mesa')}</b>${t.address ? `<br><span class="muted">${esc(t.address)}</span>` : ''}${d != null ? `<br><span class="muted">${fmtKm(d)} de você</span>` : ''}${hasPlace(t) ? `<br><a href="https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">Como chegar</a>` : ''}</span></div>` : '';
+  const exact = S.exactAddr[t.id];
+  const seeExact = canSeeExactAddress(t, S.uid, st);
+  const exactText = exact ? exact.address : t.address;
+  const exactLat = exact ? exact.lat : t.lat, exactLng = exact ? exact.lng : t.lng;
+  const where = t.modality !== 'online' ? `<div>${ic('map-pin')}<span><b>${esc(t.place || 'Local da mesa')}</b>${seeExact && exactText ? `<br><span class="muted">${esc(exactText)}</span>` : placeLine(t) ? `<br><span class="muted">${esc([districtOf(t), cityOf(t)].filter(Boolean).join(', '))}</span><br><span class="small muted">${ic('shield', 's14')} Endereço exato só para quem está na mesa.</span>` : ''}${d != null ? `<br><span class="muted">≈ ${fmtKm(d)} de você</span>` : ''}${seeExact && exactLat != null ? `<br><a href="https://www.google.com/maps/dir/?api=1&destination=${exactLat},${exactLng}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">Como chegar</a>` : ''}</span></div>` : '';
   $('#pBody').innerHTML = `
     <button class="dback" data-act="back">${ic('chevron-left', 's20')}Voltar à lista</button>
     ${coverHTML(t, 'hero')}
@@ -422,7 +553,13 @@ function renderDetail() {
     ${(t.styles || []).length ? `<div class="sect"><h3>Estilo de jogo</h3><div class="tags">${t.styles.map(s => `<span class="tag">${esc(s)}</span>`).join('')}</div></div>` : ''}
     ${t.desc ? `<div class="sect"><h3>Sobre a aventura</h3><p style="white-space:pre-wrap;color:var(--ink2)">${esc(t.desc)}</p></div>` : ''}
     ${cta}
-    <button class="btn secondary block" data-act="share" data-k="${esc(t.id)}">${ic('share-2')}Divulgar esta aventura</button>${manage}`;
+    <div class="row wrap">
+      <button class="btn secondary sp" data-act="fav" data-k="${esc(t.id)}" aria-pressed="${favOf(t)}">${ic('heart', 's14')}${favOf(t) ? 'Favoritada' : 'Favoritar'}</button>
+      <button class="btn secondary sp" data-act="ics" data-k="${esc(t.id)}">${ic('calendar-plus', 's14')}Calendário (.ics)</button>
+      <button class="btn secondary sp" data-act="share" data-k="${esc(t.id)}">${ic('share-2', 's14')}Divulgar</button>
+    </div>
+    ${mine ? '' : `<div class="row wrap"><button class="btn ghost sm" data-act="report" data-u="${esc(t.owner)}" data-k="${esc(t.id)}">${ic('flag', 's14')}Denunciar</button><button class="btn ghost sm" data-act="block" data-u="${esc(t.owner)}">${ic('ban', 's14')}Bloquear narrador</button></div>`}
+    ${manage}`;
 }
 function applySheet() { const p = $('#panel'); p.classList.toggle('peek', mobile() && S.sheet === 'peek' && !S.sel); if (S.view === 'map' && !S.pick) setTimeout(() => { renderBanner(); map && map.invalidateSize(); }, 260); }
 
@@ -477,9 +614,12 @@ async function uploadImage(kind, blob) {
 const blankDraft = () => ({ id: null, title: '', system: 'D&D 5e', systemOther: '', kind: 'rec', date: '', time: '20:00', dows: [5], dur: 4, freq: 'w', modality: 'presencial', place: '', address: '', addrLabel: '', addrParts: { cep: '', street: '', number: '', district: '', city: '', uf: '' }, geoPrecision: '', addrConfirmed: false, lat: null, lng: null, platform: '', slots: 4, novice: false, styles: [], desc: '', open: true, coverUrl: '' });
 function openTableForm(t) {
   if (!me()) return;
+  if (t && t.exactPrivate && !S.demo && !S.exactLoaded) { toast('Carregando o endereço privado da mesa… tente de novo em instantes.', 'bad'); loadExactAddresses(); return; }
   if (t) {
     const d = Object.assign(blankDraft(), clone(t));
     d.addrParts = Object.assign(blankDraft().addrParts, t.addrParts || {});
+    const ex = S.exactAddr[t.id];
+    if (ex) { d.addrParts = Object.assign(d.addrParts, ex.addrParts || {}); if (ex.address) d.address = ex.address; if (ex.lat != null) { d.lat = ex.lat; d.lng = ex.lng; } }
     if (!t.dows) d.dows = t.dow != null ? [+t.dow] : [5];
     d.dur = t.dur || 4;
     if (!SYSTEMS.includes(d.system)) { d.systemOther = d.system; d.system = 'Outro'; }
@@ -527,7 +667,7 @@ function renderTableForm(keep) {
    </div>
    ${!ap.street && d.address ? `<p class="hint">Endereço antigo guardado: “${esc(d.address)}”. Preencha os campos acima para melhorar a precisão; o pin atual não se perde.</p>` : ''}
    <div class="row wrap"><button type="button" class="btn secondary" id="geoBtn" data-act="geo">${ic('search', 's14')}Localizar endereço</button>
-   <span class="hint">Se a mesa é na casa de alguém, use um ponto de encontro público ou só o bairro. O endereço aparece para usuários logados.</span></div>
+   <span class="hint">Rua, número e CEP só aparecem para você e para quem for aceito na mesa; os demais veem bairro, cidade e distância aproximada. Se é casa de alguém, prefira ponto de encontro público.</span></div>
    <div class="ares" id="ares">${geoResHTML()}</div>
    <div class="field"><div id="mini" aria-label="Mapa para conferir e ajustar o local"></div>
      <div class="row wrap"><span class="hint sp" id="astat">${astatText()}</span>
@@ -699,15 +839,48 @@ async function saveDraftInner(forceDay, forceTime) {
   }
   const wasNew = !d.id; const p = me();
   if (!(p.roles || {}).n) { const np = clone(p); delete np.id; np.roles = Object.assign({}, np.roles, { n: true }); put('profiles', S.uid, np); }
-  put('mesas', id, item).then(ok => { if (!ok) return; if (old.coverUrl && old.coverUrl !== item.coverUrl && B.removeImage) B.removeImage(old.coverUrl).catch(() => {}); S.draft = null; closeModalSilently(); toast(wasNew ? 'Mesa inscrita. Já aparece no mapa.' : 'Mesa atualizada.'); go('map'); setTimeout(() => selectTable(id), 120); });
+  // Privacidade: o registro público nasce sanitizado (bairro/cidade + pin
+  // ~1 km + placeKey opaco); o exato vai só para a tabela privada. Sem a
+  // migration, restaura o legado e avisa — nunca republica em silêncio.
+  const exact = item.modality !== 'online' ? { address: item.address, addrParts: item.addrParts, addrLabel: item.addrLabel, lat: item.lat, lng: item.lng } : null;
+  if (exact && !S.demo) {
+    try {
+      const norm = [ap.street, ap.number, ap.district, ap.city, ap.uf, ap.cep].filter(Boolean).join(' ')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bussola-place:' + norm));
+      item.placeKey = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { item.placeKey = old.placeKey || ''; }
+    item.address = ''; item.addrLabel = '';
+    item.addrParts = { cep: '', street: '', number: '', district: ap.district, city: ap.city, uf: ap.uf };
+    item.lat = round2(item.lat); item.lng = round2(item.lng);
+  }
+  const okSave = await put('mesas', id, item); if (!okSave) return;
+  if (!S.demo) {
+    if (exact) {
+      try {
+        await B.set('enderecos', id, Object.assign({ mesaId: id, owner: S.uid }, exact));
+        await B.update('mesas', id, { exactPrivate: true });
+      } catch (e) {
+        console.warn('endereço privado indisponível (migration pendente)', e);
+        await B.update('mesas', id, { address: exact.address, addrParts: exact.addrParts, addrLabel: exact.addrLabel, lat: exact.lat, lng: exact.lng, exactPrivate: false }).catch(() => {});
+        toast('Mesa salva, mas o endereço exato ainda fica no registro (falta a migration de privacidade). A tela esconde de quem não está na mesa.', 'bad');
+      }
+    } else {
+      try { await B.del('enderecos', id); } catch (e) { /* sem migration ou sem linha */ }
+    }
+  }
+  if (old.coverUrl && old.coverUrl !== item.coverUrl && B.removeImage) B.removeImage(old.coverUrl).catch(() => {});
+  S.draft = null; closeModalSilently();
+  toast(wasNew ? 'Mesa inscrita. Já aparece no mapa.' : 'Mesa atualizada.');
+  go('map'); setTimeout(() => selectTable(id), 120);
 }
 
 /* ================= divulgar ================= */
 const shareState = { t: null, blob: null, url: null, gen: 0 };
 function shareLink(t) { const u = new URL(location.origin + location.pathname); if (S.demo) u.searchParams.set('demo', '1'); return mesaLink(u.toString(), t.id); }
-function captionOf(t) { return shareCaption(t, { when: whenText(t), seats: t.open === false ? 0 : seatsLeft(t), placeLine: t.modality === 'online' ? 'Online · ' + (t.platform || 'plataforma a combinar') : placeLine(t), link: shareLink(t) }); }
+function captionOf(t) { if (shareState.invite) return inviteCaption(); return shareCaption(t, { when: whenText(t), seats: t.open === false ? 0 : seatsLeft(t), placeLine: t.modality === 'online' ? 'Online · ' + (t.platform || 'plataforma a combinar') : placeLine(t), link: shareLink(t) }); }
 async function openShare(t) {
-  shareState.t = t; shareState.blob = null; const gen = ++shareState.gen;
+  shareState.t = t; shareState.invite = false; shareState.blob = null; const gen = ++shareState.gen;
   const link = shareLink(t), cap = captionOf(t), enc = encodeURIComponent;
   openModal(`<h2>Divulgar “${esc(t.title)}”</h2>
    <p class="muted" id="shareNote">Card pronto para postar (1080×1350, formato que funciona no feed e nos stories) com ${t.coverUrl ? 'a capa da aventura' : 'arte da Bússola'}, descrição curta e link direto para esta aventura na Bússola de Aventuras.</p>
@@ -784,12 +957,12 @@ async function drawShareCard(t) {
   ctx.fillStyle = '#f6f5f1'; ctx.font = '700 76px Georgia, serif';
   y = wrapText(ctx, t.title, 72, y + 64, W - 144, 84, 2) + 18;
   ctx.font = '500 40px system-ui, sans-serif'; ctx.fillStyle = '#e8dcc4';
-  ctx.fillText(trunc('📅 ' + whenText(t), W - 144), 72, y); y += 58;
+  ctx.fillText(trunc(t.id === 'convite' ? '🎲 Mesas de RPG perto de você' : '📅 ' + whenText(t), W - 144), 72, y); y += 58;
   const pl = t.modality === 'online' ? 'Online · ' + (t.platform || 'plataforma a combinar') : placeLine(t);
   if (pl) { ctx.fillText(trunc('📍 ' + pl, W - 144), 72, y); y += 58; }
   const left = t.open === false ? 0 : seatsLeft(t);
   ctx.fillStyle = left > 0 ? '#4fcb92' : '#e6b450'; ctx.font = '700 40px system-ui, sans-serif';
-  ctx.fillText(left > 0 ? `🎲 ${left} ${left === 1 ? 'vaga aberta' : 'vagas abertas'}` : '🎲 Mesa lotada no momento', 72, y); y += 66;
+  ctx.fillText(t.id === 'convite' ? '🧭 Inscreva sua mesa, é grátis' : left > 0 ? `🎲 ${left} ${left === 1 ? 'vaga aberta' : 'vagas abertas'}` : '🎲 Mesa lotada no momento', 72, y); y += 66;
   const d = shortDesc(t, 180);
   const room = Math.max(0, Math.floor((H - 190 - y) / 48));
   if (d && room > 0) { ctx.fillStyle = '#cfc8ba'; ctx.font = '400 36px system-ui, sans-serif'; y = wrapText(ctx, d, 72, y, W - 144, 48, Math.min(3, room)); }
@@ -797,7 +970,7 @@ async function drawShareCard(t) {
   ctx.fillStyle = '#f6f5f1'; ctx.font = '700 38px Georgia, serif';
   ctx.fillText('🧭 Bússola de Aventuras', 72, H - 92);
   ctx.fillStyle = '#a8a196'; ctx.font = '400 30px system-ui, sans-serif';
-  ctx.fillText(trunc('Peça sua vaga: ' + shareLink(t).replace(/^https?:\/\//, ''), W - 144), 72, H - 44);
+  ctx.fillText(trunc((t.id === 'convite' ? 'Entre: ' : 'Peça sua vaga: ') + (t.id === 'convite' ? location.origin + location.pathname : shareLink(t)).replace(/^https?:\/\//, ''), W - 144), 72, H - 44);
   const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
   if (!blob) throw new Error('canvas sem blob');
   return { blob, drewCover: drew };
@@ -814,6 +987,96 @@ function downloadCard() {
   a.click(); return true;
 }
 
+/* ================= confiança, favoritos, espera, convite ================= */
+async function toggleFav(t) {
+  const favs = (pref().favorites || []).slice(); const i = favs.indexOf(t.id);
+  const favMeta = Object.assign({}, pref().favMeta || {});
+  if (i < 0) { favs.push(t.id); favMeta[t.id] = { at: Date.now(), left: seatsLeft(t) }; } else { favs.splice(i, 1); delete favMeta[t.id]; }
+  if (await savePrefs({ favorites: favs, favMeta }, i < 0 ? 'Mesa favoritada. Avisamos aqui se abrir vaga nova.' : 'Removida das favoritas.')) refresh();
+}
+async function waitJoin(t) {
+  const wl = (me().waitlist || []).filter(w => w.mesaId !== t.id); wl.push({ mesaId: t.id, at: Date.now() });
+  if (await saveMyProfile({ waitlist: wl }, 'Você entrou na lista de espera.')) refresh();
+}
+async function waitLeave(t) {
+  const wl = (me().waitlist || []).filter(w => w.mesaId !== t.id);
+  if (await saveMyProfile({ waitlist: wl }, 'Você saiu da lista de espera.')) refresh();
+}
+function downloadIcs(t) {
+  const seeExact = canSeeExactAddress(t, S.uid, myStatus(t));
+  const location = t.modality === 'online' ? 'Online · ' + (t.platform || 'plataforma a combinar')
+    : seeExact && (S.exactAddr[t.id] || {}).address ? S.exactAddr[t.id].address : placeLine(t);
+  const text = icsText(t, { location, link: shareLink(t) });
+  if (!text) { toast('Esta mesa não tem próxima sessão marcada.', 'bad'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
+  a.download = 'bussola-' + t.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-') + '.ics';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(t.freq === 'q' || t.freq === 'm' ? 'Calendário baixado. Confira a data: mesa quinzenal/mensal é ancorada na criação e pode estar deslocada.' : 'Arquivo de calendário baixado, com lembrete 3 h antes.');
+}
+function reportDlg(u, mesaId) {
+  S.reportTarget = { u, mesaId };
+  openModal(`<h2>Denunciar ${esc(nameOf(u))}</h2>
+   <p class="muted">Conte o que aconteceu. A denúncia fica registrada para a administração da Bússola; a pessoa não é avisada.</p>
+   <div class="field"><label for="rep-reason">Motivo</label><select class="inp" id="rep-reason"><option>Conteúdo ofensivo ou assédio</option><option>Endereço/mesa falsa</option><option>Spam ou golpe</option><option>Outro</option></select></div>
+   <div class="field"><label for="rep-text">Detalhes</label><textarea class="inp" id="rep-text" maxlength="600" placeholder="O que aconteceu?"></textarea></div>
+   <div class="mfoot"><button class="btn secondary" data-act="mclose">Cancelar</button><button class="btn danger" data-act="reportsend">${ic('flag', 's14')}Enviar denúncia</button></div>`);
+}
+async function sendReport() {
+  const { u, mesaId } = S.reportTarget || {};
+  const rec = { reporter: S.uid, targetUid: u, mesaId: mesaId || null, reason: ($('#rep-reason') || {}).value || '', text: (($('#rep-text') || {}).value || '').trim(), at: Date.now() };
+  let ok = false;
+  try { await B.add('denuncias', rec); ok = true; } catch (e) { console.warn('denuncias indisponível', e); }
+  if (!ok) toast('A caixa de denúncias ainda não foi ligada (falta a migration), então nada foi registrado. Você pode bloquear a pessoa agora.', 'bad');
+  else toast('Denúncia registrada. Obrigado por avisar.');
+  if (ok) closeModalSilently();
+}
+function blockUser(u) {
+  confirmDlg('Bloquear ' + nameOf(u) + '?', 'As mesas, o perfil e as mensagens dessa pessoa somem para você. Dá para desbloquear em Eu › Perfil.', 'Bloquear', async () => {
+    const blocked = [...new Set((pref().blocked || []).concat([u]))];
+    S.amizades.filter(d => d.users.includes(u)).forEach(d => del('amizades', d.id));
+    if (await savePrefs({ blocked }, nameOf(u) + ' bloqueado.')) { S.sel = null; S.chat = null; go('map'); refresh(); }
+  });
+}
+async function unblockUser(u) {
+  const blocked = (pref().blocked || []).filter(x => x !== u);
+  if (await savePrefs({ blocked }, nameOf(u) + ' desbloqueado.')) { S.pd = null; refresh(); }
+}
+// Convite para narradores: reusa o card/legenda do divulgar.
+function inviteCaption() {
+  const link = location.origin + location.pathname;
+  return ['🧭 Você narra RPG? Inscreva sua mesa na Bússola de Aventuras!',
+    'Jogadores da sua região veem a mesa no mapa, pedem vaga e combinam tudo por mensagem. Grátis, com login Google.',
+    '', 'Entre e marque sua mesa: ' + link].join('\n');
+}
+function openInvite() {
+  const fake = { id: 'convite', title: 'Narra RPG? Marque sua mesa', system: 'Bússola de Aventuras', modality: 'presencial', place: 'Perto de você', addrParts: { district: '', city: '' }, desc: 'Jogadores da sua região encontram sua mesa no mapa e pedem vaga.', open: true, slots: 1, kind: 'rec', dows: [6], time: '15:00', coverUrl: '' };
+  shareState.t = fake; shareState.invite = true; shareState.blob = null;
+  const cap = inviteCaption(), enc = encodeURIComponent, link = location.origin + location.pathname;
+  openModal(`<h2>Convidar narradores</h2>
+   <p class="muted">A Bússola só funciona com mesas de verdade. Mande este convite para quem narra na sua região.</p>
+   <div class="shareprev" id="sharePrev"><span class="muted small">Gerando o card…</span></div>
+   <div class="field"><label for="shareCap">Legenda pronta</label><textarea class="inp" id="shareCap" rows="6" readonly>${esc(cap)}</textarea></div>
+   <div class="sharegrid">
+     <button class="btn primary" data-act="invitenative">${ic('share-2', 's14')}Compartilhar</button>
+     <button class="btn secondary" data-act="sharedl">${ic('download', 's14')}Baixar imagem</button>
+     <button class="btn secondary" data-act="invitecopy">${ic('copy', 's14')}Copiar legenda</button>
+     <a class="btn secondary" target="_blank" rel="noopener" href="https://wa.me/?text=${enc(cap)}">WhatsApp</a>
+     <a class="btn secondary" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${enc(link)}&quote=${enc(cap)}">Facebook</a>
+     <a class="btn secondary" target="_blank" rel="noopener" href="https://t.me/share/url?url=${enc(link)}&text=${enc(cap)}">Telegram</a>
+     <button class="btn secondary" data-act="inviteinsta">Instagram</button>
+   </div>
+   <div class="mfoot"><button class="btn secondary" data-act="mclose">Fechar</button></div>`);
+  const gen = ++shareState.gen;
+  drawShareCard(fake).then(drawn => {
+    if (gen !== shareState.gen) return;
+    shareState.blob = drawn.blob;
+    if (shareState.url) URL.revokeObjectURL(shareState.url);
+    shareState.url = URL.createObjectURL(drawn.blob);
+    const prev = $('#sharePrev'); if (prev) prev.innerHTML = `<img src="${shareState.url}" alt="Card de convite da Bússola de Aventuras">`;
+  }).catch(() => { const prev = $('#sharePrev'); if (prev) prev.innerHTML = '<span class="muted small">Não consegui gerar a imagem agora; a legenda funciona.</span>'; });
+}
+
 /* ================= amigos e mensagens ================= */
 function addFriend(u) {
   const st = friendState(u);
@@ -825,7 +1088,7 @@ function removeFriend(u) { confirmDlg('Desfazer amizade?', `Você e ${nameOf(u)}
 function ignoreReq(u) { S.amizades.filter(d => d.from === u && d.to === S.uid).forEach(d => del('amizades', d.id)); }
 const allMsgs = () => S.mensagens.slice().sort((a, b) => a.ts - b.ts);
 const lastRead = () => S.leitura.lastRead || {};
-function threads() { const map = {}; for (const m of allMsgs()) { const peer = m.from === S.uid ? m.to : m.from; const th = map[peer] = map[peer] || { peer, last: m, unread: 0 }; th.last = m; if (m.from !== S.uid && m.ts > (lastRead()[peer] || 0)) th.unread++; } return Object.values(map).sort((a, b) => b.last.ts - a.last.ts); }
+function threads() { const map = {}; for (const m of allMsgs()) { const peer = m.from === S.uid ? m.to : m.from; if (blockedMe(peer)) continue; const th = map[peer] = map[peer] || { peer, last: m, unread: 0 }; th.last = m; if (m.from !== S.uid && m.ts > (lastRead()[peer] || 0)) th.unread++; } return Object.values(map).sort((a, b) => b.last.ts - a.last.ts); }
 const unreadTotal = () => threads().reduce((s, t) => s + t.unread, 0);
 function sendMsg(to, text, inv) {
   text = (text || '').trim(); if (!text && !inv) return Promise.resolve(false);
@@ -849,7 +1112,7 @@ function inviteDlg(u) {
 const NAV = [['map', 'Mapa', 'map'], ['players', 'Jogadores', 'dices'], ['friends', 'Amigos', 'users'], ['chat', 'Mensagens', 'message-circle'], ['me', 'Eu', 'circle-user-round']];
 function renderNav() {
   $('#nav').innerHTML = `<a class="brand" href="../../" title="Voltar ao site Aventuras Inacabadas"><img src="icon.svg" alt="Bússola de Aventuras"></a>` + NAV.map(n => {
-    let b = 0; if (n[0] === 'chat') b = unreadTotal(); if (n[0] === 'friends') b = incoming().length; if (n[0] === 'me') b = myPending();
+    let b = 0; if (n[0] === 'map' && !S.alertsDismissed) b = S.alerts.length; if (n[0] === 'chat') b = unreadTotal(); if (n[0] === 'friends') b = incoming().length; if (n[0] === 'me') b = myPending();
     return `<button class="nv" data-act="nav" data-v="${n[0]}" ${S.view === n[0] ? 'aria-current="page"' : ''}>${ic(n[2])}<span>${n[1]}</span>${b ? `<span class="dot">${b}</span>` : ''}</button>`;
   }).join('');
 }
@@ -862,6 +1125,7 @@ function go(v) {
   renderNav();
 }
 function refresh() {
+  refreshAlerts();
   renderNav();
   if (S.view === 'map') { renderChips(); renderList(); syncMarkers(); renderBanner(); }
   else renderPage(false);
@@ -881,7 +1145,7 @@ function pageHead(t, sub, extra) { return `<div class="ph"><div class="sp"><h1>$
 function playersList() {
   const f = S.pf;
   return Object.keys(S.profiles).filter(u => {
-    const p = S.profiles[u]; if (u === S.uid || !(p.roles || {}).p || p.lookingForGame === false) return false;
+    const p = S.profiles[u]; if (u === S.uid || blockedMe(u) || !(p.roles || {}).p || p.lookingForGame === false) return false;
     const sy = p.systems || {};
     if (f.sys && !sy[f.sys]) return false;
     if (f.lvl) { const need = +f.lvl; if (f.sys) { if (sy[f.sys] < need) return false; } else if (!Object.values(sy).some(l => l >= need)) return false; }
@@ -910,9 +1174,9 @@ function pagePlayers() {
 }
 
 /* ---- amigos ---- */
-function friendActivity() { return allTables().filter(isActive).map(t => ({ t, fr: friendsIn(t) })).filter(x => x.fr.length); }
+function friendActivity() { return allTables().filter(isActive).filter(t => !blockedMe(t.owner)).map(t => ({ t, fr: friendsIn(t) })).filter(x => x.fr.length); }
 function friendsMain() {
-  const inc = incoming(), fl = friendIds(), act = friendActivity(); let h = '';
+  const inc = incoming(), fl = friendIds().filter(u => !blockedMe(u)), act = friendActivity(); let h = '';
   if (inc.length) h += `<section class="sect"><h3>Pedidos de amizade</h3><div class="stack" style="gap:8px">${inc.map(u => `<div class="card row">${avatar(u, 40)}<div class="sp person"><div><b>${esc(nameOf(u))}</b></div></div><button class="btn sm primary" data-act="friend" data-u="${esc(u)}">Aceitar</button><button class="btn sm ghost" data-act="ignorereq" data-u="${esc(u)}">Ignorar</button></div>`).join('')}</div></section>`;
   h += `<section class="sect"><h3>O que seus amigos estão jogando</h3>${act.length ? `<div class="pgrid">${act.map(({ t, fr }) => { const r = roster(t), left = seatsLeft(t); const others = [t.owner].concat(r.ok).filter((u, i, a) => a.indexOf(u) === i); return `<article class="card pcard"><div class="row wrap">${avs(fr, 28)}<span class="small" style="font-weight:600;color:var(--ok)">${fr.map(u => esc(nameOf(u).split(' ')[0])).join(', ')} ${fr.length > 1 ? 'estão' : 'está'} nesta mesa</span></div>
     <div><b style="font-size:16px">${esc(t.title)}</b><div class="muted small">${esc(t.system)} · ${esc(whenText(t))}</div></div>
@@ -924,7 +1188,7 @@ function friendsMain() {
 }
 function friendsResults() {
   const q = S.fq.trim().toLowerCase();
-  const l = Object.keys(S.profiles).filter(u => u !== S.uid && !isFriend(u) && (!q || nameOf(u).toLowerCase().includes(q))).slice(0, 12);
+  const l = Object.keys(S.profiles).filter(u => u !== S.uid && !blockedMe(u) && !isFriend(u) && (!q || nameOf(u).toLowerCase().includes(q))).slice(0, 12);
   if (!l.length) return `<p class="muted">Ninguém encontrado.</p>`;
   return `<div class="stack" style="gap:8px">${l.map(u => { const fs = friendState(u); return `<div class="card row">${avatar(u, 40)}<div class="sp person"><div><b>${esc(nameOf(u))}</b><span class="small muted">${[(S.profiles[u].roles || {}).n ? 'Narrador' : '', (S.profiles[u].roles || {}).p ? 'Jogador' : ''].filter(Boolean).join(' e ')}</span></div></div>${fs === 'sent' ? `<span class="small muted">Pedido enviado</span>` : `<button class="btn sm secondary" data-act="friend" data-u="${esc(u)}">${ic('user-plus', 's14')}${fs === 'received' ? 'Aceitar' : 'Adicionar'}</button>`}</div>`; }).join('')}</div>`;
 }
@@ -974,7 +1238,7 @@ function openChat(u) {
   markRead(u);
 }
 function newChatDlg() {
-  const ppl = Object.keys(S.profiles).filter(u => u !== S.uid).sort((a, b) => (isFriend(b) - isFriend(a)) || nameOf(a).localeCompare(nameOf(b), 'pt'));
+  const ppl = Object.keys(S.profiles).filter(u => u !== S.uid && !blockedMe(u)).sort((a, b) => (isFriend(b) - isFriend(a)) || nameOf(a).localeCompare(nameOf(b), 'pt'));
   openModal(`<h2>Nova conversa</h2><div class="stack" style="gap:8px">${ppl.length ? ppl.map(u => `<button class="cl" style="border:1px solid var(--line);border-radius:12px" data-act="openchat" data-u="${esc(u)}">${avatar(u, 40)}<div><b>${esc(nameOf(u))}</b><span class="pv">${isFriend(u) ? 'Amigo' : [(S.profiles[u].roles || {}).n ? 'Narrador' : '', (S.profiles[u].roles || {}).p ? 'Jogador' : ''].filter(Boolean).join(' e ')}</span></div></button>`).join('') : `<p class="muted">Ainda não há outras pessoas na Bússola.</p>`}</div><div class="mfoot"><button class="btn secondary" data-act="mclose">Fechar</button></div>`);
 }
 
@@ -998,8 +1262,12 @@ function profileForm() {
     ${photoSrc ? `<button type="button" class="btn ghost sm" data-act="photorm">Remover</button>` : ''}</span></div>
     <span class="hint">Recortada em quadrado e comprimida no aparelho. Sem foto, aparecem suas iniciais.</span></div>
    <div class="field"><label for="pf-name">Nome de jogador</label><input class="inp" id="pf-name" maxlength="40" value="${esc(d.name)}"></div>
-   <div class="row wrap"><button type="button" class="btn secondary sm" data-act="gps">${ic('navigation', 's14')}Usar a localização do celular</button><button type="button" class="btn secondary sm" data-act="pickme">${ic('crosshair', 's14')}${d.lat != null ? 'Ajustar no mapa' : 'Marcar no mapa'}</button></div>
-   <span class="small muted">${d.lat != null ? 'Posição definida. ' : ''}Sua posição é guardada de forma aproximada (cerca de 1 km) e serve só para calcular a distância até as mesas.</span>
+   <div class="card stack" style="gap:8px">
+     <b>${ic('map-pin', 's14')} Minha posição</b>
+     <span class="small muted">${d.lat != null ? `Você · ${esc([d.locDistrict, d.locCity].filter(Boolean).join(', ') || 'posição salva sem bairro/cidade')}${d.locAt ? ' · definida em ' + new Date(d.locAt).toLocaleDateString('pt-BR') : ' · sem data registrada, pode estar errada'}${d.locAccuracy != null ? ' · precisão ±' + (d.locAccuracy >= 1000 ? (d.locAccuracy / 1000).toFixed(1).replace('.', ',') + ' km' : d.locAccuracy + ' m') : ''}.` : 'Nenhuma posição definida: sem ela não dá para ordenar por distância.'} Guardada de forma aproximada (cerca de 1 km), só para distâncias.</span>
+     <div class="row wrap"><button type="button" class="btn secondary sm" data-act="gps">${ic('navigation', 's14')}Usar a localização do aparelho</button><button type="button" class="btn secondary sm" data-act="locfix">${ic('search', 's14')}Não é aqui? Corrigir</button><button type="button" class="btn secondary sm" data-act="pickme">${ic('crosshair', 's14')}Tocar no mapa</button></div>
+     <button type="button" class="switch" data-act="alertnear" aria-pressed="${!!pref().alertNear}"><span class="tr"></span><span><b>Avisar quando surgir mesa perto</b><br><span class="small muted">Aviso dentro da Bússola ao abrir, no raio escolhido no mapa.</span></span></button>
+   </div>
    <div class="field"><label for="pf-bio">Sobre você</label><textarea class="inp" id="pf-bio" maxlength="240" placeholder="Seu jeito de jogar, o que busca numa mesa...">${esc(d.bio)}</textarea></div></section>
   <section class="stack"><span class="lbl">Como você participa</span><div class="grid2"><button type="button" class="opt" data-act="role" data-r="n" aria-pressed="${!!r.n}">${ic('scroll-text')}<span><b>Narrador</b><span>Inscreve mesas e recebe pedidos de vaga.</span></span></button><button type="button" class="opt" data-act="role" data-r="p" aria-pressed="${!!r.p}">${ic('dices')}<span><b>Jogador</b><span>Procura mesa e pode ser convidado.</span></span></button></div></section>
   ${r.p ? `<section class="card stack"><div><b style="font-size:16px">Perfil de jogador</b><p class="muted small">Isto aparece para os narradores na aba Jogadores.</p></div>
@@ -1008,6 +1276,10 @@ function profileForm() {
     ${sysOpts.length ? `<div class="row"><select class="inp" id="pf-addsys" aria-label="Adicionar sistema">${sysOpts.map(s => `<option>${esc(s)}</option>`).join('')}</select><button type="button" class="btn secondary" data-act="sysadd">${ic('plus', 's14')}Adicionar</button></div>` : ''}</div>
    <div class="field"><span class="lbl">Estilo de jogo que prefere</span><div class="tags">${STYLES.map(s => `<button type="button" class="chip" aria-pressed="${d.styles.includes(s)}" data-act="pstyle" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>
    <div class="field"><span class="lbl">Dias e horários disponíveis</span><div class="availgrid"><span></span>${DAYS.map(x => `<span style="text-align:center">${x}</span>`).join('')}${PERIODS.map(pe => `<span>${pe[1]}</span>${DAYS.map((x, i) => `<button type="button" data-act="avail" data-c="${i}-${pe[0]}" aria-pressed="${d.avail.includes(i + '-' + pe[0])}" aria-label="${DAYS_LONG[i]}, ${pe[1]}"></button>`).join('')}`).join('')}</div></div></section>` : ''}
+  ${r.n ? `<section class="card stack"><div><b style="font-size:16px">Perfil de narrador</b><p class="muted small">Inscreva suas mesas e convide outros narradores: quanto mais mesa real, mais a Bússola funciona.</p></div>
+   <div class="row wrap"><button type="button" class="btn primary sm" data-act="newT">${ic('plus', 's14')}Inscrever mesa</button><button type="button" class="btn secondary sm" data-act="inviteapp">${ic('share-2', 's14')}Convidar narradores</button></div></section>` : ''}
+  ${(pref().blocked || []).length ? `<section class="card stack"><div><b style="font-size:16px">Pessoas bloqueadas</b><p class="muted small">Elas não aparecem para você em mesas, jogadores nem mensagens.</p></div>
+   ${(pref().blocked || []).map(u => `<div class="req">${avatar(u, 34)}<b class="sp">${esc(nameOf(u))}</b><button type="button" class="btn sm secondary" data-act="unblock" data-u="${esc(u)}">Desbloquear</button></div>`).join('')}</section>` : ''}
   <div class="row wrap"><button type="submit" class="btn primary">Salvar perfil</button><span class="sp"></span><button type="button" class="btn ghost" data-act="signout">${ic('log-out', 's14')}Sair da conta</button></div></form>`;
 }
 function readPf() { const d = ensurePd(); const g = id => { const e = $('#' + id); return e ? e.value : null; }; let v; if ((v = g('pf-name')) != null) d.name = v; if ((v = g('pf-bio')) != null) d.bio = v; }
@@ -1020,7 +1292,7 @@ async function saveProfile() {
     try { d.photoUrl = await uploadImage('perfil', d.photoBlob); d.photoBlob = null; d.photoPreview = ''; }
     catch (e) { console.error(e); toast(uploadErrMsg(e), 'bad'); return; }
   }
-  const out = clone(d); delete out.photoBlob; delete out.photoPreview;
+  const out = clone(d); delete out.photoBlob; delete out.photoPreview; delete out.blocked; delete out.favorites; delete out.favMeta; delete out.alertNear; delete out.prefRadius; delete out.seenAlerts; delete out.lastSeenAt; delete out.reports; out.waitlist = (me() || {}).waitlist || [];
   out.name = name; out.updatedAt = Date.now(); if (out.lat != null) { out.lat = round2(out.lat); out.lng = round2(out.lng); }
   const oldPhoto = (me() || {}).photoUrl;
   put('profiles', S.uid, out).then(ok => { if (ok) { if (oldPhoto && oldPhoto !== out.photoUrl && B.removeImage) B.removeImage(oldPhoto).catch(() => {}); toast('Perfil salvo.'); S.pd = null; $('#page').querySelector('h1').textContent = name; } });
@@ -1071,7 +1343,7 @@ document.addEventListener('click', e => {
     case 'cancelpick': cancelPick(); break;
     case 'ptab': S.ptab = d.v; S.sel = null; renderList(); syncMarkers(); break;
     case 'f': S.f[d.f] = !S.f[d.f]; renderChips(); renderList(); syncMarkers(); break;
-    case 'clearf': S.f = { q: '', sys: '', open: false, friends: false, novice: false }; { const q = $('#q'); if (q) q.value = ''; } renderChips(); renderList(); syncMarkers(); break;
+    case 'clearf': S.f = { q: '', sys: '', open: false, friends: false, novice: false, day: '', fav: false, radius: S.f.radius }; { const q = $('#q'); if (q) q.value = ''; } renderChips(); renderList(); syncMarkers(); break;
     case 'newT': if (!me()) break; if (!M.hidden) closeModalSilently(); S.draft = null; openTableForm(); break;
     case 'editT': { const t = getT(d.k); if (t && t.owner === S.uid) openTableForm(t); break; }
     case 'share': { const t = getT(d.k); if (t) openShare(t); break; }
@@ -1092,7 +1364,7 @@ document.addEventListener('click', e => {
     case 'coverrm': readDraft(); S.draft.coverUrl = ''; S.draft.coverBlob = null; S.draft.coverPreview = ''; renderTableForm(true); break;
     case 'photorm': { const x = ensurePd(); readPf(); x.photoUrl = ''; x.photoBlob = null; x.photoPreview = ''; rerenderPf(); break; }
     case 'geopick': pickGeo(+d.i); break;
-    case 'gpsT': geoLocate().then(g => { if (!g) { toast('Não consegui acessar a localização do celular. Digite o endereço ou toque no mapa.', 'bad'); return; } readDraft(); const dr = S.draft; dr.lat = g.lat; dr.lng = g.lng; dr.addrLabel = ''; dr.geoPrecision = 'manual'; dr.addrConfirmed = false; if (S.miniSet) S.miniSet(g.lat, g.lng, 18); renderTableForm(true); toast('Confira o pin e confirme o local.'); }); break;
+    case 'gpsT': geoLocate().then(g => { if (g.error) { toast(g.error === 'denied' ? 'Localização bloqueada no navegador: libere no cadeado ao lado do endereço, ou digite o endereço/toque no mapa.' : 'Não consegui acessar a localização. Digite o endereço ou toque no mapa.', 'bad'); return; } readDraft(); const dr = S.draft; dr.lat = g.lat; dr.lng = g.lng; dr.addrLabel = ''; dr.geoPrecision = 'manual'; dr.addrConfirmed = false; if (S.miniSet) S.miniSet(g.lat, g.lng, 18); renderTableForm(true); toast('Confira o pin e confirme o local.'); }); break;
     case 'saveT': saveDraft(); break;
     case 'forcesave-day': saveDraft(true, false); break;
     case 'forcesave-time': saveDraft(true, true); break;
@@ -1118,19 +1390,53 @@ document.addEventListener('click', e => {
     case 'metab': S.tab = d.v; $('#metabs').querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', String(x.dataset.v === d.v))); $('#mebody').innerHTML = meBody(); break;
     case 'role': { const x = ensurePd(); readPf(); x.roles[d.r] = !x.roles[d.r]; rerenderPf(); break; }
     case 'looking': { const x = ensurePd(); readPf(); x.lookingForGame = x.lookingForGame === false; rerenderPf(); break; }
+    case 'alertnear': { const v = !pref().alertNear; savePrefs({ alertNear: v }, v ? 'Aviso ligado: mesas novas no raio aparecem aqui ao abrir.' : 'Aviso desligado.').then(() => refresh()); break; }
     case 'syslv': { const x = ensurePd(); readPf(); x.systems[d.s] = +d.l; rerenderPf(); break; }
     case 'sysrm': { const x = ensurePd(); readPf(); delete x.systems[d.s]; rerenderPf(); break; }
     case 'sysadd': { const x = ensurePd(); readPf(); const s = $('#pf-addsys'); if (s && s.value) { x.systems[s.value] = 1; rerenderPf(); } break; }
     case 'pstyle': { const x = ensurePd(); readPf(); const i = x.styles.indexOf(d.v); i < 0 ? x.styles.push(d.v) : x.styles.splice(i, 1); rerenderPf(); break; }
     case 'avail': { const x = ensurePd(); readPf(); const i = x.avail.indexOf(d.c); i < 0 ? x.avail.push(d.c) : x.avail.splice(i, 1); rerenderPf(); break; }
-    case 'gps': useMyLocation().then(ok => { if (ok) { toast('Posição atualizada.'); if (S.pd) { S.pd.lat = me().lat; S.pd.lng = me().lng; } } else toast('Não consegui acessar a localização. Marque no mapa.', 'bad'); }); break;
-    case 'pickme': { readPf(); const x = ensurePd(); startPick('Toque no mapa para marcar sua posição', (la, lo) => { x.lat = round2(la); x.lng = round2(lo); go('me'); S.tab = 'perfil'; $('#mebody').innerHTML = profileForm(); toast('Posição marcada. Salve o perfil para confirmar.'); }, () => go('me')); break; }
+    case 'gps': readPf(); useMyLocation(); break;
+    case 'pickme': readPf(); pickMyLocation(); break;
     case 'signout': B.signOut().then(() => location.reload()); break;
     case 'obrole': ob.name = ($('#ob-name') || {}).value || ''; ob[d.r] = !ob[d.r]; onboarding(); break;
     case 'obsave': saveOnboarding(); break;
     case 'login': doLogin(); break;
+    case 'dismissloc': S.locDismissed = true; renderBanner(); break;
+    case 'dismissalerts': { S.alertsDismissed = true; const keys = [...new Set((pref().seenAlerts || []).concat(S.alerts.slice(0, 2).map(a => a.key)))].slice(-80); savePrefs({ seenAlerts: keys, lastSeenAt: Date.now() }); S.alerts = []; renderBanner(); renderNav(); break; }
+    case 'locconfirm': { const c = S.locCand; if (c) { closeModalSilently(); saveLocation(c).then(() => { if (S.view === 'me') { S.pd = null; renderPage(true); } }); } break; }
+    case 'locfix': locationHelp(null); break;
+    case 'locgps': useMyLocation(); break;
+    case 'locsearch': searchLocation(); break;
+    case 'locpick': pickMyLocation(); break;
+    case 'locpickres': { const r = (S.locRes || [])[+d.i]; if (r) confirmLocation(r, 'cep'); break; }
+    case 'widerradius': { const steps = [5, 10, 25, 50, 0]; const cur = radiusOf(); S.f.radius = steps[Math.min(steps.length - 1, steps.indexOf(cur) + 1)]; if (me() && !S.demo) savePrefs({ prefRadius: S.f.radius }); renderChips(); renderList(); syncMarkers(); break; }
+    case 'inviteapp': openInvite(); break;
+    case 'invitecopy': navigator.clipboard && navigator.clipboard.writeText(inviteCaption()).then(() => toast('Legenda copiada.')); break;
+    case 'inviteinsta': if (downloadCard()) navigator.clipboard.writeText(inviteCaption()).then(() => toast('Imagem baixada e legenda copiada: cole no Instagram.')); break;
+    case 'invitenative': { const file = shareState.blob ? new File([shareState.blob], 'bussola-convite.png', { type: 'image/png' }) : null;
+      if (navigator.share && file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text: inviteCaption(), title: 'Bússola de Aventuras' }).catch(() => {});
+      else if (navigator.share) navigator.share({ text: inviteCaption(), url: location.origin + location.pathname, title: 'Bússola de Aventuras' }).catch(() => {});
+      else { downloadCard(); navigator.clipboard && navigator.clipboard.writeText(inviteCaption()); } break; }
+    case 'fav': { const t = getT(d.k); if (t) toggleFav(t); break; }
+    case 'waitjoin': { const t = getT(d.k); if (t) waitJoin(t); break; }
+    case 'waitleave': { const t = getT(d.k); if (t) waitLeave(t); break; }
+    case 'ics': { const t = getT(d.k); if (t) downloadIcs(t); break; }
+    case 'report': reportDlg(d.u, d.k); break;
+    case 'reportsend': sendReport(); break;
+    case 'block': blockUser(d.u); break;
+    case 'unblock': unblockUser(d.u); break;
   }
 });
+function highlightTable(id, on) { highlightTables([id], on); }
+function highlightTables(ids, on) {
+  document.querySelectorAll('.tcard[data-tid]').forEach(el => { if (ids.includes(el.dataset.tid)) el.classList.toggle('hl', on); });
+  markers.forEach(m => { if (m._g && m._g.tables.some(t => ids.includes(t.id))) { const el = m.getElement && m.getElement(); const pin = el && el.querySelector('.pin'); if (pin) pin.classList.toggle('hl', on); } });
+}
+document.addEventListener('mouseover', e => { const c = e.target.closest && e.target.closest('.tcard[data-tid]'); if (c) highlightTable(c.dataset.tid, true); });
+document.addEventListener('mouseout', e => { const c = e.target.closest && e.target.closest('.tcard[data-tid]'); if (c && !c.contains(e.relatedTarget)) highlightTable(c.dataset.tid, false); });
+document.addEventListener('focusin', e => { const c = e.target.closest && e.target.closest('.tcard[data-tid]'); if (c) highlightTable(c.dataset.tid, true); });
+document.addEventListener('focusout', e => { const c = e.target.closest && e.target.closest('.tcard[data-tid]'); if (c) highlightTable(c.dataset.tid, false); });
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'pf-photo' && t.files[0]) {
@@ -1155,6 +1461,13 @@ document.addEventListener('keydown', e => {
   if (['tf-street','tf-number','tf-city','tf-cep'].includes(e.target.id) && e.key === 'Enter') { e.preventDefault(); doGeocode(); }
 });
 matchMedia('(max-width:860px)').addEventListener('change', () => { applySheet(); setTimeout(() => map && map.invalidateSize(), 60); });
+
+async function loadExactAddresses() {
+  if (S.demo || !B.watch) return;
+  try {
+    B.watch('enderecos', rows => { S.exactLoaded = true; S.exactAddr = {}; rows.forEach(r => { S.exactAddr[r.mesaId || r.id] = r; }); if (S.sel) renderList(); }, () => { S.exactLoaded = true; });
+  } catch (e) { /* sem migration: endereço exato segue no jsonb, só escondido na tela */ }
+}
 
 /* ================= início, login e dados ================= */
 function gate(html) { let g = $('#gate'); if (!g) { g = document.createElement('div'); g.id = 'gate'; g.className = 'gate'; document.body.append(g); } g.innerHTML = `<div class="box">${html}</div>`; $('#boot') && $('#boot').remove(); }
@@ -1190,7 +1503,8 @@ function finishBoot() {
   renderNav(); initPanelHead(); renderChips();
   if (!S.centered) { const l = myLoc(); if (l) { S.centered = true; setTimeout(() => focusOn(l.lat, l.lng, 12), 50); } }
   go('map'); checkProfile(); refresh();
-  resolveDeepMesa();
+  loadExactAddresses();
+    resolveDeepMesa();
 }
 function resolveDeepMesa() {
   if (!S.deepMesa || S.boot || !getT(S.deepMesa)) return;
