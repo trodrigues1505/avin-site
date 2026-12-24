@@ -1,6 +1,6 @@
 // Testes das regras da Bússola de Aventuras: node scripts/test-bussola.mjs
 import assert from 'node:assert';
-import { normalizeText, addressKey, sameLocation, groupByLocation, dayConflicts, mesaLink, shareCaption, precisionOf, withinRadius, nearestOf, cityOf, locStale, canSeeExactAddress, publicPlace, isBlocked, isFav, waitQueue, waitPosition, nextSession, icsText, computeAlerts } from '../public/apps/bussola/rules.js';
+import { normalizeText, addressKey, sameLocation, groupByLocation, dayConflicts, mesaLink, shareCaption, precisionOf, withinRadius, nearestOf, cityOf, locStale, canSeeExactAddress, publicPlace, isBlocked, isFav, waitQueue, waitPosition, nextSession, icsText, computeAlerts, publicLocationPatch, privateLocationDoc, ownLocation, gpsErrorInfo, placeTextOf } from '../public/apps/bussola/rules.js';
 
 let n = 0; const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
 const T = (id, extra) => Object.assign({ id, title: id, system: 'D&D 5e', kind: 'rec', dows: [1], freq: 'w', time: '20:00', modality: 'presencial', lat: -23.5667, lng: -46.6925, address: 'Rua dos Pinheiros, 500, Pinheiros, São Paulo' }, extra);
@@ -117,9 +117,42 @@ ok(kinds === 'espera,fav,nova,sessao', 'alertas: nova perto + favorita + espera 
 
 // correções do revisor
 ok(sameLocation(T('a', { placeKey: 'k1', lat: -23.57, lng: -46.69 }), T('b', { placeKey: 'k1', lat: -23.56, lng: -46.68 })), 'placeKey igual = mesmo local mesmo com pin arredondado');
-ok(!sameLocation(T('a', { placeKey: 'k1' }), T('b', { placeKey: 'k2' })), 'placeKey diferente != mesmo local mesmo no mesmo pin');
+ok(sameLocation(T('a', { placeKey: 'k1' }), T('b', { placeKey: 'k2' })), 'placeKey diferente mas pin no mesmo ponto = mesmo local');
+ok(!sameLocation(T('a', { placeKey: 'k1', address: 'Rua A, 1' }), T('b', { placeKey: 'k2', address: 'Rua B, 2', lat: -23.60, lng: -46.70 })), 'placeKey e endereço diferentes e longe != mesmo local');
 ok(waitQueue(profs, 'm', { m_b: { mesaId: 'm', uid: 'b', status: 'in' } }).map(x => x.uid).join() === 'a', 'aceito sai da fila, próximo assume');
 ok(cityOf({ address: 'Rua Secreta 123' }) === '', 'endereço legado sem vírgula não vira cidade');
 ok(publicPlace({ place: 'Casa', address: 'Rua Secreta 123' }) === 'Casa', 'rua legada não vaza no público');
+
+
+// ---- endereço completo + posição exata privada + GPS ----
+const cand = { lat: -23.56671, lng: -46.69251, accuracy: 12, source: 'endereco', precision: 'numero',
+  parts: { cep: '05422-030', street: 'Rua dos Pinheiros', number: '500', district: 'Pinheiros', city: 'São Paulo', uf: 'SP' } };
+const pub = publicLocationPatch(cand, 123);
+ok(pub.lat === -23.57 && pub.lng === -46.69, 'público arredondado ~1 km');
+ok(pub.locCity === 'São Paulo' && pub.locDistrict === 'Pinheiros' && pub.locSource === 'endereco' && pub.locAt === 123, 'público só bairro/cidade/fonte/data');
+ok(!JSON.stringify(pub).match(/Pinheiros, 500|Rua dos|05422|street|number|cep/i), 'rua/número/CEP fora do perfil público');
+const priv = privateLocationDoc(cand, 123);
+ok(priv.lat === cand.lat && priv.addrParts.street === 'Rua dos Pinheiros' && priv.addrParts.number === '500', 'exato completo só no documento privado');
+ok(ownLocation({ lat: -23.57, lng: -46.69 }, priv).exact && ownLocation({ lat: -23.57, lng: -46.69 }, priv).lat === cand.lat, 'dono calcula do exato');
+ok(!ownLocation({ lat: -23.57, lng: -46.69 }, null).exact, 'sem exato, dono usa o público');
+ok(ownLocation(null, null) === null, 'sem posição = null');
+ok(gpsErrorInfo('denied').kind === 'denied' && !gpsErrorInfo('denied').retry && /cadeado/.test(gpsErrorInfo('denied').text), 'GPS negado: causa permissão, sem repetir à toa');
+ok(gpsErrorInfo('timeout').retry && /endereço completo/.test(gpsErrorInfo('timeout').text), 'GPS timeout: repete e oferece endereço completo');
+ok(gpsErrorInfo('unavailable').kind === 'unavailable' && gpsErrorInfo('unsupported').kind === 'unsupported', 'GPS indisponível/sem suporte distinguidos');
+ok(gpsErrorInfo(null, 'denied').kind === 'denied', 'permissão bloqueada detectada antes de tentar');
+
+
+// correções do revisor separado
+ok(placeTextOf({ street: 'Avenida Liberdade', number: '179', district: 'Centro', city: 'Franco da Rocha', uf: 'SP', cep: '07802-190' })
+   === placeTextOf({ street: 'Av. Liberdade', number: '179', district: 'Centro', city: 'Franco da Rocha', uf: 'SP' }), 'chave do local ignora CEP e Av./Avenida');
+const sanitized = T('existente', { dows: [2], address: '', addrParts: { cep: '', street: '', number: '', district: 'Centro', city: 'Franco da Rocha', uf: 'SP' }, lat: -23.32, lng: -46.73, placeKey: 'k-nova', placeKeys: ['k-nova', 'k-legada'] });
+const novaExata = T('nova', { dows: [2], address: 'Avenida Liberdade, 179, Centro, Franco da Rocha', addrParts: { street: 'Avenida Liberdade', number: '179', district: 'Centro', city: 'Franco da Rocha', uf: 'SP' }, lat: -23.3219, lng: -46.7268, placeKey: 'k-nova', placeKeys: ['k-nova'] });
+ok(sameLocation(novaExata, sanitized), 'nova exata casa com existente sanitizada pela chave');
+ok(dayConflicts(novaExata, [sanitized], null).block.length === 1, 'mesmo local+dia bloqueia mesmo sanitizada');
+ok(sameLocation(T('a', { placeKeys: ['k-legada'] }), sanitized), 'chave legada também casa');
+ok(cityOf({ address: 'Rua Secreta, 123, Centro, Franco da Rocha, 07802-190' }) === 'Franco da Rocha', 'CEP no fim não vira cidade');
+ok(!/07802/.test(publicPlace({ place: 'Casa', address: 'Rua Secreta, 123, Centro, Franco da Rocha, 07802-190' })), 'CEP legado não vaza no público');
+ok(precisionOf({ address: { road: 'Rua X' }, class: 'building', type: 'house' }, { number: '500' }) === 'rua', 'house sem número conferido não é número exato');
+ok(locStale({ lat: 1, lng: 1, locAt: Date.now() - 90 * 86400e3 }, Date.now(), { lat: 1, lng: 1, source: 'endereco' }) === null, 'endereço exato não fica velho em 30 dias');
 
 console.log(`test-bussola: ${n} verificações OK`);

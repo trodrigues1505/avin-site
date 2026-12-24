@@ -4,7 +4,7 @@
 import { ICONS } from './icons.js';
 import { supabaseConfig } from './supabase-config.js';
 import { supabaseBackend } from './supabase-backend.js';
-import { groupByLocation, dayConflicts, precisionOf, PRECISION_LABEL, mesaLink, shareCaption, shortDesc, withinRadius, nearestOf, cityOf, districtOf, locStale, canSeeExactAddress, publicPlace, isBlocked, isFav, waitQueue, waitPosition, nextSession, icsText, computeAlerts, DAYS_LONG as RULE_DAYS } from './rules.js';
+import { groupByLocation, dayConflicts, precisionOf, PRECISION_LABEL, mesaLink, shareCaption, shortDesc, withinRadius, nearestOf, cityOf, districtOf, locStale, canSeeExactAddress, publicPlace, isBlocked, isFav, waitQueue, waitPosition, nextSession, icsText, computeAlerts, publicLocationPatch, privateLocationDoc, ownLocation, gpsErrorInfo, placeTextOf, DAYS_LONG as RULE_DAYS } from './rules.js';
 
 const SB_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 
@@ -39,7 +39,7 @@ const S = {
 };
 const me = () => S.profiles[S.uid] || null;
 const nameOf = u => (S.profiles[u] && S.profiles[u].name) || 'Aventureiro';
-const myLoc = () => { const p = me(); return p && p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null; };
+const myLoc = () => ownLocation(me(), S.leitura && S.leitura.exactLoc); // dono: exato privado; público segue ~1 km
 
 const allTables = () => Object.values(S.mesas);
 const getT = id => S.mesas[id] || null;
@@ -95,11 +95,24 @@ async function saveMyProfile(patch, msg) {
   if (ok && msg) toast(msg);
   return ok;
 }
+let leituraQueue = Promise.resolve();
+// Escrita serializada da leitura: prefs/lastRead/exactLoc nunca se apagam
+// entre si, e nada grava antes de a leitura ter carregado.
+function writeLeitura(mut) {
+  const job = leituraQueue.then(async () => {
+    if (!S.got.leitura && !S.demo) throw new Error('leitura ainda carregando');
+    const doc = clone(S.leitura || {}); delete doc.id;
+    mut(doc);
+    await B.set('leitura', 'leitura', doc);
+    S.leitura = Object.assign({}, doc, { id: 'leitura' });
+    return true;
+  });
+  leituraQueue = job.catch(() => {});
+  return job;
+}
 async function savePrefs(patch, msg) {
-  const prefs = Object.assign({}, (S.leitura && S.leitura.prefs) || {}, patch);
-  const doc = clone(S.leitura || {}); delete doc.id; doc.prefs = prefs;
   let ok = false;
-  try { await B.set('leitura', 'leitura', doc); ok = true; S.leitura = Object.assign({}, doc, { id: 'leitura' }); }
+  try { ok = await writeLeitura(doc => { doc.prefs = Object.assign({}, doc.prefs || {}, patch); }); }
   catch (e) { console.error(e); toast('Não consegui salvar agora. Tente de novo.', 'bad'); }
   if (ok && msg) toast(msg);
   return ok;
@@ -113,12 +126,12 @@ const M = $('#modal'); let modalLock = false, modalOnClose = null;
 function openModal(html, opt) {
   opt = opt || {}; modalLock = !!opt.lock; modalOnClose = opt.onClose || null;
   const prev = M.firstElementChild ? M.firstElementChild.scrollTop : 0;
-  if (S.mini) { S.mini.remove(); S.mini = null; }
+  if (S.mini) { S.mini.remove(); S.mini = null; } if (S.locMini) { S.locMini.remove(); S.locMini = null; }
   M.innerHTML = `<div class="mcard" role="dialog" aria-modal="true">${html}</div>`; M.hidden = false;
   if (opt.keepScroll && M.firstElementChild) M.firstElementChild.scrollTop = prev;
   const f = M.querySelector('[autofocus]'); if (f && !opt.keepScroll) f.focus();
 }
-function closeModalSilently() { if (S.mini) { S.mini.remove(); S.mini = null; } M.hidden = true; M.innerHTML = ''; modalOnClose = null; }
+function closeModalSilently() { if (S.mini) { S.mini.remove(); S.mini = null; } if (S.locMini) { S.locMini.remove(); S.locMini = null; } M.hidden = true; M.innerHTML = ''; modalOnClose = null; }
 function closeModal() { const c = modalOnClose; closeModalSilently(); if (c) c(); }
 M.addEventListener('mousedown', e => { if (e.target === M && !modalLock) closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!M.hidden && !modalLock) closeModal(); else if (S.pinCard) hidePinCard(); else if (S.pick) cancelPick(); } });
@@ -152,7 +165,7 @@ function seedDemo(b) {
   const st = b.store;
   const P = (id, name, roles, lat, lng, extra) => st.profiles.push(Object.assign({ id, name, roles, lat, lng, bio: '', lookingForGame: true, systems: {}, styles: [], avail: [] }, extra || {}));
   P('demo-me', 'Você (demo)', { n: true, p: true }, -23.56, -46.66, { bio: 'Narrador nas horas vagas, jogador sempre.', systems: { 'D&D 5e': 3, 'Call of Cthulhu': 2 }, styles: ['Roleplay', 'Investigação'], avail: ['5-n', '6-t', '6-n'], locCity: 'São Paulo', locDistrict: 'Pinheiros', locAccuracy: 40, locSource: 'gps', locAt: now - D, waitlist: [{ mesaId: 'm8', at: now - H }] });
-  st.leitura.push({ id: 'leitura', prefs: { prefRadius: 25, alertNear: true, lastSeenAt: now - 2 * D, favorites: ['m3'], favMeta: { m3: { at: now - 3 * D, left: 0 } }, blocked: [] } });
+  st.leitura.push({ id: 'leitura', exactLoc: { lat: -23.5667, lng: -46.6925, addrParts: { cep: '05422-030', street: 'Rua dos Pinheiros', number: '500', district: 'Pinheiros', city: 'São Paulo', uf: 'SP' }, precision: 'numero', accuracy: null, source: 'endereco', at: now - D }, prefs: { prefRadius: 25, alertNear: true, lastSeenAt: now - 2 * D, favorites: ['m3'], favMeta: { m3: { at: now - 3 * D, left: 0 } }, blocked: [] } });
   P('u-marina', 'Marina Duarte', { n: true, p: true }, -23.53, -46.64, { photoUrl: 'icon.svg', bio: 'Mestre de terror e mistério. Sessões curtas e tensas.', systems: { 'Call of Cthulhu': 3, 'Ordem Paranormal': 3 }, styles: ['Terror', 'Investigação'], avail: ['2-n', '4-n'] });
   P('u-caio', 'Caio Ferraz', { n: true, p: false }, -22.97, -43.18, { bio: 'Narro em um bar de Copacabana todo sábado.' });
   P('u-bia', 'Beatriz Lima', { n: true, p: true }, -19.93, -43.94, { bio: 'Gosto de campanhas longas e personagens com defeitos.', systems: { 'Tormenta20': 3, 'D&D 5e': 2 }, styles: ['Roleplay', 'Política e intriga'], avail: ['0-t', '6-t', '3-n'] });
@@ -288,7 +301,7 @@ function renderBanner() {
   if (S.demo) h += `<div class="bn soft">${ic('flask-conical', 's14')}<span>Modo demonstração, dados de exemplo</span></div>`;
   if (S.slow) h += `<div class="bn soft">${ic('wifi-off', 's14')}<span>Os dados ainda não responderam. Pode estar desatualizado.</span></div>`;
   if (S.view === 'map' && me() && !S.demo) {
-    const stale = locStale(me());
+    const stale = locStale(me(), Date.now(), S.leitura && S.leitura.exactLoc);
     if (!myLoc()) h += `<div class="bn">${ic('navigation')}<span>Defina sua posição para ver distâncias</span><button data-act="setpos">Definir</button></div>`;
     else if (stale && !S.locDismissed) h += `<div class="bn">${ic('triangle-alert')}<span>${stale === 'imprecisa' ? 'Sua posição salva é imprecisa e pode estar no bairro errado.' : 'Sua posição salva pode estar antiga ou errada.'} Confira onde o mapa te colocou.</span><button data-act="setpos">Não é aqui? Corrigir</button><button data-act="dismissloc" aria-label="Dispensar aviso">×</button></div>`;
   }
@@ -299,7 +312,7 @@ function renderBanner() {
 }
 function refreshAlerts() {
   if (!me() || S.boot) return;
-  S.alerts = computeAlerts({ profile: pref(), uid: S.uid, mesas: allTables().filter(isActive), pedidos: S.pedidos, profiles: S.profiles });
+  const l = myLoc(); S.alerts = computeAlerts({ profile: Object.assign({}, pref(), l ? { lat: l.lat, lng: l.lng } : {}), uid: S.uid, mesas: allTables().filter(isActive), pedidos: S.pedidos, profiles: S.profiles });
 }
 
 /* geocodificação (Nominatim, do OpenStreetMap) */
@@ -332,86 +345,227 @@ async function geocodeStructured(parts) {
     return n;
   };
   return rows.sort((a, b) => score(b) - score(a))
-    .map(x => ({ label: x.display_name, lat: +x.lat, lng: +x.lon, precision: precisionOf(x, parts), address: x.address || {} }));
+    .map(x => { const a = x.address || {}; return { label: x.display_name, lat: +x.lat, lng: +x.lon, precision: precisionOf(x, parts), address: a, parts: { cep: a.postcode || parts.cep || '', street: a.road || parts.street || '', number: a.house_number || parts.number || '', district: a.suburb || a.neighbourhood || a.city_district || parts.district || '', city: a.city || a.town || a.village || parts.city || '', uf: (a['ISO3166-2-lvl4'] || '').replace('BR-', '') || parts.uf || '' } }; });
 }
 async function reverseGeocode(lat, lng) {
   const x = await nominatim('reverse', { lat: String(lat), lon: String(lng), zoom: '18' });
   const a = x.address || {};
   return { label: x.display_name || '', parts: { cep: a.postcode || '', street: a.road || '', number: a.house_number || '', district: a.suburb || a.neighbourhood || a.city_district || '', city: a.city || a.town || a.village || '', uf: (a['ISO3166-2-lvl4'] || '').replace('BR-', '') } };
 }
-async function geoLocate() {
-  return new Promise(res => {
-    if (!navigator.geolocation) return res({ error: 'unsupported' });
-    navigator.geolocation.getCurrentPosition(
-      p => res({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
-      e => res({ error: e.code === 1 ? 'denied' : e.code === 3 ? 'timeout' : 'unavailable' }),
-      { timeout: 9000, maximumAge: 60000 });
+async function geoPermissionState() {
+  try { if (navigator.permissions && navigator.permissions.query) return (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) { /* sem API de permissões */ }
+  return null;
+}
+// GPS robusto: alta precisão, 20 s, posição fresca; se der timeout/sem sinal,
+// segunda tentativa acompanhando o sinal (watchPosition) e ficando com a
+// melhor leitura. Negado não repete: a causa é permissão, não sinal.
+async function geoLocate(onStatus) {
+  if (!navigator.geolocation) return { error: 'unsupported' };
+  if ((await geoPermissionState()) === 'denied') return { error: 'denied', permission: 'denied' };
+  const once = () => new Promise(res => {
+    try {
+      navigator.geolocation.getCurrentPosition(
+        p => res({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
+        e => res({ error: e.code === 1 ? 'denied' : e.code === 3 ? 'timeout' : 'unavailable' }),
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    } catch (e) { res({ error: 'unavailable' }); }
+  });
+  if (onStatus) onStatus('Procurando o GPS… pode levar até 40 segundos em duas tentativas. O endereço completo abaixo funciona enquanto isso — o que você digitar fica guardado.');
+  const first = await once();
+  if (!first.error || first.error === 'denied') return first;
+  if (onStatus) onStatus('Primeira tentativa sem sinal. Tentando de novo, acompanhando o GPS por até 20 segundos…');
+  return await new Promise(res => {
+    let best = null, done = false;
+    const finish = v => { if (done) return; done = true; try { navigator.geolocation.clearWatch(id); } catch (e) {} res(v); };
+    const timer = setTimeout(() => finish(best || { error: first.error }), 20000);
+    let id;
+    try {
+      id = navigator.geolocation.watchPosition(
+        p => { const c = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
+          if (!best || c.accuracy < best.accuracy) best = c;
+          if (c.accuracy != null && c.accuracy <= 50) { clearTimeout(timer); finish(c); } },
+        e => { if (e.code === 1) { clearTimeout(timer); finish({ error: 'denied', permission: 'denied' }); } },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    } catch (e) { clearTimeout(timer); finish({ error: 'unavailable' }); }
   });
 }
 const locName = parts => [parts && parts.district, parts && parts.city].filter(Boolean).join(', ') || 'local não identificado';
-// Nada é salvo sem a pessoa confirmar bairro/cidade encontrados.
-async function confirmLocation(cand, source, after) {
+const locPrivacyNote = 'Endereço exato só você vê; os outros veem só bairro/cidade e uma posição aproximada (cerca de 1 km).';
+// Nada é salvo sem a pessoa confirmar o ponto.
+async function confirmLocation(cand, source) {
   let parts = cand.parts || null;
   if (!parts) { try { parts = (await reverseGeocode(cand.lat, cand.lng)).parts; } catch (e) { parts = {}; } }
   const acc = cand.accuracy != null ? Math.round(cand.accuracy) : null;
-  S.locCand = { lat: cand.lat, lng: cand.lng, accuracy: acc, source, parts, after };
-  openModal(`<h2>Você está aqui?</h2>
-   <p class="muted">Achei você em <b>${esc(locName(parts))}</b>${parts.uf ? ' · ' + esc(parts.uf) : ''}${acc != null ? ` (precisão de ±${acc >= 1000 ? (acc / 1000).toFixed(1).replace('.', ',') + ' km' : acc + ' m'} — no computador isso costuma errar o bairro)` : ''}.</p>
-   <p class="muted small">Salvamos só uma posição aproximada (cerca de 1 km), para calcular distâncias. Se o bairro estiver errado, não confirme: corrija pelo CEP, pela cidade ou tocando no mapa.</p>
-   <div class="mfoot wrap"><button class="btn secondary" data-act="locfix">Não é aqui? Corrigir</button><button class="btn primary" data-act="locconfirm">${ic('check', 's14')}É aqui, salvar</button></div>`);
+  // Confirmação no mini-mapa, com o endereço editável ao lado: nada salva
+  // só com bairro/cidade em texto.
+  const d = locDraft();
+  d.parts = { cep: parts.cep || '', street: parts.street || '', number: parts.number || '', district: parts.district || '', city: parts.city || '', uf: parts.uf || '' };
+  d.lat = cand.lat; d.lng = cand.lng; d.precision = cand.precision || 'manual'; d.accuracy = acc; d.confirmed = false; d.source = source;
+  S.locRes = [];
+  locationHelp(null, { gpsStatus: `Achei você em ${locName(parts)}${acc != null ? ` (precisão de ±${acc >= 1000 ? (acc / 1000).toFixed(1).replace('.', ',') + ' km' : acc + ' m'} — no computador isso costuma errar o bairro)` : ''}. Confira o pin e o endereço; se a rua/número estiverem errados, corrija e localize de novo antes de salvar.` });
+  const mm = $('#locmini'); if (mm) setTimeout(() => mm.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }), 60);
 }
 async function saveLocation(cand) {
-  const ok = await saveMyProfile({
-    lat: round2(cand.lat), lng: round2(cand.lng),
-    locCity: (cand.parts && cand.parts.city) || '', locDistrict: (cand.parts && cand.parts.district) || '',
-    locAccuracy: cand.accuracy != null ? Math.round(cand.accuracy) : null,
-    locSource: cand.source, locAt: Date.now()
-  }, `Posição salva: ${locName(cand.parts)}.`);
-  if (ok) { focusOn(round2(cand.lat), round2(cand.lng), 13); refresh(); }
+  // Exato primeiro, na leitura do dono (RLS só ele). Se falhar, não salva o
+  // público fingindo que guardou o exato.
+  try { await writeLeitura(doc => { doc.exactLoc = privateLocationDoc(cand); }); }
+  catch (e) { console.error(e); toast('Não consegui guardar sua posição exata agora. Tente de novo.', 'bad'); return false; }
+  const ok = await saveMyProfile(publicLocationPatch(cand), `Posição salva: ${locName(cand.parts)}.`);
+  if (ok) { S.locDismissed = false; focusOn(cand.lat, cand.lng, 15); refresh(); }
   return ok;
 }
-function locationHelp(error) {
-  const why = !error ? 'Defina pelo CEP, por bairro/cidade ou tocando no mapa. Você confirma o bairro/cidade antes de salvar.' : error === 'denied'
-    ? 'O navegador bloqueou a localização deste site. Para liberar: toque no cadeado (ou “aA”) ao lado do endereço, abra as permissões do site e permita Localização; depois tente de novo.'
-    : error === 'timeout'
-      ? 'A localização demorou demais para responder. Tente de novo perto de uma janela, ou defina pelo CEP/cidade/mapa abaixo.'
-      : 'Não consegui acessar a localização do aparelho agora. Defina pelo CEP, pela cidade ou tocando no mapa.';
-  openModal(`<h2>Definir minha posição</h2><p class="muted">${why}</p>
-   <div class="field"><label for="loc-q">CEP ou bairro, cidade</label><input class="inp" id="loc-q" placeholder="Ex.: 07800-000 ou Centro, Franco da Rocha" autocomplete="off"></div>
-   <div class="ares" id="loc-res"></div>
-   <div class="mfoot wrap"><button class="btn secondary" data-act="locpick">${ic('crosshair', 's14')}Tocar no mapa</button><button class="btn secondary" data-act="locgps">${ic('navigation', 's14')}Tentar o GPS de novo</button><button class="btn primary" data-act="locsearch">${ic('search', 's14')}Buscar</button></div>`);
-  const q = $('#loc-q'); if (q) { q.focus(); q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchLocation(); } }); }
+/* ---- endereço completo da minha posição (caminho principal) ---- */
+function locDraft() {
+  if (!S.locDraft) {
+    const ex = (S.leitura && S.leitura.exactLoc && S.leitura.exactLoc.addrParts) || {};
+    const p = me() || {};
+    S.locDraft = { parts: { cep: ex.cep || '', street: ex.street || '', number: ex.number || '', district: ex.district || p.locDistrict || '', city: ex.city || p.locCity || '', uf: ex.uf || '' },
+      lat: null, lng: null, precision: '', accuracy: null, confirmed: false, source: 'endereco' };
+    S.locRes = [];
+  }
+  return S.locDraft;
+}
+function readLocForm() {
+  const d = locDraft(), g = id => { const e = $('#' + id); return e ? e.value.trim() : null; }; let v;
+  if ((v = g('loc-cep')) != null) d.parts.cep = v; if ((v = g('loc-street')) != null) d.parts.street = v;
+  if ((v = g('loc-number')) != null) d.parts.number = v; if ((v = g('loc-district')) != null) d.parts.district = v;
+  if ((v = g('loc-city')) != null) d.parts.city = v; if ((v = g('loc-uf')) != null) d.parts.uf = v.toUpperCase();
+  return d;
+}
+const locStatText = () => {
+  const d = locDraft();
+  if (d.lat == null) return 'Preencha rua, número e cidade e toque em “Localizar endereço”. Nada é aceito sozinho: você escolhe o resultado e confere o pin.';
+  const prec = d.precision ? ` Precisão: ${PRECISION_LABEL[d.precision] || d.precision}.` : '';
+  return d.confirmed ? `${ic('circle-check', 's14')} Pin conferido.${prec} Arraste para ajustar, se precisar.`
+    : `${ic('triangle-alert', 's14')} Confira o pin no mapa (arraste até a sua porta, se precisar) e toque em “É aqui, salvar”.${prec}`;
+};
+function locResHTML() {
+  if (!(S.locRes || []).length) return '';
+  const d = locDraft();
+  return `<span class="lbl">Resultados — escolha o certo (nada é aceito sozinho)</span>` + S.locRes.map((r, i) =>
+    `<button type="button" data-act="locpickres" data-i="${i}" aria-pressed="${d.lat === r.lat && d.lng === r.lng}">${ic('map-pin', 's14')}<span class="sp">${esc(r.label)}</span><span class="pill ${r.precision === 'numero' ? 'ok' : r.precision === 'rua' ? '' : 'warn'}">${PRECISION_LABEL[r.precision]}</span></button>`).join('');
+}
+function locationHelp(error, opt) {
+  opt = opt || {};
+  const d = locDraft(), ap = d.parts;
+  const info = error ? gpsErrorInfo(error, opt.permission) : null;
+  openModal(`<h2>Definir minha posição</h2>
+   ${info ? `<div class="card stack" style="gap:6px;border-color:var(--warn)"><b>${ic('triangle-alert', 's14')} ${esc(info.title)}</b><span class="small muted">${esc(info.text)}</span></div>` : ''}
+   <p class="muted small">${locPrivacyNote} Com rua e número, o ponto fica exato para você e as distâncias calculam dele.</p>
+   <div class="grid2">
+     <div class="field"><label for="loc-cep">CEP</label><input class="inp" id="loc-cep" maxlength="9" inputmode="numeric" value="${esc(ap.cep)}" placeholder="00000-000" autocomplete="postal-code"><span class="hint">Preenche rua, bairro e cidade.</span></div>
+     <div class="field"><label for="loc-number">Número</label><input class="inp" id="loc-number" maxlength="12" value="${esc(ap.number)}" placeholder="500" autocomplete="off"></div>
+   </div>
+   <div class="field"><label for="loc-street">Rua / avenida</label><input class="inp" id="loc-street" maxlength="120" value="${esc(ap.street)}" placeholder="Rua dos Pinheiros" autocomplete="street-address"></div>
+   <div class="grid2">
+     <div class="field"><label for="loc-district">Bairro</label><input class="inp" id="loc-district" maxlength="80" value="${esc(ap.district)}" placeholder="Pinheiros"></div>
+     <div class="field"><label for="loc-city">Cidade / UF</label><div class="row" style="gap:8px"><input class="inp sp" id="loc-city" maxlength="80" value="${esc(ap.city)}" placeholder="São Paulo"><input class="inp" id="loc-uf" maxlength="2" style="width:72px;text-transform:uppercase" value="${esc(ap.uf)}" placeholder="SP" aria-label="UF"></div></div>
+   </div>
+   <div class="row wrap"><button type="button" class="btn primary" id="locGeoBtn" data-act="locsearch">${ic('search', 's14')}Localizar endereço</button>
+   <button type="button" class="btn secondary" data-act="locgps" ${opt.gpsBusy ? 'disabled aria-busy="true"' : ''}>${ic(opt.gpsBusy ? 'loader-circle' : 'navigation', 's14' + (opt.gpsBusy ? ' spin' : ''))}${opt.gpsBusy ? 'Procurando o GPS…' : 'Tentar o GPS de novo'}</button>
+   <button type="button" class="btn ghost" data-act="locpick">${ic('crosshair', 's14')}Tocar no mapa</button></div>
+   <p class="hint" id="loc-gps-status" role="status">${esc(opt.gpsStatus || '')}</p>
+   <div class="ares" id="loc-res">${locResHTML()}</div>
+   <div class="field"><div id="locmini" aria-label="Mapa para conferir e ajustar sua posição"></div>
+     <span class="hint" id="loc-stat">${locStatText()}</span></div>
+   <div class="mfoot wrap"><button class="btn secondary" data-act="mclose">Cancelar</button>
+   <button class="btn primary" data-act="locsave" ${d.lat == null ? 'disabled' : ''}>${ic('check', 's14')}É aqui, salvar</button></div>`, { keepScroll: opt.keepScroll });
+  initLocMini();
+  const cepEl = $('#loc-cep');
+  if (cepEl) cepEl.addEventListener('blur', () => fillLocFromCep(cepEl.value));
+  ['loc-cep','loc-street','loc-number','loc-district','loc-city','loc-uf'].forEach(id => {
+    const el = $('#' + id); if (!el) return;
+    el.addEventListener('input', () => { S.locGen = (S.locGen || 0) + 1; readLocForm(); const dd = locDraft(); if (dd.lat != null || (S.locRes || []).length) { dd.lat = null; dd.lng = null; dd.precision = ''; dd.confirmed = false; S.locRes = []; locationHelp(error, { keepScroll: true, gpsStatus: ($('#loc-gps-status') || {}).textContent || '' }); const f = $('#' + id); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } } });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchLocation(); } });
+  });
+}
+function initLocMini() {
+  const el = $('#locmini'); if (!el || typeof L === 'undefined') return;
+  const d = locDraft(), has = d.lat != null, ml = myLoc();
+  const m = L.map(el, { attributionControl: false }).setView(has ? [d.lat, d.lng] : ml ? [ml.lat, ml.lng] : [-14.2, -51.9], has ? 18 : ml ? 13 : 4);
+  const tiles = L.tileLayer(TILES, { maxZoom: 19 }).addTo(m); L.control.attribution({ prefix: false }).addAttribution(ATTR).addTo(m);
+  tiles.on('tileerror', () => { const st = $('#loc-stat'); if (st && !S.locTileWarned) { S.locTileWarned = true; st.innerHTML = `${ic('triangle-alert', 's14')} O mapa não carregou (sem conexão com os mapas). O pin continua valendo, mas confira o endereço digitado antes de salvar.`; } });
+  let mk = null;
+  const moved = (la, lo) => { const dd = locDraft(); dd.lat = la; dd.lng = lo; dd.precision = 'manual'; dd.accuracy = null; dd.confirmed = true; if (!dd.parts.street || !dd.parts.number) dd.source = 'manual';
+    const st = $('#loc-stat'); if (st) st.innerHTML = locStatText();
+    const sv = document.querySelector('[data-act="locsave"]'); if (sv) sv.disabled = false;
+    if (!dd.parts.district || !dd.parts.city) reverseGeocode(la, lo).then(r => { for (const k of ['district', 'city', 'uf']) if (!dd.parts[k] && r.parts[k]) dd.parts[k] = r.parts[k]; }).catch(() => {}); };
+  const setMk = (la, lo) => { if (!mk) { mk = L.marker([la, lo], { draggable: true, icon: pinIcon('', '') }).addTo(m); mk.on('dragend', () => { const p = mk.getLatLng(); moved(p.lat, p.lng); }); } else mk.setLatLng([la, lo]); };
+  if (has) setMk(d.lat, d.lng);
+  m.on('click', e => { setMk(e.latlng.lat, e.latlng.lng); moved(e.latlng.lat, e.latlng.lng); });
+  S.locMini = m; S.locMiniSet = (la, lo, z) => { if (S.locMini !== m) return; setMk(la, lo); m.setView([la, lo], z || 18, { animate: false }); };
+  setTimeout(() => { if (S.locMini === m) m.invalidateSize(); }, 60);
+}
+async function fillLocFromCep(raw) {
+  const cep = String(raw || '').replace(/\D/g, '');
+  if (cep.length !== 8) return;
+  const gen = (S.locGen = (S.locGen || 0) + 1);
+  try {
+    const j = await (await fetch('https://viacep.com.br/ws/' + cep + '/json/')).json();
+    if (gen !== S.locGen || !$('#loc-cep') || ($('#loc-cep').value || '').replace(/\D/g, '') !== cep) return; // digitou outra coisa / fechou
+    if (j.erro) { toast('CEP não encontrado. Confira ou preencha à mão.', 'bad'); return; }
+    readLocForm(); const ap = locDraft().parts;
+    ap.cep = j.cep || raw;
+    if (j.logradouro) ap.street = j.logradouro;
+    if (j.bairro) ap.district = j.bairro;
+    if (j.localidade) ap.city = j.localidade;
+    if (j.uf) ap.uf = j.uf;
+    locationHelp(null, { keepScroll: true });
+    const num = $('#loc-number'); if (num && !num.value) num.focus();
+  } catch (e) { /* ViaCEP fora do ar: preenchimento manual segue */ }
 }
 async function searchLocation() {
-  const raw = ($('#loc-q') || {}).value || ''; const q = raw.trim(); if (!q) { toast('Digite um CEP ou bairro, cidade.', 'bad'); return; }
-  const box = $('#loc-res'); if (box) box.innerHTML = '<p class="hint">Buscando…</p>';
+  const d = readLocForm(), ap = d.parts;
+  if (!ap.street || !ap.number || !ap.city) { toast('Para pegar o ponto exato, preencha rua, número e cidade (o CEP ajuda a preencher).', 'bad'); const f = !ap.street ? $('#loc-street') : !ap.number ? $('#loc-number') : $('#loc-city'); if (f) f.focus(); return; }
+  const gen = (S.locGen = (S.locGen || 0) + 1); const snap = JSON.stringify(ap);
+  const btn = $('#locGeoBtn'); if (btn) { btn.disabled = true; btn.innerHTML = `${ic('loader-circle', 's14 spin')}Buscando`; }
+  const box = $('#loc-res'); if (box) box.innerHTML = '<p class="hint">Buscando o endereço…</p>';
   try {
-    const cep = q.replace(/\D/g, '');
-    if (cep.length === 8) {
-      const j = await (await fetch('https://viacep.com.br/ws/' + cep + '/json/')).json();
-      if (j.erro) throw new Error('cep');
-      const rows = await nominatim('search', { q: [j.logradouro, j.bairro, j.localidade, j.uf, 'Brasil'].filter(Boolean).join(', '), limit: '3', countrycodes: 'br' });
-      if (!rows.length) throw new Error('geo');
-      const r = rows[0];
-      return confirmLocation({ lat: +r.lat, lng: +r.lon, parts: { district: j.bairro || '', city: j.localidade || '', uf: j.uf || '' } }, 'cep');
-    }
-    const rows = await nominatim('search', { q: q + ', Brasil', limit: '5', countrycodes: 'br' });
-    if (!rows.length) throw new Error('geo');
-    S.locRes = rows.map(r => ({ lat: +r.lat, lng: +r.lon, label: r.display_name, parts: { district: (r.address || {}).suburb || (r.address || {}).neighbourhood || '', city: (r.address || {}).city || (r.address || {}).town || (r.address || {}).village || '', uf: ((r.address || {})['ISO3166-2-lvl4'] || '').replace('BR-', '') } }));
-    if (box) box.innerHTML = '<span class="lbl">Resultados — escolha o certo</span>' + S.locRes.map((r, i) =>
-      `<button type="button" data-act="locpickres" data-i="${i}">${ic('map-pin', 's14')}<span class="sp">${esc(r.label)}</span></button>`).join('');
-  } catch (e) { if (box) box.innerHTML = '<p class="hint" style="color:var(--bad)">Não encontrei. Confira o CEP ou tente “bairro, cidade”, ou toque no mapa.</p>'; }
+    const rows = await geocodeStructured(ap);
+    if (gen !== S.locGen || !$('#loc-res') || JSON.stringify(readLocForm().parts) !== snap) return; // endereço mudou durante a busca
+    S.locRes = rows;
+    if (!S.locRes.length) { if (box) box.innerHTML = '<p class="hint" style="color:var(--bad)">Não encontrei esse endereço. Confira rua, número e cidade, ou toque no mapa para marcar o pin à mão.</p>'; }
+    else { if (box) box.innerHTML = locResHTML(); toast('Escolha o resultado certo na lista.'); }
+  } catch (e) { console.error(e); if (box) box.innerHTML = '<p class="hint" style="color:var(--bad)">A busca de endereço não respondeu agora. Tente de novo em instantes ou toque no mapa para marcar o pin.</p>'; }
+  if (btn) { btn.disabled = false; btn.innerHTML = `${ic('search', 's14')}Localizar endereço`; }
+}
+function pickLocRes(i) {
+  const r = (S.locRes || [])[i]; if (!r) return;
+  const d = readLocForm();
+  d.lat = r.lat; d.lng = r.lng; d.precision = r.precision; d.accuracy = null; d.confirmed = false; d.source = 'endereco';
+  // O digitado manda; o resultado só completa bairro/cidade/UF vazios.
+  for (const k of ['district', 'city', 'uf']) if (!d.parts[k] && r.parts && r.parts[k]) d.parts[k] = r.parts[k];
+  locationHelp(null, { keepScroll: true });
+  const mm = $('#locmini'); if (mm) setTimeout(() => mm.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }), 60);
+  toast(r.precision === 'numero' ? 'Confira o pin e toque em “É aqui, salvar”.' : 'Atenção: sem número exato. Arraste o pin até a sua porta e salve.');
+}
+async function saveLocDraft() {
+  const d = readLocForm();
+  if (d.lat == null) { toast('Localize o endereço e escolha o resultado, ou marque o pin no mapa.', 'bad'); return; }
+  d.confirmed = true;
+  const cand = { lat: d.lat, lng: d.lng, parts: Object.assign({}, d.parts), precision: d.precision, accuracy: d.accuracy, source: d.source || 'endereco' };
+  closeModalSilently();
+  if (await saveLocation(cand)) { S.locDraft = null; S.locRes = []; if (S.view === 'me') { S.pd = null; renderPage(true); } }
+  else locationHelp(null);
 }
 async function useMyLocation() {
-  const g = await geoLocate();
-  if (g.error) { locationHelp(g.error); return false; }
-  await confirmLocation(g, 'gps');
-  return true;
+  if (S.gpsBusy) return false;
+  S.gpsBusy = true;
+  if ($('#loc-cep')) readLocForm(); // guarda o que já foi digitado
+  locationHelp(null, { gpsBusy: true, gpsStatus: 'Procurando o GPS…' });
+  try {
+    const g = await geoLocate(msg => { const st = $('#loc-gps-status'); if (st) st.textContent = msg; });
+    if ($('#loc-cep')) readLocForm(); // digitado durante a espera não se perde
+    if (M.hidden) { toast(g.error ? 'O GPS não conseguiu desta vez. Abra “Definir minha posição” para tentar de novo ou usar o endereço completo.' : 'O GPS achou você. Abra “Definir minha posição” para conferir e salvar.', g.error ? 'bad' : ''); return !g.error; }
+    if (g.error) { locationHelp(g.error, { permission: g.permission }); return false; }
+    await confirmLocation(g, 'gps');
+    return true;
+  } finally { S.gpsBusy = false; }
 }
-function setPos() { useMyLocation(); }
+function setPos() { locationHelp(null); }
 function pickMyLocation() {
   closeModalSilently();
-  startPick('Toque no mapa onde você está', (la, lo) => confirmLocation({ lat: la, lng: lo }, 'manual'), null);
+  startPick('Toque no mapa onde você está', (la, lo) => confirmLocation({ lat: la, lng: lo, precision: 'manual' }, 'manual'), null);
 }
 
 /* ================= mesas: filtros e painel ================= */
@@ -566,7 +720,7 @@ function applySheet() { const p = $('#panel'); p.classList.toggle('peek', mobile
 /* ================= ações sobre mesas ================= */
 async function request(t) {
   const p = me(); if (!p) return;
-  if (!(p.roles || {}).p) { const np = clone(p); delete np.id; np.roles = Object.assign({}, np.roles, { p: true }); put('profiles', S.uid, np); toast('Ativamos seu perfil de jogador.'); }
+  if (!(p.roles || {}).p) { saveMyProfile({ roles: Object.assign({}, p.roles, { p: true }) }); toast('Ativamos seu perfil de jogador.'); }
   const id = t.id + '_' + S.uid;
   if (S.pedidos[id] && S.pedidos[id].status === 'no') await del('pedidos', id);
   const ok = await put('pedidos', id, { mesaId: t.id, mesaOwner: t.owner, uid: S.uid, status: 'pending', at: Date.now() });
@@ -614,7 +768,7 @@ async function uploadImage(kind, blob) {
 const blankDraft = () => ({ id: null, title: '', system: 'D&D 5e', systemOther: '', kind: 'rec', date: '', time: '20:00', dows: [5], dur: 4, freq: 'w', modality: 'presencial', place: '', address: '', addrLabel: '', addrParts: { cep: '', street: '', number: '', district: '', city: '', uf: '' }, geoPrecision: '', addrConfirmed: false, lat: null, lng: null, platform: '', slots: 4, novice: false, styles: [], desc: '', open: true, coverUrl: '' });
 function openTableForm(t) {
   if (!me()) return;
-  if (t && t.exactPrivate && !S.demo && !S.exactLoaded) { toast('Carregando o endereço privado da mesa… tente de novo em instantes.', 'bad'); loadExactAddresses(); return; }
+  if (t && t.exactPrivate && !S.demo && (!S.exactLoaded || S.exactLoadError || !S.exactAddr[t.id])) { toast('Não consegui carregar o endereço privado desta mesa. Editar agora poderia apagar rua e número guardados; tente de novo em instantes.', 'bad'); loadExactAddresses(); return; }
   if (t) {
     const d = Object.assign(blankDraft(), clone(t));
     d.addrParts = Object.assign(blankDraft().addrParts, t.addrParts || {});
@@ -806,6 +960,18 @@ async function saveDraftInner(forceDay, forceTime) {
   const id = d.id || ('t' + uid8()); const old = d.id ? (S.mesas[d.id] || {}) : {};
   const ap = d.addrParts;
   const item = { owner: S.uid, title: d.title.trim(), system: sys, kind: d.kind, date: d.kind === 'single' ? d.date : null, time: d.time || '', dows: d.kind === 'rec' ? d.dows.slice().sort((a, b) => a - b) : null, dur: +d.dur || 4, freq: d.kind === 'rec' ? d.freq : null, modality: d.modality, place: d.modality !== 'online' ? d.place.trim() : '', address: d.modality !== 'online' ? (addrTextOf(ap) || d.address || '') : '', addrParts: d.modality !== 'online' ? Object.assign({}, ap) : null, geoPrecision: d.modality !== 'online' ? (d.geoPrecision || '') : '', addrLabel: d.modality !== 'online' ? (d.addrLabel || '') : '', lat: d.modality !== 'online' ? d.lat : null, lng: d.modality !== 'online' ? d.lng : null, platform: d.modality !== 'presencial' ? d.platform.trim() : '', slots: d.slots, novice: !!d.novice, styles: d.styles.slice(), desc: d.desc.trim(), open: d.open !== false, coverUrl: d.coverUrl || '', createdAt: old.createdAt || Date.now(), updatedAt: Date.now() };
+  // Chaves do local ANTES do conflito: mesa existente sanitizada (sem rua,
+  // pin arredondado) precisa casar com a nova pelo endereço, não pela distância.
+  if (item.modality !== 'online') {
+    const hash = async txt => { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bussola-place:' + txt)); return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); };
+    try {
+      const canonical = placeTextOf(ap);
+      const legacy = [ap.street, ap.number, ap.district, ap.city, ap.uf, ap.cep].filter(Boolean).join(' ')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      item.placeKeys = [...new Set([canonical && await hash(canonical), legacy && await hash(legacy)].filter(Boolean))];
+      item.placeKey = item.placeKeys[0] || old.placeKey || '';
+    } catch (e) { item.placeKey = old.placeKey || ''; item.placeKeys = old.placeKeys || (old.placeKey ? [old.placeKey] : []); }
+  }
   // mesmo endereço, mesmo dia: bloqueia (quinzenal/mensal só avisa)
   const dc = dayConflicts(item, allTables().filter(isActive), d.id);
   if (dc.block.length) {
@@ -838,18 +1004,12 @@ async function saveDraftInner(forceDay, forceTime) {
     catch (e) { console.error(e); toast(uploadErrMsg(e), 'bad'); return; }
   }
   const wasNew = !d.id; const p = me();
-  if (!(p.roles || {}).n) { const np = clone(p); delete np.id; np.roles = Object.assign({}, np.roles, { n: true }); put('profiles', S.uid, np); }
+  if (!(p.roles || {}).n) saveMyProfile({ roles: Object.assign({}, p.roles, { n: true }) });
   // Privacidade: o registro público nasce sanitizado (bairro/cidade + pin
   // ~1 km + placeKey opaco); o exato vai só para a tabela privada. Sem a
   // migration, restaura o legado e avisa — nunca republica em silêncio.
   const exact = item.modality !== 'online' ? { address: item.address, addrParts: item.addrParts, addrLabel: item.addrLabel, lat: item.lat, lng: item.lng } : null;
   if (exact && !S.demo) {
-    try {
-      const norm = [ap.street, ap.number, ap.district, ap.city, ap.uf, ap.cep].filter(Boolean).join(' ')
-        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bussola-place:' + norm));
-      item.placeKey = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-    } catch (e) { item.placeKey = old.placeKey || ''; }
     item.address = ''; item.addrLabel = '';
     item.addrParts = { cep: '', street: '', number: '', district: ap.district, city: ap.city, uf: ap.uf };
     item.lat = round2(item.lat); item.lng = round2(item.lng);
@@ -861,9 +1021,11 @@ async function saveDraftInner(forceDay, forceTime) {
         await B.set('enderecos', id, Object.assign({ mesaId: id, owner: S.uid }, exact));
         await B.update('mesas', id, { exactPrivate: true });
       } catch (e) {
-        console.warn('endereço privado indisponível (migration pendente)', e);
-        await B.update('mesas', id, { address: exact.address, addrParts: exact.addrParts, addrLabel: exact.addrLabel, lat: exact.lat, lng: exact.lng, exactPrivate: false }).catch(() => {});
-        toast('Mesa salva, mas o endereço exato ainda fica no registro (falta a migration de privacidade). A tela esconde de quem não está na mesa.', 'bad');
+        // Nunca republica o exato no registro público, nem em falha transitória:
+        // a mesa fica sanitizada e o narrador edita de novo para guardar o exato.
+        console.warn('endereço privado não guardado', e);
+        await B.update('mesas', id, { exactPrivate: false }).catch(() => {});
+        toast('Mesa salva sem o endereço exato (não consegui guardá-lo no cofre agora). Edite a mesa e salve de novo para registrar rua e número; nada exato foi publicado.', 'bad');
       }
     } else {
       try { await B.del('enderecos', id); } catch (e) { /* sem migration ou sem linha */ }
@@ -1099,8 +1261,8 @@ let readGuard = 0;
 function markRead(peer) {
   const th = allMsgs().filter(m => m.from === peer); if (!th.length) return; const last = th[th.length - 1].ts;
   const cur = lastRead(); if ((cur[peer] || 0) >= last || readGuard >= last) return; readGuard = last;
-  const doc = clone(S.leitura); delete doc.id; doc.lastRead = Object.assign({}, cur, { [peer]: last });
-  B.set('leitura', 'leitura', doc).catch(() => { });
+  if (!S.got.leitura && !S.demo) return;
+  writeLeitura(doc => { doc.lastRead = Object.assign({}, doc.lastRead || {}, { [peer]: last }); }).catch(() => {});
 }
 function inviteDlg(u) {
   const mine = allTables().filter(t => t.owner === S.uid && isActive(t));
@@ -1264,8 +1426,8 @@ function profileForm() {
    <div class="field"><label for="pf-name">Nome de jogador</label><input class="inp" id="pf-name" maxlength="40" value="${esc(d.name)}"></div>
    <div class="card stack" style="gap:8px">
      <b>${ic('map-pin', 's14')} Minha posição</b>
-     <span class="small muted">${d.lat != null ? `Você · ${esc([d.locDistrict, d.locCity].filter(Boolean).join(', ') || 'posição salva sem bairro/cidade')}${d.locAt ? ' · definida em ' + new Date(d.locAt).toLocaleDateString('pt-BR') : ' · sem data registrada, pode estar errada'}${d.locAccuracy != null ? ' · precisão ±' + (d.locAccuracy >= 1000 ? (d.locAccuracy / 1000).toFixed(1).replace('.', ',') + ' km' : d.locAccuracy + ' m') : ''}.` : 'Nenhuma posição definida: sem ela não dá para ordenar por distância.'} Guardada de forma aproximada (cerca de 1 km), só para distâncias.</span>
-     <div class="row wrap"><button type="button" class="btn secondary sm" data-act="gps">${ic('navigation', 's14')}Usar a localização do aparelho</button><button type="button" class="btn secondary sm" data-act="locfix">${ic('search', 's14')}Não é aqui? Corrigir</button><button type="button" class="btn secondary sm" data-act="pickme">${ic('crosshair', 's14')}Tocar no mapa</button></div>
+     <span class="small muted">${d.lat != null ? `Você · ${esc([d.locDistrict, d.locCity].filter(Boolean).join(', ') || 'posição salva sem bairro/cidade')}${d.locAt ? ' · definida em ' + new Date(d.locAt).toLocaleDateString('pt-BR') : ' · sem data registrada, pode estar errada'}${d.locAccuracy != null ? ' · precisão ±' + (d.locAccuracy >= 1000 ? (d.locAccuracy / 1000).toFixed(1).replace('.', ',') + ' km' : d.locAccuracy + ' m') : ''}.` : 'Nenhuma posição definida: sem ela não dá para ordenar por distância.'} ${(S.leitura && S.leitura.exactLoc && S.leitura.exactLoc.addrParts && S.leitura.exactLoc.addrParts.street) ? `Endereço exato guardado só para você: ${esc(addrTextOf(S.leitura.exactLoc.addrParts))}. ` : ''}Endereço exato só você vê; os outros veem só bairro/cidade e uma posição aproximada (cerca de 1 km).</span>
+     <div class="row wrap"><button type="button" class="btn primary sm" data-act="locfix">${ic('map-pin', 's14')}Endereço completo (rua e número)</button><button type="button" class="btn secondary sm" data-act="gps">${ic('navigation', 's14')}Tentar o GPS de novo</button><button type="button" class="btn ghost sm" data-act="pickme">${ic('crosshair', 's14')}Tocar no mapa</button></div>
      <button type="button" class="switch" data-act="alertnear" aria-pressed="${!!pref().alertNear}"><span class="tr"></span><span><b>Avisar quando surgir mesa perto</b><br><span class="small muted">Aviso dentro da Bússola ao abrir, no raio escolhido no mapa.</span></span></button>
    </div>
    <div class="field"><label for="pf-bio">Sobre você</label><textarea class="inp" id="pf-bio" maxlength="240" placeholder="Seu jeito de jogar, o que busca numa mesa...">${esc(d.bio)}</textarea></div></section>
@@ -1292,8 +1454,8 @@ async function saveProfile() {
     try { d.photoUrl = await uploadImage('perfil', d.photoBlob); d.photoBlob = null; d.photoPreview = ''; }
     catch (e) { console.error(e); toast(uploadErrMsg(e), 'bad'); return; }
   }
-  const out = clone(d); delete out.photoBlob; delete out.photoPreview; delete out.blocked; delete out.favorites; delete out.favMeta; delete out.alertNear; delete out.prefRadius; delete out.seenAlerts; delete out.lastSeenAt; delete out.reports; out.waitlist = (me() || {}).waitlist || [];
-  out.name = name; out.updatedAt = Date.now(); if (out.lat != null) { out.lat = round2(out.lat); out.lng = round2(out.lng); }
+  const out = clone(d); delete out.photoBlob; delete out.photoPreview; delete out.blocked; delete out.favorites; delete out.favMeta; delete out.alertNear; delete out.prefRadius; delete out.seenAlerts; delete out.lastSeenAt; delete out.reports; delete out.exactLoc; delete out.addrParts; delete out.address; delete out.locAddress; out.waitlist = (me() || {}).waitlist || [];
+  out.name = name; out.updatedAt = Date.now(); const cur = me() || {}; for (const k of ['lat', 'lng', 'locCity', 'locDistrict', 'locAccuracy', 'locSource', 'locAt']) { if (cur[k] != null) out[k] = cur[k]; else delete out[k]; } if (out.lat != null) { out.lat = round2(out.lat); out.lng = round2(out.lng); }
   const oldPhoto = (me() || {}).photoUrl;
   put('profiles', S.uid, out).then(ok => { if (ok) { if (oldPhoto && oldPhoto !== out.photoUrl && B.removeImage) B.removeImage(oldPhoto).catch(() => {}); toast('Perfil salvo.'); S.pd = null; $('#page').querySelector('h1').textContent = name; } });
 }
@@ -1317,7 +1479,7 @@ const ob = { name: '', n: false, p: true };
 function onboarding() {
   openModal(`<div class="row" style="gap:14px"><img src="icon.svg" alt="" width="52" height="52" style="border-radius:12px"><div><h2>Bem-vindo à Bússola de Aventuras</h2><p class="muted">Encontre mesas perto de você, ou monte a sua.</p></div></div>
    <div class="field"><label for="ob-name">Como quer ser chamado?</label><input class="inp" id="ob-name" maxlength="40" value="${esc(ob.name)}" placeholder="Seu nome de jogador" autofocus></div>
-   <div class="field"><span class="lbl">Você é</span><div class="grid2"><button type="button" class="opt" data-act="obrole" data-r="n" aria-pressed="${ob.n}">${ic('scroll-text')}<span><b>Narrador</b><span>Quero inscrever mesas.</span></span></button><button type="button" class="opt" data-act="obrole" data-r="p" aria-pressed="${ob.p}">${ic('dices')}<span><b>Jogador</b><span>Quero achar mesa.</span></span></button></div><span class="small muted">Dá para ser os dois, e mudar depois. Vamos pedir a localização do celular para mostrar as mesas mais perto de você.</span></div>
+   <div class="field"><span class="lbl">Você é</span><div class="grid2"><button type="button" class="opt" data-act="obrole" data-r="n" aria-pressed="${ob.n}">${ic('scroll-text')}<span><b>Narrador</b><span>Quero inscrever mesas.</span></span></button><button type="button" class="opt" data-act="obrole" data-r="p" aria-pressed="${ob.p}">${ic('dices')}<span><b>Jogador</b><span>Quero achar mesa.</span></span></button></div><span class="small muted">Dá para ser os dois, e mudar depois. Depois você define sua posição pelo endereço completo ou pelo GPS, para mostrar as mesas mais perto de você.</span></div>
    <div class="mfoot"><button class="btn primary block" data-act="obsave">Entrar na Bússola</button></div>`, { lock: true, keepScroll: true });
 }
 function saveOnboarding() {
@@ -1325,7 +1487,7 @@ function saveOnboarding() {
   if (ob.name.trim().length < 2) { toast('Escolha um nome com pelo menos 2 letras.', 'bad'); return; }
   if (!ob.n && !ob.p) { toast('Escolha ser narrador, jogador ou os dois.', 'bad'); return; }
   const prof = { name: ob.name.trim(), roles: { n: ob.n, p: ob.p }, bio: '', lookingForGame: true, systems: {}, styles: [], avail: [], createdAt: Date.now() };
-  put('profiles', S.uid, prof).then(ok => { if (!ok) return; modalLock = false; closeModalSilently(); toast('Perfil criado. Boa jornada!'); useMyLocation(); if (ob.p) setTimeout(() => toast('Complete seus sistemas e horários em Eu › Perfil.'), 2200); });
+  put('profiles', S.uid, prof).then(ok => { if (!ok) return; modalLock = false; closeModalSilently(); toast('Perfil criado. Boa jornada!'); locationHelp(null); if (ob.p) setTimeout(() => toast('Complete seus sistemas e horários em Eu › Perfil.'), 2200); });
 }
 
 /* ================= eventos ================= */
@@ -1338,7 +1500,7 @@ document.addEventListener('click', e => {
     case 'closepin': hidePinCard(); break;
     case 'sheet': S.sheet = S.sheet === 'peek' ? 'open' : 'peek'; applySheet(); break;
     case 'zin': map.zoomIn(); break; case 'zout': map.zoomOut(); break;
-    case 'locate': { const l = myLoc(); if (l) focusOn(l.lat, l.lng, Math.max(map.getZoom(), 13)); else setPos(); break; }
+    case 'locate': { const l = myLoc(); if (l) focusOn(l.lat, l.lng, Math.max(map.getZoom(), l.exact ? 15 : 13)); else setPos(); break; }
     case 'setpos': setPos(); break;
     case 'cancelpick': cancelPick(); break;
     case 'ptab': S.ptab = d.v; S.sel = null; renderList(); syncMarkers(); break;
@@ -1364,7 +1526,8 @@ document.addEventListener('click', e => {
     case 'coverrm': readDraft(); S.draft.coverUrl = ''; S.draft.coverBlob = null; S.draft.coverPreview = ''; renderTableForm(true); break;
     case 'photorm': { const x = ensurePd(); readPf(); x.photoUrl = ''; x.photoBlob = null; x.photoPreview = ''; rerenderPf(); break; }
     case 'geopick': pickGeo(+d.i); break;
-    case 'gpsT': geoLocate().then(g => { if (g.error) { toast(g.error === 'denied' ? 'Localização bloqueada no navegador: libere no cadeado ao lado do endereço, ou digite o endereço/toque no mapa.' : 'Não consegui acessar a localização. Digite o endereço ou toque no mapa.', 'bad'); return; } readDraft(); const dr = S.draft; dr.lat = g.lat; dr.lng = g.lng; dr.addrLabel = ''; dr.geoPrecision = 'manual'; dr.addrConfirmed = false; if (S.miniSet) S.miniSet(g.lat, g.lng, 18); renderTableForm(true); toast('Confira o pin e confirme o local.'); }); break;
+    case 'gpsT': { if (S.gpsBusy) break; S.gpsBusy = true; const gb = b; gb.disabled = true; gb.innerHTML = `${ic('loader-circle', 's14 spin')}Procurando o GPS…`;
+      geoLocate(msg => toast(msg)).then(g => { S.gpsBusy = false; if (M.hidden || !S.draft) return; if (g.error) { const info = gpsErrorInfo(g.error, g.permission); toast(info.title + '. ' + info.text, 'bad'); renderTableForm(true); return; } readDraft(); const dr = S.draft; dr.lat = g.lat; dr.lng = g.lng; dr.addrLabel = ''; dr.geoPrecision = 'manual'; dr.addrConfirmed = false; if (S.miniSet) S.miniSet(g.lat, g.lng, 18); renderTableForm(true); toast('Confira o pin e confirme o local.'); }); break; }
     case 'saveT': saveDraft(); break;
     case 'forcesave-day': saveDraft(true, false); break;
     case 'forcesave-time': saveDraft(true, true); break;
@@ -1409,7 +1572,8 @@ document.addEventListener('click', e => {
     case 'locgps': useMyLocation(); break;
     case 'locsearch': searchLocation(); break;
     case 'locpick': pickMyLocation(); break;
-    case 'locpickres': { const r = (S.locRes || [])[+d.i]; if (r) confirmLocation(r, 'cep'); break; }
+    case 'locpickres': pickLocRes(+d.i); break;
+    case 'locsave': saveLocDraft(); break;
     case 'widerradius': { const steps = [5, 10, 25, 50, 0]; const cur = radiusOf(); S.f.radius = steps[Math.min(steps.length - 1, steps.indexOf(cur) + 1)]; if (me() && !S.demo) savePrefs({ prefRadius: S.f.radius }); renderChips(); renderList(); syncMarkers(); break; }
     case 'inviteapp': openInvite(); break;
     case 'invitecopy': navigator.clipboard && navigator.clipboard.writeText(inviteCaption()).then(() => toast('Legenda copiada.')); break;
@@ -1465,7 +1629,7 @@ matchMedia('(max-width:860px)').addEventListener('change', () => { applySheet();
 async function loadExactAddresses() {
   if (S.demo || !B.watch) return;
   try {
-    B.watch('enderecos', rows => { S.exactLoaded = true; S.exactAddr = {}; rows.forEach(r => { S.exactAddr[r.mesaId || r.id] = r; }); if (S.sel) renderList(); }, () => { S.exactLoaded = true; });
+    B.watch('enderecos', rows => { S.exactLoaded = true; S.exactLoadError = false; S.exactAddr = {}; rows.forEach(r => { S.exactAddr[r.mesaId || r.id] = r; }); if (S.sel) renderList(); }, () => { S.exactLoaded = true; S.exactLoadError = true; });
   } catch (e) { /* sem migration: endereço exato segue no jsonb, só escondido na tela */ }
 }
 
@@ -1494,21 +1658,35 @@ function onData(coll, rows) {
   else if (coll === 'mensagens') S.mensagens = rows;
   else if (coll === 'leitura') S.leitura = rows[0] || {};
   const first = !S.got[coll]; S.got[coll] = true;
-  if (!S.boot) { if (coll === 'profiles' && first) checkProfile(); refresh(); if (coll === 'mesas') resolveDeepMesa(); }
+  if (!S.boot) { if (coll === 'profiles' && first) checkProfile(); if (coll === 'profiles' || coll === 'leitura') roundLegacyProfile(); refresh(); if (coll === 'mesas') resolveDeepMesa(); }
   else if (Object.keys(S.got).length >= 6) finishBoot();
 }
 function finishBoot() {
   if (!S.boot) return; S.boot = false; clearTimeout(S.slowT); S.slow = Object.keys(S.got).length < 6;
   const bt = $('#boot'); if (bt) bt.remove(); hideGate();
   renderNav(); initPanelHead(); renderChips();
-  if (!S.centered) { const l = myLoc(); if (l) { S.centered = true; setTimeout(() => focusOn(l.lat, l.lng, 12), 50); } }
-  go('map'); checkProfile(); refresh();
+  if (!S.centered) { const l = myLoc(); if (l) { S.centered = true; setTimeout(() => focusOn(l.lat, l.lng, l.exact ? 14 : 12), 50); } }
+  go('map'); checkProfile(); roundLegacyProfile(); refresh();
   loadExactAddresses();
     resolveDeepMesa();
 }
 function resolveDeepMesa() {
   if (!S.deepMesa || S.boot || !getT(S.deepMesa)) return;
   const id = S.deepMesa; S.deepMesa = null; setTimeout(() => selectTable(id), 150);
+}
+let roundingLegacy = '';
+async function roundLegacyProfile() {
+  const p = me(); if (!p || S.demo || !S.got.leitura) return;
+  const exactLat = p.lat != null && (p.lat !== round2(p.lat) || p.lng !== round2(p.lng));
+  const hasAddr = !!(p.address || p.addrParts || p.locAddress);
+  if (!exactLat && !hasAddr) return;
+  const sig = [p.lat, p.lng, p.address || ''].join('|');
+  if (roundingLegacy === sig) return; roundingLegacy = sig;
+  try {
+    if (exactLat && !(S.leitura && S.leitura.exactLoc))
+      await writeLeitura(doc => { if (!doc.exactLoc) doc.exactLoc = { lat: p.lat, lng: p.lng, addrParts: { cep: '', street: '', number: '', district: p.locDistrict || '', city: p.locCity || '', uf: '' }, precision: '', accuracy: p.locAccuracy != null ? p.locAccuracy : null, source: p.locSource || 'manual', at: p.locAt || Date.now() }; });
+    await saveMyProfile({ lat: p.lat != null ? round2(p.lat) : null, lng: p.lng != null ? round2(p.lng) : null, address: null, addrParts: null, locAddress: null });
+  } catch (e) { console.warn('arredondar perfil legado', e); roundingLegacy = ''; }
 }
 function checkProfile() { if (!me() && M.hidden && !S.pick) { ob.name = (S.user && S.user.displayName) || ''; onboarding(); } }
 function begin() {

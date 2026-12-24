@@ -37,7 +37,9 @@ export const hasPlace = t => t.modality !== 'online' && t.lat != null;
 // Mesmo local: endereço normalizado igual (e não vazio) OU pin a até 25 m.
 export function sameLocation(a, b) {
   if (!hasPlace(a) || !hasPlace(b)) return false;
-  if (a.placeKey && b.placeKey) return a.placeKey === b.placeKey;
+  const ka2 = [a.placeKey, ...(a.placeKeys || [])].filter(Boolean);
+  const kb2 = [b.placeKey, ...(b.placeKeys || [])].filter(Boolean);
+  if (ka2.length && kb2.length && ka2.some(k => kb2.includes(k))) return true;
   const ka = addressKey(a), kb = addressKey(b);
   if (ka && ka === kb) return true;
   return distanceM(a, b) <= 25;
@@ -95,7 +97,8 @@ export function precisionOf(result, wanted) {
   const a = (result && result.address) || {};
   const type = result && result.type, cls = result && result.class;
   if (a.house_number && wanted && wanted.number && String(a.house_number) !== String(wanted.number)) return 'rua';
-  if (a.house_number || type === 'house' || type === 'building') return 'numero';
+  if (a.house_number) return 'numero';
+  if ((type === 'house' || type === 'building') && !(wanted && wanted.number)) return 'numero';
   if (a.road || cls === 'highway') return 'rua';
   if (a.suburb || a.neighbourhood || a.city_district) return 'bairro';
   return 'cidade';
@@ -143,12 +146,17 @@ export function nearestOf(tables, loc) {
   for (const t of tables) { const d = kmBetween(loc, t); if (d != null && (!best || d < best.km)) best = { t, km: d }; }
   return best;
 }
-export const cityOf = t => (t.addrParts && t.addrParts.city) || (() => { const parts = String(t.address || '').split(',').map(x => x.trim()).filter(Boolean); return parts.length >= 3 ? parts[parts.length - 1] : ''; })();
+export const cityOf = t => (t.addrParts && t.addrParts.city) || (() => {
+  const parts = String(t.address || '').split(',').map(x => x.trim()).filter(Boolean)
+    .filter(x => !/^\d{5}-?\d{3}$/.test(x) && !/^[A-Z]{2}$/.test(x) && !/\b\d{5}-?\d{3}\b/.test(x));
+  return parts.length >= 3 ? parts[parts.length - 1].replace(/\s*[-/]\s*[A-Z]{2}$/, '') : '';
+})();
 export const districtOf = t => (t.addrParts && t.addrParts.district) || '';
 
 // Leva 1: posição velha ou imprecisa merece aviso.
-export function locStale(p, now = Date.now()) {
-  if (!p || p.lat == null) return 'sem-posicao';
+export function locStale(p, now = Date.now(), exact = null) {
+  if (exact && exact.lat != null && (exact.source === 'endereco' || exact.source === 'manual')) return null;
+  if (!p || p.lat == null) return exact && exact.lat != null ? null : 'sem-posicao';
   if (!p.locAt) return 'sem-data';
   if (p.locAccuracy != null && p.locAccuracy > 2000) return 'imprecisa';
   if (now - p.locAt > 30 * 24 * 3600e3) return 'antiga';
@@ -263,3 +271,52 @@ export function computeAlerts({ profile, uid, mesas, pedidos, profiles, now = Da
   }
   return out.slice(0, 5);
 }
+
+/* ================= posição exata privada + GPS ================= */
+
+// O perfil público só carrega ~1 km + bairro/cidade. Rua, número e CEP da
+// posição da pessoa NUNCA entram aqui: vão só para a leitura do dono.
+export const round2 = v => Math.round(v * 100) / 100;
+export function publicLocationPatch(cand, now = Date.now()) {
+  const p = (cand && cand.parts) || {};
+  return {
+    lat: round2(cand.lat), lng: round2(cand.lng),
+    locCity: p.city || '', locDistrict: p.district || '',
+    locAccuracy: cand.accuracy != null ? Math.round(cand.accuracy) : null,
+    locSource: cand.source || 'manual', locAt: now
+  };
+}
+// Documento privado (tabela leitura, RLS só do dono): ponto exato + endereço.
+export function privateLocationDoc(cand, now = Date.now()) {
+  const p = (cand && cand.parts) || {};
+  return {
+    lat: cand.lat, lng: cand.lng,
+    addrParts: { cep: p.cep || '', street: p.street || '', number: p.number || '', district: p.district || '', city: p.city || '', uf: p.uf || '' },
+    precision: cand.precision || '', accuracy: cand.accuracy != null ? Math.round(cand.accuracy) : null,
+    source: cand.source || 'manual', at: now
+  };
+}
+// Ponto que vale para o dono: exato privado quando existe, senão o público.
+export function ownLocation(profile, privateLoc) {
+  if (privateLoc && privateLoc.lat != null && privateLoc.lng != null) return { lat: privateLoc.lat, lng: privateLoc.lng, exact: true };
+  if (profile && profile.lat != null && profile.lng != null) return { lat: profile.lat, lng: profile.lng, exact: false };
+  return null;
+}
+// Causa do erro de GPS -> texto específico + se vale segunda tentativa.
+export function gpsErrorInfo(error, permission) {
+  if (error === 'denied' || permission === 'denied') return { kind: 'denied', retry: false,
+    title: 'Localização bloqueada no navegador',
+    text: 'O navegador está bloqueando a localização deste site. Para liberar: toque no cadeado (ou “aA”) ao lado do endereço, abra as permissões do site e permita Localização. Depois toque em “Tentar o GPS de novo” — ou defina pelo endereço completo abaixo, que pega o ponto exato.' };
+  if (error === 'timeout') return { kind: 'timeout', retry: true,
+    title: 'O GPS demorou demais',
+    text: 'O aparelho não conseguiu fechar a posição a tempo (dentro de casa ou no PC isso é comum). Tentamos de novo com mais tempo; se falhar outra vez, defina pelo endereço completo abaixo — rua e número pegam o ponto exato.' };
+  if (error === 'unsupported') return { kind: 'unsupported', retry: false,
+    title: 'Este aparelho não oferece localização',
+    text: 'Não há GPS/localização disponível aqui. Defina pelo endereço completo abaixo — rua e número pegam o ponto exato — ou toque no mapa.' };
+  return { kind: 'unavailable', retry: true,
+    title: 'Sem sinal de localização agora',
+    text: 'O aparelho não conseguiu se localizar agora (sem sinal ou localização desligada no sistema). Confira se a localização do aparelho está ligada e tente de novo, ou defina pelo endereço completo abaixo.' };
+}
+
+// Texto canônico do local (sem CEP: presente/ausente não muda a chave).
+export const placeTextOf = ap => normalizeText([ap && ap.street, ap && ap.number, ap && ap.district, ap && ap.city, ap && ap.uf].filter(Boolean).join(' '));
