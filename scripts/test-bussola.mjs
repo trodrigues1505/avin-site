@@ -1,6 +1,6 @@
 // Testes das regras da Bússola de Aventuras: node scripts/test-bussola.mjs
 import assert from 'node:assert';
-import { normalizeText, addressKey, sameLocation, groupByLocation, dayConflicts, mesaLink, shareCaption, precisionOf } from '../public/apps/bussola/rules.js';
+import { normalizeText, addressKey, sameLocation, groupByLocation, dayConflicts, mesaLink, shareCaption, precisionOf, withinRadius, nearestOf, cityOf, locStale, canSeeExactAddress, publicPlace, isBlocked, isFav, waitQueue, waitPosition, nextSession, icsText, computeAlerts } from '../public/apps/bussola/rules.js';
 
 let n = 0; const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
 const T = (id, extra) => Object.assign({ id, title: id, system: 'D&D 5e', kind: 'rec', dows: [1], freq: 'w', time: '20:00', modality: 'presencial', lat: -23.5667, lng: -46.6925, address: 'Rua dos Pinheiros, 500, Pinheiros, São Paulo' }, extra);
@@ -61,5 +61,65 @@ ok(precisionOf({ address: { city: 'São Paulo' } }) === 'cidade', 'precisão cid
 ok(mesaLink('https://trodrigues1505.github.io/avin-site/apps/bussola/?demo=1', 'm1') === 'https://trodrigues1505.github.io/avin-site/apps/bussola/?demo=1&mesa=m1', 'link direto com mesa');
 const cap = shareCaption({ title: 'O Farol', system: 'Call of Cthulhu', desc: 'Terror na costa.' }, { when: 'Toda terça-feira · 20:00', seats: 2, placeLine: 'Ludus Café · Pinheiros, São Paulo', link: 'https://x/?mesa=m1' });
 ok(cap.includes('O Farol') && cap.includes('2 vagas abertas') && cap.includes('https://x/?mesa=m1') && cap.includes('Bússola de Aventuras'), 'legenda completa');
+
+
+// ---- levas 1-6 ----
+const franco = { lat: -23.33, lng: -46.73 }; // Franco da Rocha aprox.
+const pinheiros = T('perto', { addrParts: { district: 'Pinheiros', city: 'São Paulo', uf: 'SP', street: 'Rua dos Pinheiros', number: '500', cep: '05422-030' } });
+ok(withinRadius(pinheiros, { lat: -23.56, lng: -46.66 }, 25), 'raio 25 inclui mesa a ~4 km');
+ok(!withinRadius(pinheiros, franco, 25), 'raio 25 exclui mesa a ~27 km');
+ok(withinRadius(pinheiros, franco, 0), 'raio 0 = todas');
+ok(nearestOf([pinheiros], franco).t.id === 'perto' && nearestOf([pinheiros], franco).km > 20, 'mais próxima com distância (vazio honesto)');
+ok(cityOf(pinheiros) === 'São Paulo', 'cidade do cartão');
+ok(locStale({ lat: -23.5, lng: -46.6 }) === 'sem-data', 'posição antiga sem data avisa');
+ok(locStale({ lat: 1, lng: 1, locAt: Date.now(), locAccuracy: 5000 }) === 'imprecisa', 'precisão >2km avisa');
+ok(locStale({ lat: 1, lng: 1, locAt: Date.now() - 31 * 86400e3, locAccuracy: 10 }) === 'antiga', '>30 dias avisa');
+ok(locStale({ lat: 1, lng: 1, locAt: Date.now(), locAccuracy: 10 }) === null, 'posição boa não avisa');
+ok(canSeeExactAddress({ owner: 'a' }, 'a', null), 'dono vê endereço exato');
+ok(canSeeExactAddress({ owner: 'a' }, 'b', 'in'), 'aceito vê endereço exato');
+ok(!canSeeExactAddress({ owner: 'a' }, 'b', 'pending'), 'pendente não vê endereço exato');
+ok(!canSeeExactAddress({ owner: 'a' }, 'b', null), 'visitante não vê endereço exato');
+const pp = publicPlace(Object.assign({ place: 'Ludus Café' }, pinheiros));
+ok(pp === 'Ludus Café · Pinheiros, São Paulo' && !/500|05422/.test(pp), 'público = local+bairro/cidade, sem número/CEP');
+ok(isBlocked({ blocked: ['x'] }, 'x') && !isBlocked({ blocked: ['x'] }, 'y'), 'bloqueio');
+ok(isFav({ favorites: ['m1'] }, 'm1') && !isFav({}, 'm1'), 'favorito');
+const profs = { a: { waitlist: [{ mesaId: 'm', at: 2 }] }, b: { waitlist: [{ mesaId: 'm', at: 1 }] }, c: {} };
+ok(waitQueue(profs, 'm').map(x => x.uid).join() === 'b,a', 'fila ordenada por chegada');
+ok(waitPosition(profs, 'm', 'a') === 2 && waitPosition(profs, 'm', 'c') === 0, 'posição na fila');
+// 2026-12-23 é quarta; mesa de terça 20h -> próxima 2026-12-29
+const tue = T('ter', { dows: [2], time: '20:00', dur: 3 });
+const nx = nextSession(tue, new Date('2026-12-23T12:00:00'));
+ok(nx && nx.getDay() === 2 && nx.getDate() === 29, 'próxima sessão recorrente');
+const ics = icsText(tue, { location: 'Pinheiros, São Paulo', link: 'https://x/?mesa=ter', now: new Date('2026-12-23T12:00:00') });
+ok(ics.includes('BEGIN:VCALENDAR') && ics.includes('RRULE:FREQ=WEEKLY;BYDAY=TU') && ics.includes('VALARM'), 'ics semanal com lembrete');
+ok(icsText(T('q', { dows: [2], freq: 'q' }), { now: new Date('2026-12-23T12:00:00') }).includes('INTERVAL=2'), 'ics quinzenal');
+ok(!icsText(T('m', { dows: [2], freq: 'm' }), { now: new Date('2026-12-23T12:00:00') }).includes('RRULE'), 'ics mensal só próxima sessão (sem regra errada)');
+ok(icsText(single('one', '2026-12-28'), { now: new Date('2026-12-23T12:00:00') }).includes('DTSTART:'), 'ics sessão única');
+// alertas
+const now = Date.now();
+const alerts = computeAlerts({
+  profile: { lat: -23.56, lng: -46.66, prefRadius: 25, alertNear: true, lastSeenAt: now - 86400e3, favorites: ['fav1'], waitlist: [{ mesaId: 'wait1', at: 1 }], blocked: ['bad'] },
+  uid: 'me',
+  mesas: [
+    T('nova1', { owner: 'o1', createdAt: now - 3600e3, addrParts: { city: 'São Paulo', district: 'Pinheiros' } }),
+    T('fav1', { owner: 'o2', slots: 4, createdAt: now - 9 * 86400e3 }),
+    T('wait1', { owner: 'o3', slots: 4, createdAt: now - 9 * 86400e3 }),
+    T('bloq', { owner: 'bad', createdAt: now - 3600e3 }),
+    T('minha', { owner: 'me', dows: [new Date(now + 86400e3).getDay()], time: '20:00', createdAt: now - 9 * 86400e3 })
+  ],
+  pedidos: {},
+  profiles: { me: { waitlist: [{ mesaId: 'wait1', at: 1 }] } },
+  now
+});
+const kinds = alerts.map(a => a.kind).sort().join(',');
+ok(kinds === 'espera,fav,nova,sessao', 'alertas: nova perto + favorita + espera + sessão (bloqueado fora): ' + kinds);
+
+
+// correções do revisor
+ok(sameLocation(T('a', { placeKey: 'k1', lat: -23.57, lng: -46.69 }), T('b', { placeKey: 'k1', lat: -23.56, lng: -46.68 })), 'placeKey igual = mesmo local mesmo com pin arredondado');
+ok(!sameLocation(T('a', { placeKey: 'k1' }), T('b', { placeKey: 'k2' })), 'placeKey diferente != mesmo local mesmo no mesmo pin');
+ok(waitQueue(profs, 'm', { m_b: { mesaId: 'm', uid: 'b', status: 'in' } }).map(x => x.uid).join() === 'a', 'aceito sai da fila, próximo assume');
+ok(cityOf({ address: 'Rua Secreta 123' }) === '', 'endereço legado sem vírgula não vira cidade');
+ok(publicPlace({ place: 'Casa', address: 'Rua Secreta 123' }) === 'Casa', 'rua legada não vaza no público');
 
 console.log(`test-bussola: ${n} verificações OK`);

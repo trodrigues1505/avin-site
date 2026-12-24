@@ -356,3 +356,15 @@ label:has(.vh:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .cover.pc.fallback b{display:none}
 .cover.thumb.fallback b{font-size:11px;line-height:1.15}
 @media (max-width:860px){#pincard{left:12px!important;right:12px;top:64px!important;width:auto;max-height:46dvh;overflow-y:auto}}
+
+/* levas 1-6 */
+.mewrap{position:relative;width:18px;height:18px}
+.melabel{position:absolute;left:22px;top:50%;transform:translateY(-50%);white-space:nowrap;background:var(--rail);color:#fff;font:600 11px/1 var(--font);padding:5px 9px;border-radius:999px;box-shadow:var(--shadow);pointer-events:none}
+.pin.hl svg{transform:scale(1.3)}
+.pin.hl{--p:var(--teal)}
+.tcard.hl{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal-soft)}
+.favmark{color:#C2437B;display:inline-flex}
+.bn.alertbn{background:var(--teal);max-width:min(560px,calc(100vw - 32px))}
+.bn.alertbn span{line-height:1.35}
+.mfoot.wrap{flex-wrap:wrap}
+.switch{width:100%;text-align:left}

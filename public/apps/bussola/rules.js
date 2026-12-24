@@ -37,6 +37,7 @@ export const hasPlace = t => t.modality !== 'online' && t.lat != null;
 // Mesmo local: endereço normalizado igual (e não vazio) OU pin a até 25 m.
 export function sameLocation(a, b) {
   if (!hasPlace(a) || !hasPlace(b)) return false;
+  if (a.placeKey && b.placeKey) return a.placeKey === b.placeKey;
   const ka = addressKey(a), kb = addressKey(b);
   if (ka && ka === kb) return true;
   return distanceM(a, b) <= 25;
@@ -124,4 +125,141 @@ export function shareCaption(t, { when, seats, placeLine, link }) {
   if (d) lines.push('', d);
   lines.push('', `Peça sua vaga na Bússola de Aventuras: ${link}`);
   return lines.join('\n');
+}
+
+/* ================= levas 1-6: regras puras ================= */
+
+// Distância em km entre dois pontos {lat,lng}.
+export const kmBetween = (a, b) => (a && b && a.lat != null && b.lat != null) ? distanceM(a, b) / 1000 : null;
+
+// Leva 2: raio. radius null/0 = todas.
+export function withinRadius(t, loc, radiusKm) {
+  if (!radiusKm) return true;
+  const d = kmBetween(loc, t);
+  return d != null && d <= radiusKm;
+}
+export function nearestOf(tables, loc) {
+  let best = null;
+  for (const t of tables) { const d = kmBetween(loc, t); if (d != null && (!best || d < best.km)) best = { t, km: d }; }
+  return best;
+}
+export const cityOf = t => (t.addrParts && t.addrParts.city) || (() => { const parts = String(t.address || '').split(',').map(x => x.trim()).filter(Boolean); return parts.length >= 3 ? parts[parts.length - 1] : ''; })();
+export const districtOf = t => (t.addrParts && t.addrParts.district) || '';
+
+// Leva 1: posição velha ou imprecisa merece aviso.
+export function locStale(p, now = Date.now()) {
+  if (!p || p.lat == null) return 'sem-posicao';
+  if (!p.locAt) return 'sem-data';
+  if (p.locAccuracy != null && p.locAccuracy > 2000) return 'imprecisa';
+  if (now - p.locAt > 30 * 24 * 3600e3) return 'antiga';
+  return null;
+}
+
+// Leva 5: quem pode ver o endereço exato.
+export function canSeeExactAddress(t, uid, status) {
+  return !!uid && (t.owner === uid || status === 'in');
+}
+export function publicPlace(t) {
+  // O que qualquer logado vê: local nomeado + bairro/cidade, nunca rua/número/CEP.
+  const parts = [districtOf(t), cityOf(t)].filter(Boolean).join(', ');
+  return [t.place, parts].filter(Boolean).join(' · ');
+}
+
+// Leva 5: bloqueio (lista no perfil de quem bloqueou).
+export const isBlocked = (profile, uid) => !!(profile && uid && (profile.blocked || []).includes(uid));
+
+// Leva 4/6: favoritos e lista de espera vivem no perfil.
+export const isFav = (profile, mesaId) => !!(profile && (profile.favorites || []).includes(mesaId));
+export function waitQueue(profiles, mesaId, pedidos) {
+  const accepted = new Set(Object.values(pedidos || {}).filter(p => p.mesaId === mesaId && p.status === 'in').map(p => p.uid));
+  const q = [];
+  for (const [uid, p] of Object.entries(profiles || {}))
+    for (const w of (p.waitlist || [])) if (w.mesaId === mesaId && !accepted.has(uid)) q.push({ uid, at: w.at || 0 });
+  return q.sort((a, b) => a.at - b.at);
+}
+export const waitPosition = (profiles, mesaId, uid, pedidos) => { const i = waitQueue(profiles, mesaId, pedidos).findIndex(x => x.uid === uid); return i < 0 ? 0 : i + 1; };
+
+// Leva 6: próxima sessão (Date) de mesa recorrente ou única.
+export function nextSession(t, now = new Date()) {
+  const [hh, mm] = String(t.time || '20:00').split(':').map(Number);
+  if (t.kind === 'single') {
+    if (!t.date) return null;
+    const d = new Date(t.date + 'T' + (t.time || '20:00') + ':00');
+    return d.getTime() >= now.getTime() - (t.dur || 4) * 3600e3 ? d : null;
+  }
+  const dows = daysOf(t); if (!dows.length) return null;
+  const cand = [];
+  for (let add = 0; add < 40; add++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add, hh || 20, mm || 0);
+    if (dows.includes(d.getDay()) && d.getTime() >= now.getTime() - (t.dur || 4) * 3600e3) cand.push(d);
+  }
+  if (!cand.length) return null;
+  if ((t.freq === 'q' || t.freq === 'm') && t.createdAt) {
+    // Âncora: primeira ocorrência a partir da criação da mesa.
+    const anchor = new Date(t.createdAt); anchor.setHours(hh || 20, mm || 0, 0, 0);
+    while (!dows.includes(anchor.getDay())) anchor.setDate(anchor.getDate() + 1);
+    if (t.freq === 'q') {
+      const hit = cand.find(d => Math.round((d - anchor) / 86400e3) % 14 === 0);
+      if (hit) return hit;
+    } else {
+      const ordinal = Math.ceil(anchor.getDate() / 7);
+      const hit = cand.find(d => Math.ceil(d.getDate() / 7) === ordinal);
+      if (hit) return hit;
+    }
+  }
+  return cand[0];
+}
+const icsEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+const icsDate = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+export function icsText(t, { location = '', link = '', now = new Date() } = {}) {
+  const start = nextSession(t, now); if (!start) return '';
+  const end = new Date(start.getTime() + (t.dur || 4) * 3600e3);
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Aventuras Inacabadas//Bussola de Aventuras//PT-BR',
+    'BEGIN:VEVENT', 'UID:bussola-' + t.id + '@aventurasinacabadas', 'DTSTAMP:' + icsDate(now),
+    'DTSTART:' + icsDate(start), 'DTEND:' + icsDate(end),
+    'SUMMARY:' + icsEsc(t.title + ' (' + t.system + ')')];
+  if (t.kind === 'rec' && t.freq !== 'm') {
+    const by = daysOf(t).map(d => BYDAY[d]).join(',');
+    lines.push('RRULE:FREQ=WEEKLY' + (t.freq === 'q' ? ';INTERVAL=2' : '') + ';BYDAY=' + by);
+  }
+  if (location) lines.push('LOCATION:' + icsEsc(location));
+  const desc = [t.desc || '', link ? 'Bússola de Aventuras: ' + link : ''].filter(Boolean).join('\n');
+  if (desc) lines.push('DESCRIPTION:' + icsEsc(desc));
+  lines.push('BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('Hoje tem ' + t.title), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}
+
+// Leva 2/4/6: avisos dentro do app ao abrir (sem push/e-mail prometido).
+export function computeAlerts({ profile, uid, mesas, pedidos, profiles, now = Date.now() }) {
+  const out = []; if (!profile) return out;
+  const loc = profile.lat != null ? { lat: profile.lat, lng: profile.lng } : null;
+  const radius = profile.prefRadius != null ? profile.prefRadius : 25;
+  const seen = new Set(profile.seenAlerts || []);
+  const statusOf = t => { const p = (pedidos || {})[t.id + '_' + uid]; return p ? p.status : null; };
+  const leftOf = t => Math.max(0, (t.slots || 0) - Object.values(pedidos || {}).filter(p => p.mesaId === t.id && p.status === 'in').length);
+  for (const t of mesas || []) {
+    if (t.owner === uid || isBlocked(profile, t.owner)) continue;
+    const key = 'nova:' + t.id;
+    if (profile.alertNear && profile.lastSeenAt && (t.createdAt || 0) > profile.lastSeenAt && !seen.has(key)
+      && t.modality !== 'online' && withinRadius(t, loc, radius) && statusOf(t) !== 'in')
+      out.push({ key, kind: 'nova', mesaId: t.id, text: `Mesa nova perto de você: “${t.title}”${cityOf(t) ? ' em ' + cityOf(t) : ''}.` });
+    const fkey = 'fav:' + t.id;
+    const favMeta = (profile.favMeta || {})[t.id];
+    if (isFav(profile, t.id) && leftOf(t) > 0 && (!favMeta || leftOf(t) > (favMeta.left || 0)) && t.open !== false && statusOf(t) !== 'in' && statusOf(t) !== 'pending' && !seen.has(fkey + ':' + leftOf(t)))
+      out.push({ key: fkey + ':' + leftOf(t), kind: 'fav', mesaId: t.id, text: `Abriu vaga na favorita “${t.title}” (${leftOf(t)} ${leftOf(t) === 1 ? 'vaga' : 'vagas'}).` });
+    const wkey = 'espera:' + t.id + ':' + leftOf(t);
+    if (waitPosition(profiles, t.id, uid, pedidos) === 1 && leftOf(t) > 0 && t.open !== false && statusOf(t) !== 'in' && !seen.has(wkey))
+      out.push({ key: wkey, kind: 'espera', mesaId: t.id, text: `Você é o primeiro da lista de espera de “${t.title}” e abriu vaga. Peça a vaga!` });
+  }
+  for (const t of mesas || []) {
+    const mine = t.owner === uid || statusOf(t) === 'in'; if (!mine) continue;
+    const next = nextSession(t, new Date(now)); if (!next) continue;
+    const inMs = next.getTime() - now;
+    if (inMs > -3600e3 && inMs < 48 * 3600e3) {
+      const key = 'sessao:' + t.id + ':' + next.toISOString().slice(0, 10);
+      if (!seen.has(key)) out.push({ key, kind: 'sessao', mesaId: t.id, text: `Sessão próxima: “${t.title}” ${next.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short' })} às ${String(next.getHours()).padStart(2, '0')}:${String(next.getMinutes()).padStart(2, '0')}.` });
+    }
+  }
+  return out.slice(0, 5);
 }
