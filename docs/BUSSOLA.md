@@ -32,23 +32,29 @@ Link direto para uma aventura: `/apps/bussola/?mesa=<id>` abre direto no detalhe
 - **Mapa e endereços**: OpenStreetMap (Leaflet) e Nominatim, sem chave nem custo; CEP pelo ViaCEP. A busca é estruturada (rua, número, bairro, cidade/UF), mostra candidatos com selo de precisão e exige confirmar o pin no mapa antes de salvar.
 - **Mesmo endereço, dias diferentes**: aventuras presenciais no mesmo local dividem um pin só, com contador e card de resumo ao passar o mouse/tocar. Salvar outra aventura no mesmo local e mesmo dia é bloqueado (quinzenal/mensal só avisa, porque pode alternar).
 - **Divulgar**: o botão no detalhe gera um card-imagem 1080×1350 com capa, descrição curta e link direto, mais legenda pronta para WhatsApp/Facebook/X/Telegram/Instagram.
-- **Privacidade**: na tela, rua/número/CEP só para o narrador e jogador aceito (banco: ver seção 5, migration pendente); no card de divulgação vai só local + bairro/cidade. Favoritos, bloqueios e preferências de aviso ficam na tabela de leitura do próprio dono; a lista de espera fica no perfil (o narrador precisa ver a fila), legível por logados via API. Foto de perfil e capa ficam em bucket de leitura pública. A posição do jogador é guardada com precisão de ~1 km. Mensagens só são lidas pelas duas pessoas (RLS), mas quem administra o Supabase tem acesso técnico ao banco.
+- **Privacidade**: na tela, rua/número/CEP só para o narrador e jogador aceito (banco: ver seção 5, migration aplicada em 23/12/2026); no card de divulgação vai só local + bairro/cidade. Favoritos, bloqueios e preferências de aviso ficam na tabela de leitura do próprio dono; a lista de espera fica no perfil (o narrador precisa ver a fila), legível por logados via API. Foto de perfil e capa ficam em bucket de leitura pública. A posição pública do jogador é guardada com precisão de ~1 km + bairro/cidade; o ponto exato e o endereço completo da posição ficam só na tabela de leitura do dono (RLS só ele), e as distâncias dele calculam do exato. Mensagens só são lidas pelas duas pessoas (RLS), mas quem administra o Supabase tem acesso técnico ao banco.
 
 ## 5. Confiança: endereço privado e denúncias (migration preparada)
 `supabase/bussola-confianca.sql` cria `bussola_enderecos` (rua/número/CEP/pin
 exato só para o narrador e jogador aceito; os demais veem bairro/cidade e pin
 aproximado de ~1 km) e `bussola_denuncias` (quem denuncia insere e lê as
 próprias). O script faz backfill e limpa os campos exatos do registro público
-das mesas existentes. **Sem rodar essa migration**, a tela já esconde o
-endereço exato de quem não está na mesa, mas o dado continua no jsonb da mesa,
-legível por qualquer logado via API — privacidade de tela, não de banco. A
-denúncia, sem a tabela, é registrada no perfil de quem denunciou.
+das mesas existentes. A migration foi aprovada e aplicada em 23/12/2026 (verificação: 0 mesas com
+endereço exato público). Falha ao guardar o exato nunca republica o endereço:
+a mesa fica sanitizada e o narrador edita de novo. Perfis antigos com posição
+exata pública são arredondados ao abrir o app (exato preservado na leitura do
+dono); `supabase/bussola-posicao-publica.sql` limpa o restante do banco e
+aguarda aprovação nomeada.
 
 ## Notas das levas de 23/12/2026
-- **Localização**: definir/atualizar posição pede confirmação do bairro/cidade
-  encontrados, guarda precisão/fonte/data e oferece correção por CEP,
-  bairro/cidade ou toque no mapa. Posição sem data, imprecisa (>2 km) ou
-  antiga (>30 dias) ganha aviso "Não é aqui? Corrigir". Continua ~1 km.
+- **Localização**: caminho principal é o endereço completo (CEP/rua/número/
+  bairro/cidade-UF, ViaCEP, candidatos com selo de precisão sem autopick,
+  mini-mapa com pin arrastável e "É aqui, salvar"), acessível do banner, do
+  perfil e da falha do GPS. O ponto exato fica só na leitura do dono; o
+  perfil público segue ~1 km + bairro/cidade. GPS com alta precisão, 20 s,
+  segunda tentativa acompanhando o sinal e erro específico por causa
+  (bloqueado no navegador × timeout × sem sinal). Posição sem data,
+  imprecisa (>2 km) ou antiga (>30 dias) ganha aviso "Não é aqui? Corrigir".
 - **Perto de você**: raio 5/10/25/50 km ou todas, cidade/bairro/distância no
   cartão, vazio honesto com a mesa mais próxima e ação de ampliar.
 - **Avisos**: dentro do app ao abrir (mesa nova no raio, vaga em favorita,
