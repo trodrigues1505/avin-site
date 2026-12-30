@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+  <rect width="1200" height="900" fill="#ffffff"/>
+  <rect x="60" y="60" width="1080" height="780" fill="none" stroke="#111111" stroke-width="3"/>
+  <text x="600" y="240" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" letter-spacing="16" fill="#111111">SISTEMA</text>
+  <text x="600" y="380" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="118" fill="#111111">DAEMON</text>
+  <text x="600" y="505" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="104" fill="#111111">APRIMORADO</text>
+  <text x="600" y="585" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="36" fill="#333333">Jogo rápido · Resumo de regras</text>
+  <text x="600" y="680" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="48" fill="#111111">v0.2</text>
+  <rect x="386" y="722" width="428" height="64" fill="#eaf2fb" stroke="#7aa7d9" stroke-width="2"/>
+  <text x="600" y="764" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="30" letter-spacing="3" fill="#1d4e79">PRÉVIA PARA TESTE</text>
+</svg>

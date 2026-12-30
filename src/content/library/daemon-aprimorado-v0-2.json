@@ -1,0 +1,11 @@
+{
+  "title": "Daemon Aprimorado v0.2 — prévia",
+  "description": "Prévia em teste do Daemon Aprimorado: livreto de 30 páginas em A5 com criação por arranjos, Fácil/Difícil invertendo os dados, um orçamento só para tudo e custo crescente por nível. Regras podem mudar.",
+  "kind": "Suplemento",
+  "system": "Daemon",
+  "file": "daemon-aprimorado-v0.2.pdf",
+  "date": "2026-12-30",
+  "article": "daemon-aprimorado-v0-2-previa",
+  "cover": "../../assets/posts/daemon-aprimorado-v0-2-previa.svg",
+  "coverAlt": "Capa do livreto Daemon Aprimorado v0.2, com selo de prévia para teste"
+}
